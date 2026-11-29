@@ -299,9 +299,9 @@
   ],
   "narrative": {
     "northStar": "The Shop Window",
-    "overview": "A conventional, polished retail catalogue. Opening the app shows the catalogue covers; the search is always on top; everything else waits under \"Mais\". Pingo Doce's online catalogue is the craft reference the owner chose; its brand is not copied.\n\nThe page is white and open, so the covers and product pages supply the colour. Orange marks the search action, the current place and the main action. A thin ink strip at the very top carries the signature. The screen is still read in bright light, with one hand, in front of a customer.\n\nThe frame lives in `frontend/tema/` (`tema.css`, `shell.js`) and the search in `frontend/pesquisa/`. Older screens are restyled from `tema.css`. The separate coverage and sheet review pages are not covered.",
+    "overview": "A conventional, polished retail catalogue. Opening the app shows one banner per catalogue; the search is always on top; everything else waits under \"Mais\". Pingo Doce's online catalogue is the craft reference the owner chose; its brand is not copied.\n\nThe page is white and open, so the banners and product pages supply the colour. Orange marks the search action, the current place and the main action. A thin ink strip at the very top carries the signature. The screen is still read in bright light, with one hand, in front of a customer.\n\nThe frame lives in `frontend/tema/` (`tema.css`, `shell.js`) and the search in `frontend/pesquisa/`. Older screens are restyled from `tema.css`. The separate coverage and sheet review pages are not covered.",
     "keyCharacteristics": [
-      "Catalogue covers on entry, large, on soft grey tiles.",
+      "One banner per catalogue on entry, large enough to read.",
       "A pill-shaped search with a round orange button, sticky while scrolling.",
       "Navigation at the bottom on phones and in the header from 700px.",
       "White surfaces with thin borders; system fonts; drawn line icons.",
@@ -340,7 +340,7 @@
       }
     ],
     "dos": [
-      "Do open on the catalogue covers and keep the search reachable on every screen.",
+      "Do open on the catalogue banners and keep the search reachable on every screen.",
       "Do keep the BLINKER® wordmark, Blinker Orange and the signature.",
       "Do keep touch targets at least 44px and text contrast at 4.5:1 or better.",
       "Do put new secondary functions under \"Mais\".",
@@ -348,7 +348,7 @@
     ],
     "donts": [
       "Don't add loose rows of buttons for navigation.",
-      "Don't crop catalogue covers or invent images for them.",
+      "Don't crop the catalogue banners or substitute other images for them.",
       "Don't put white or small light text on Blinker Orange.",
       "Don't add new shades of orange.",
       "Don't restyle older screens by editing the archived base page."

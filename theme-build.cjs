@@ -17,6 +17,12 @@ fs.writeFileSync(path.join(output, 'tema', 'tema.css'), css);
 const script = fs.readFileSync(path.join(__dirname, 'frontend', 'tema', 'shell.js'), 'utf8');
 fs.writeFileSync(path.join(output, 'tema', 'shell.js'), script);
 const hash = text => crypto.createHash('sha256').update(text).digest('hex').slice(0, 12);
+// Every banner the frame names was copied with the assets.
+const banners = [...script.matchAll(/^    '[^']+': '([a-z0-9-]+)',\r?$/gm)].map(m => m[1]);
+assert.equal(banners.length, 15, 'Lista de banners incompleta');
+for (const name of banners) {
+  assert(fs.existsSync(path.join(output, 'assets', 'banners-catalogos', name + '.webp')), 'Banner em falta: ' + name);
+}
 // The frame rearranges these parts of the page.
 for (const needed of ['<header', 'id="cats"', 'id="catalogs"', 'id="catalog-library"', 'pesquisa/page.js']) {
   assert(html.includes(needed), 'Elemento em falta na página principal: ' + needed);

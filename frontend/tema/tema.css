@@ -43,17 +43,16 @@ header b{font-size:28px}
 @keyframes sx-up{from{transform:translateY(16px);opacity:.4}}
 }
 
-/* Catalogue home: large covers on soft tiles. */
+/* Catalogue home: one banner per catalogue, wide enough for its text to be read. */
 .sx-title{margin:4px 0 16px;font-size:28px}
-#catalogs{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}
-@media(min-width:700px){#catalogs{grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 20px}}
-@media(min-width:960px){#catalogs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#catalogs{grid-template-columns:minmax(0,1fr);gap:14px}
+@media(min-width:700px){#catalogs{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}}
+@media(min-width:1100px){#catalogs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #catalogs .panel{margin:0;padding:0;border:0;border-radius:0;background:transparent}
 #catalogs .catalog-card-button{display:block;width:100%;padding:0;border:0;border-radius:14px;background:transparent}
-#catalogs .grid img,#catalogs img{box-sizing:border-box;width:100%;height:auto;aspect-ratio:4/3;padding:10px;border-radius:14px;background:var(--soft);object-fit:contain}
-#catalogs b{display:block;margin-top:8px;font-size:15px;line-height:1.35}
-#catalogs .catalog-card-button:hover img{background:var(--tint)}
-#catalogs .catalog-card-button:hover b{text-decoration:underline;text-underline-offset:3px}
+#catalogs img{display:block;width:100%;height:auto;aspect-ratio:12/5;border-radius:14px;background:var(--soft);object-fit:contain}
+#catalogs b:not(.sx-sr){display:block;margin-top:8px;font-size:15px;line-height:1.35}
+#catalogs .catalog-card-button:hover img{outline:3px solid var(--orange);outline-offset:2px}
 #catalogs .panel>:not(img,b,button){display:block;margin:4px 0 0;color:var(--slate);font-size:13px}
 #cats>.muted{margin-top:28px}
 .sx-back{display:none;align-items:center;gap:6px;margin-bottom:8px;padding:0 16px 0 8px;border-radius:999px;font-weight:600}

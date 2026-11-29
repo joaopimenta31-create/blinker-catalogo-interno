@@ -1,6 +1,6 @@
 ---
 name: Blinker Catálogo
-description: Retail-style catalogue with covers on entry and search always on top.
+description: Retail-style catalogue with banners on entry and search always on top.
 colors:
   blinker-orange: "#ff6900"
   burnt-orange: "#813400"
@@ -110,10 +110,9 @@ components:
   nav-item-current:
     backgroundColor: "{colors.orange-tint}"
     textColor: "{colors.burnt-orange}"
-  cover-tile:
+  catalogue-banner:
     backgroundColor: "{colors.soft}"
     rounded: "{rounded.card}"
-    padding: "10px"
   product-card:
     backgroundColor: "{colors.white}"
     textColor: "{colors.ink}"
@@ -132,14 +131,14 @@ components:
 
 **Creative North Star: "The Shop Window" (A montra)**
 
-A conventional, polished retail catalogue. Opening the app shows the catalogue covers; the search is always on top; everything else waits under "Mais". Pingo Doce's online catalogue is the craft reference the owner chose; its brand is not copied.
+A conventional, polished retail catalogue. Opening the app shows one banner per catalogue; the search is always on top; everything else waits under "Mais". Pingo Doce's online catalogue is the craft reference the owner chose; its brand is not copied.
 
-The page is white and open, so the covers and product pages supply the colour. Orange marks the search action, the current place and the main action. A thin ink strip at the very top carries the signature. The screen is still read in bright light, with one hand, in front of a customer.
+The page is white and open, so the banners and product pages supply the colour. Orange marks the search action, the current place and the main action. A thin ink strip at the very top carries the signature. The screen is still read in bright light, with one hand, in front of a customer.
 
 The frame lives in `frontend/tema/` (`tema.css`, `shell.js`) and the search in `frontend/pesquisa/`. Older screens are restyled from `tema.css`. The separate coverage and sheet review pages are not covered.
 
 **Key Characteristics:**
-- Catalogue covers on entry, large, on soft grey tiles.
+- One banner per catalogue on entry, large enough to read.
 - A pill-shaped search with a round orange button, sticky while scrolling.
 - Navigation at the bottom on phones and in the header from 700px.
 - White surfaces with thin borders; system fonts; drawn line icons.
@@ -163,7 +162,7 @@ White and cool greys with one orange.
 - **Edge** (`edge`): borders of fields, selects and the search pill, visible in bright light.
 - **Button Line** (`button-line`): borders of buttons that carry their own text.
 - **Line** (`line`): card borders and dividers.
-- **Soft** (`soft`): cover tiles, thumbnail backgrounds, hover fills.
+- **Soft** (`soft`): image placeholders, thumbnail backgrounds, hover fills.
 - **White** (`white`): the page.
 
 ### Named Rules
@@ -198,10 +197,10 @@ White and cool greys with one orange.
 
 Content is centred at 1200px at most with 16px side padding; the header bands align to the same edges. Order: ink strip, header, sticky search, content, footer summary.
 
-- **Catalogue covers:** 2 columns on phones, 3 from 700px, 4 from 960px; covers keep a 4:3 box and are never cropped.
+- **Catalogue banners:** 1 column on phones, 2 from 700px, 3 from 1100px; banners keep their 12:5 shape and are never cropped.
 - **Product results:** one column of rows on phones, two from 700px, four vertical cards from 960px.
 - **Navigation:** below 700px a fixed bottom bar with three items (Catálogos, Pesquisar, Mais); from 700px, two items at the right of the header.
-- **Reader:** replaces the covers; "Todos os catálogos" returns. Fields fold into "Secções e pesquisa no catálogo"; the page comes before the other pages.
+- **Reader:** replaces the covers; "Todos os catálogos" returns to the banners. Fields fold into "Secções e pesquisa no catálogo"; the page comes before the other pages.
 - **Search on narrow phones:** below 480px, "Filtros" shows as an icon and keeps its name for screen readers.
 
 ## Elevation & Depth
@@ -213,7 +212,7 @@ Flat. Separation comes from borders and soft fills. The one shadow belongs to th
 
 ## Shapes
 
-Round where you act, gently rounded where you read. Search, chips, navigation items and primary buttons are pills; fields and plain buttons use `control`; cards and cover tiles `card`; dialogs `dialog`; bottom sheets `sheet` on the top corners.
+Round where you act, gently rounded where you read. Search, chips, navigation items and primary buttons are pills; fields and plain buttons use `control`; cards and banners `card`; dialogs `dialog`; bottom sheets `sheet` on the top corners.
 
 ## Components
 
@@ -226,8 +225,8 @@ Icon plus label. Current item: Orange Tint with Burnt Orange. The bottom bar sta
 ### "Mais" menu
 A dialog listing the secondary functions as full-width 54px rows: bottom sheet on phones, floating panel from 700px.
 
-### Catalogue cover
-Image on a Soft tile, name below. Hover tints the tile and underlines the name. A catalogue without a file shows its note and is not clickable.
+### Catalogue banner
+The owner's artwork from `assets/banners-catalogos/` (1200×500 WebP, named after the catalogue), with no caption: the banner carries the title, and the name is kept for screen readers and shown if the image fails. Hover draws an orange outline. A catalogue without a file shows its note and opens its cover full screen. A new catalogue needs a banner and an entry in `shell.js`.
 
 ### Product result
 White card with a Line border: thumbnail, name, reference with an orange "Copiar" pill, price, and the catalogue table line.
@@ -241,7 +240,7 @@ Authored SVG, 24px, 1.8px rounded stroke, current colour.
 ## Do's and Don'ts
 
 ### Do:
-- **Do** open on the catalogue covers and keep the search reachable on every screen.
+- **Do** open on the catalogue banners and keep the search reachable on every screen.
 - **Do** keep the BLINKER® wordmark, Blinker Orange and the signature.
 - **Do** keep touch targets at least 44px and text contrast at 4.5:1 or better.
 - **Do** put new secondary functions under "Mais".
@@ -249,7 +248,7 @@ Authored SVG, 24px, 1.8px rounded stroke, current colour.
 
 ### Don't:
 - **Don't** add loose rows of buttons for navigation.
-- **Don't** crop catalogue covers or invent images for them.
+- **Don't** crop the catalogue banners or substitute other images for them.
 - **Don't** put white or small light text on Blinker Orange.
 - **Don't** add new shades of orange.
 - **Don't** restyle older screens by editing the archived base page.

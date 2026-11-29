@@ -95,7 +95,61 @@
     if (event.target === menu || event.target.closest('.sx-menu-list>*')) menu.close();
   });
 
-  // Catalogue home: the covers. Opening one replaces them with the reader.
+  // Each catalogue shows its banner. The banner carries the title, so the name is only read out;
+  // it comes back on screen if the image fails to load.
+  const banners = {
+    'Auto Geral': 'auto-geral',
+    'Auto Pequeno Material': 'auto-pequeno-material',
+    'Calçado Sparco': 'calcado-sparco',
+    'Car Wash': 'car-wash',
+    'Especial Hotéis': 'especial-hoteis',
+    'Hotelaria': 'hotelaria',
+    'Indústria Alimentar · PDF disponível': 'industria-alimentar',
+    'Indústria Alimentar II': 'industria-alimentar-ii',
+    'Limpa Pára-brisas': 'limpa-para-brisas',
+    'Manutenção Geral': 'manutencao-geral',
+    'Manutenção Pequeno Material': 'manutencao-pequeno-material',
+    'Parafusos': 'parafusos',
+    'Rebites': 'rebites',
+    'Roupa 2026–2027': 'roupa-2026-2027',
+    '1HOURTEC': '1hourtec',
+  };
+  // A catalogue with only its cover opens that cover full screen.
+  const viewer = make('dialog', 'rq-viewer');
+  const closeViewer = control('', 'Fechar');
+  closeViewer.onclick = () => viewer.close();
+  const cover = make('img');
+  viewer.append(closeViewer, cover);
+  viewer.addEventListener('click', event => { if (event.target === viewer) viewer.close(); });
+  document.body.append(viewer);
+  for (const card of grid.children) {
+    const name = card.querySelector('b');
+    const image = card.querySelector('img');
+    const file = name && banners[name.textContent.trim()];
+    if (!file || !image) continue;
+    const original = image.getAttribute('src');
+    image.onerror = () => {
+      image.onerror = null;
+      image.src = original;
+      name.classList.remove('sx-sr');
+    };
+    image.width = 1200;
+    image.height = 500;
+    image.alt = '';
+    image.src = 'assets/banners-catalogos/' + file + '.webp';
+    name.classList.add('sx-sr');
+    if (card.querySelector('button')) continue;
+    const open = control('catalog-card-button');
+    open.onclick = () => {
+      cover.src = original;
+      cover.alt = 'Capa de ' + name.textContent;
+      viewer.showModal();
+    };
+    open.append(image, name);
+    card.prepend(open);
+  }
+
+  // Catalogue home: the banners. Opening one replaces them with the reader.
   grid.before(make('h1', 'sx-title', 'Catálogos'));
   const back = control('sx-back');
   back.append(icon('back'), make('span', '', 'Todos os catálogos'));
