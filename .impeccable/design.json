@@ -1,0 +1,357 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T00:00:00Z",
+  "title": "Design System: Blinker Catálogo",
+  "extensions": {
+    "colorMeta": {
+      "blinker-orange": {
+        "role": "primary",
+        "displayName": "Blinker Orange",
+        "canonical": "#ff6900",
+        "tonalRamp": [
+          "#331500",
+          "#662a00",
+          "#993f00",
+          "#cc5400",
+          "#ff6900",
+          "#ff964d",
+          "#ffc399",
+          "#ffe9d9"
+        ]
+      },
+      "burnt-orange": {
+        "role": "secondary",
+        "displayName": "Burnt Orange",
+        "canonical": "#813400",
+        "tonalRamp": [
+          "#1a0a00",
+          "#341500",
+          "#4d1f00",
+          "#672a00",
+          "#813400",
+          "#a7714d",
+          "#cdae99",
+          "#ece1d9"
+        ]
+      },
+      "orange-tint": {
+        "role": "secondary",
+        "displayName": "Orange Tint",
+        "canonical": "#fff0e5",
+        "tonalRamp": [
+          "#33302e",
+          "#66605c",
+          "#999089",
+          "#ccc0b7",
+          "#fff0e5",
+          "#fff5ed",
+          "#fff9f5",
+          "#fffdfb"
+        ]
+      },
+      "orange-wash": {
+        "role": "secondary",
+        "displayName": "Orange Wash",
+        "canonical": "#fff4ee",
+        "tonalRamp": [
+          "#333130",
+          "#66625f",
+          "#99928f",
+          "#ccc3be",
+          "#fff4ee",
+          "#fff7f3",
+          "#fffbf8",
+          "#fffdfc"
+        ]
+      },
+      "selection": {
+        "role": "secondary",
+        "displayName": "Selection",
+        "canonical": "#ffd2b3",
+        "tonalRamp": [
+          "#332a24",
+          "#665448",
+          "#997e6b",
+          "#cca88f",
+          "#ffd2b3",
+          "#ffe0ca",
+          "#ffede1",
+          "#fff8f4"
+        ]
+      },
+      "signature-cream": {
+        "role": "neutral",
+        "displayName": "Signature Cream",
+        "canonical": "#fff2e8",
+        "tonalRamp": [
+          "#33302e",
+          "#66615d",
+          "#99918b",
+          "#ccc2ba",
+          "#fff2e8",
+          "#fff6ef",
+          "#fffaf6",
+          "#fffdfc"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#17212b",
+        "tonalRamp": [
+          "#050709",
+          "#090d11",
+          "#0e141a",
+          "#121a22",
+          "#17212b",
+          "#5d646b",
+          "#a2a6aa",
+          "#dcdedf"
+        ]
+      },
+      "slate": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "#515d67",
+        "tonalRamp": [
+          "#101315",
+          "#202529",
+          "#31383e",
+          "#414a52",
+          "#515d67",
+          "#858e95",
+          "#b9bec2",
+          "#e5e7e8"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Edge",
+        "canonical": "#7d8791",
+        "tonalRamp": [
+          "#191b1d",
+          "#32363a",
+          "#4b5157",
+          "#646c74",
+          "#7d8791",
+          "#a4abb2",
+          "#cbcfd3",
+          "#ecedef"
+        ]
+      },
+      "button-line": {
+        "role": "neutral",
+        "displayName": "Button Line",
+        "canonical": "#c5ccd3",
+        "tonalRamp": [
+          "#27292a",
+          "#4f5254",
+          "#767a7f",
+          "#9ea3a9",
+          "#c5ccd3",
+          "#d6dbe0",
+          "#e8ebed",
+          "#f6f7f8"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#e3e6ea",
+        "tonalRamp": [
+          "#2d2e2f",
+          "#5b5c5e",
+          "#888a8c",
+          "#b6b8bb",
+          "#e3e6ea",
+          "#ebeef0",
+          "#f4f5f7",
+          "#fbfbfc"
+        ]
+      },
+      "soft": {
+        "role": "neutral",
+        "displayName": "Soft",
+        "canonical": "#f3f5f7",
+        "tonalRamp": [
+          "#313131",
+          "#616263",
+          "#929394",
+          "#c2c4c6",
+          "#f3f5f7",
+          "#f7f8f9",
+          "#fafbfc",
+          "#fdfefe"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#333333",
+          "#666666",
+          "#999999",
+          "#cccccc",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page title."
+      },
+      "reference": {
+        "displayName": "Reference",
+        "purpose": "Reference number."
+      },
+      "signature": {
+        "displayName": "Signature",
+        "purpose": "Top strip only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "floating-menu",
+        "value": "0 12px 32px #17212b33",
+        "purpose": "The Mais panel from 700px."
+      }
+    ],
+    "motion": [
+      {
+        "name": "menu-up",
+        "value": "0.22s cubic-bezier(.16,1,.3,1)",
+        "purpose": "Mais menu opening, only without reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "480px"
+      },
+      {
+        "name": "sheet",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "700px"
+      },
+      {
+        "name": "lg",
+        "value": "960px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Search Pill",
+      "kind": "input",
+      "refersTo": "search-pill",
+      "description": "Sticky search with round submit button.",
+      "html": "<div class=\"ds-search\"><input type=\"search\" placeholder=\"Nome, medida ou referência\" aria-label=\"Pesquisar produtos\"><button aria-label=\"Pesquisar\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"#17212b\" stroke-width=\"2.2\" stroke-linecap=\"round\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"m15.5 15.5 4.5 4.5\"/></svg></button></div>",
+      "css": ".ds-search{display:flex;align-items:center;height:52px;box-sizing:border-box;padding:3px 3px 3px 16px;border:1.5px solid #7d8791;border-radius:999px;background:#fff}.ds-search input{flex:1;min-width:0;border:0;outline:0;font:16px system-ui;color:#17212b}.ds-search button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:#ff6900}.ds-search :focus-visible,.ds-search:focus-visible{outline:2px solid #813400;outline-offset:2px}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action.",
+      "html": "<button class=\"ds-primary\">Copiar</button>",
+      "css": ".ds-primary{min-width:104px;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:#ff6900;color:#17212b;font:650 15px system-ui}.ds-primary :focus-visible,.ds-primary:focus-visible{outline:2px solid #813400;outline-offset:2px}"
+    },
+    {
+      "name": "Plain Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Secondary action.",
+      "html": "<button class=\"ds-button\">Fechar</button>",
+      "css": ".ds-button{min-height:44px;padding:0 16px;border:1px solid #c5ccd3;border-radius:10px;background:#fff;color:#17212b;font:15px system-ui}.ds-button :focus-visible,.ds-button:focus-visible{outline:2px solid #813400;outline-offset:2px}"
+    },
+    {
+      "name": "Step Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Opens one refinement step.",
+      "html": "<button class=\"ds-chip\">Tipo (5) ▾</button>",
+      "css": ".ds-chip{min-height:44px;padding:0 16px;border:1px solid #c5ccd3;border-radius:999px;background:#fff;color:#17212b;font:600 15px system-ui}.ds-chip:hover{background:#fff0e5;color:#813400}.ds-chip :focus-visible,.ds-chip:focus-visible{outline:2px solid #813400;outline-offset:2px}"
+    },
+    {
+      "name": "Navigation Item",
+      "kind": "nav",
+      "refersTo": "nav-item-current",
+      "description": "Current section.",
+      "html": "<button class=\"ds-nav\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\"><path d=\"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z\"/></svg>Catálogos</button>",
+      "css": ".ds-nav{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border:0;border-radius:999px;background:#fff0e5;color:#813400;font:600 15px system-ui}.ds-nav :focus-visible,.ds-nav:focus-visible{outline:2px solid #813400;outline-offset:2px}"
+    },
+    {
+      "name": "Product Card",
+      "kind": "card",
+      "refersTo": "product-card",
+      "description": "One product result.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-name\">ANILHAS DE COBRE 10X14 MM.</div><div class=\"ds-line\"><span class=\"ds-ref\">0821014</span><button>Copiar</button></div><div class=\"ds-price\">0,29 € · PVP sem IVA</div></div>",
+      "css": ".ds-card{padding:12px;border:1px solid #e3e6ea;border-radius:14px;background:#fff;color:#17212b;font:15px system-ui}.ds-name{font-weight:600}.ds-line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}.ds-ref{font:700 22px/1.2 ui-monospace,Consolas,monospace}.ds-card button{min-width:104px;min-height:44px;border:0;border-radius:999px;background:#ff6900;color:#17212b;font:650 15px system-ui}.ds-price{color:#515d67;font-size:13px}.ds-card :focus-visible,.ds-card:focus-visible{outline:2px solid #813400;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Shop Window",
+    "overview": "A conventional, polished retail catalogue. Opening the app shows the catalogue covers; the search is always on top; everything else waits under \"Mais\". Pingo Doce's online catalogue is the craft reference the owner chose; its brand is not copied.\n\nThe page is white and open, so the covers and product pages supply the colour. Orange marks the search action, the current place and the main action. A thin ink strip at the very top carries the signature. The screen is still read in bright light, with one hand, in front of a customer.\n\nThe frame lives in `frontend/tema/` (`tema.css`, `shell.js`) and the search in `frontend/pesquisa/`. Older screens are restyled from `tema.css`. The separate coverage and sheet review pages are not covered.",
+    "keyCharacteristics": [
+      "Catalogue covers on entry, large, on soft grey tiles.",
+      "A pill-shaped search with a round orange button, sticky while scrolling.",
+      "Navigation at the bottom on phones and in the header from 700px.",
+      "White surfaces with thin borders; system fonts; drawn line icons.",
+      "The reference number is the largest text in a product result."
+    ],
+    "rules": [
+      {
+        "name": "The Ink On Orange Rule",
+        "body": "Text and icons on Blinker Orange are Ink (5.6:1). White on it reaches only 2.9:1.",
+        "section": "colors"
+      },
+      {
+        "name": "The Orange Is Not Text Rule",
+        "body": "On light backgrounds, orange text is Burnt Orange. The wordmark is the one exception.",
+        "section": "colors"
+      },
+      {
+        "name": "The Field Edge Rule",
+        "body": "Anything typed into or chosen from uses an Edge border, never Line.",
+        "section": "colors"
+      },
+      {
+        "name": "The Reference First Rule",
+        "body": "Nothing in a product result is larger or heavier than the reference.",
+        "section": "typography"
+      },
+      {
+        "name": "The Signature Stays Put Rule",
+        "body": "The signature face appears once, in the top strip.",
+        "section": "typography"
+      },
+      {
+        "name": "The Floating Only Rule",
+        "body": "A shadow means the surface floats over the page. Nothing resting on the page has one.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do open on the catalogue covers and keep the search reachable on every screen.",
+      "Do keep the BLINKER® wordmark, Blinker Orange and the signature.",
+      "Do keep touch targets at least 44px and text contrast at 4.5:1 or better.",
+      "Do put new secondary functions under \"Mais\".",
+      "Do write interface text in European Portuguese."
+    ],
+    "donts": [
+      "Don't add loose rows of buttons for navigation.",
+      "Don't crop catalogue covers or invent images for them.",
+      "Don't put white or small light text on Blinker Orange.",
+      "Don't add new shades of orange.",
+      "Don't restyle older screens by editing the archived base page."
+    ]
+  }
+}

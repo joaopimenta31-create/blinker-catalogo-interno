@@ -1,0 +1,127 @@
+/* The look defined in DESIGN.md, applied over the styles of the older build steps.
+   Added last by theme-build.cjs. Selectors match the specificity of the rules they replace. */
+:root{--orange:#ff6900;--burnt:#813400;--tint:#fff0e5;--wash:#fff4ee;--ink:#17212b;--slate:#515d67;--edge:#7d8791;--line:#e3e6ea;--soft:#f3f5f7;--white:#fff;accent-color:var(--orange)}
+body{background:var(--white);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;caret-color:var(--burnt)}
+::selection{background:#ffd2b3;color:var(--ink)}
+main{box-sizing:border-box;max-width:1200px;padding:20px 16px 32px}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em;text-wrap:balance}
+.sx-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sx-icon{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Top strip, header and navigation. */
+.sx-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:0 max(16px,calc((100% - 1168px)/2));background:var(--ink);color:var(--white);font-size:12px}
+.sx-strip .signature{padding:0;font-size:24px;line-height:1.5;color:#fff2e8}
+header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:10px max(16px,calc((100% - 1168px)/2));background:var(--white);color:var(--ink)}
+header b{font-size:30px;letter-spacing:-.02em;color:var(--orange)}
+header .brand-home{min-height:44px;margin:0}
+.sx-nav{display:flex;gap:4px;margin:0}
+.sx-nav .sx-item{display:flex;align-items:center;justify-content:center;gap:8px;min-width:48px;min-height:48px;padding:0 16px;border:0;border-radius:999px;background:transparent;font-weight:600}
+.sx-nav .sx-item:hover{background:var(--soft)}
+.sx-nav .sx-item[aria-current=page]{background:var(--tint);color:var(--burnt)}
+.sx-nav .sx-search{display:none}
+@media(max-width:699px){
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.sx-nav{position:fixed;inset:auto 0 0;z-index:8;justify-content:space-around;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--white)}
+.sx-nav .sx-item{flex:1;flex-direction:column;gap:2px;min-height:56px;padding:0 4px;border-radius:12px;font-size:12px}
+.sx-nav .sx-search{display:flex}
+header b{font-size:28px}
+}
+
+/* "Mais": a bottom sheet on a phone, a panel under the navigation on wider screens. */
+.sx-menu{box-sizing:border-box;width:100%;max-width:100%;max-height:80dvh;margin:auto 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));border:0;border-radius:20px 20px 0 0;color:var(--ink)}
+.sx-menu::backdrop{background:#17212b99}
+.sx-menu-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sx-menu h2{margin:0;font-size:22px}
+.sx-menu-list{display:grid;margin-top:8px}
+.sx-menu-list>:is(button,a.action){display:flex;align-items:center;box-sizing:border-box;width:100%;min-height:54px;margin:0;padding:0 4px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--white);color:var(--ink);font-size:16px;font-weight:400;text-align:left;text-decoration:none}
+.sx-menu-list>:is(button,a.action):last-child{border-bottom:0}
+.sx-menu-list>:is(button,a.action):hover{background:var(--soft)}
+.sx-menu-list>button.primary{font-weight:700}
+@media(min-width:700px){.sx-menu{width:360px;margin:96px max(16px,calc((100% - 1168px)/2)) auto auto;border-radius:16px;box-shadow:0 12px 32px #17212b33}}
+@media(prefers-reduced-motion:no-preference){
+.sx-menu[open]{animation:sx-up .22s cubic-bezier(.16,1,.3,1)}
+@keyframes sx-up{from{transform:translateY(16px);opacity:.4}}
+}
+
+/* Catalogue home: large covers on soft tiles. */
+.sx-title{margin:4px 0 16px;font-size:28px}
+#catalogs{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}
+@media(min-width:700px){#catalogs{grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 20px}}
+@media(min-width:960px){#catalogs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#catalogs .panel{margin:0;padding:0;border:0;border-radius:0;background:transparent}
+#catalogs .catalog-card-button{display:block;width:100%;padding:0;border:0;border-radius:14px;background:transparent}
+#catalogs .grid img,#catalogs img{box-sizing:border-box;width:100%;height:auto;aspect-ratio:4/3;padding:10px;border-radius:14px;background:var(--soft);object-fit:contain}
+#catalogs b{display:block;margin-top:8px;font-size:15px;line-height:1.35}
+#catalogs .catalog-card-button:hover img{background:var(--tint)}
+#catalogs .catalog-card-button:hover b{text-decoration:underline;text-underline-offset:3px}
+#catalogs .panel>:not(img,b,button){display:block;margin:4px 0 0;color:var(--slate);font-size:13px}
+#cats>.muted{margin-top:28px}
+.sx-back{display:none;align-items:center;gap:6px;margin-bottom:8px;padding:0 16px 0 8px;border-radius:999px;font-weight:600}
+#cats.sx-reading>:is(.sx-title,#catalogs,.muted){display:none}
+#cats.sx-reading>.sx-back{display:inline-flex}
+#cats:not(.sx-reading)>#catalog-library{display:none}
+#catalog-library.panel{margin:0;padding:0;border:0}
+.price-heading .eyebrow{display:none}
+.sx-fields{margin-bottom:16px;padding:0 14px;border:1px solid var(--line);border-radius:14px}
+.sx-fields summary{padding:12px 0;font-weight:600;cursor:pointer}
+.sx-fields[open]{padding-bottom:4px}
+
+/* Controls: 44px or more, edges that can be seen in bright light. */
+button,input,select{min-height:44px;border-radius:10px}
+button,a.action{border:1px solid #c5ccd3;background:var(--white);color:var(--ink)}
+input,select{border:1px solid var(--edge);background-color:var(--white);color:var(--ink);font-size:16px}
+input:is([type=checkbox],[type=radio]){min-height:0}
+button.primary{border:1px solid var(--orange);border-radius:999px;background:var(--orange);color:var(--ink);font-weight:650}
+a.action{box-sizing:border-box;min-height:44px;border-radius:10px;padding:12px}
+summary{min-height:44px;box-sizing:border-box}
+:focus-visible{outline:2px solid var(--burnt);outline-offset:2px}
+
+/* Surfaces: white, separated by a thin border. */
+.panel,.item{border:1px solid var(--line);border-radius:14px;box-shadow:none}
+.dialog,.quote-dialog,.favorites-dialog,.comparison-dialog{border-radius:16px}
+.quote-client[open]{border-radius:0}
+@media(max-width:640px){#modal .dialog{border-radius:20px 20px 0 0}}
+.catalog-summary{border-top-color:var(--line);color:var(--slate)}
+
+/* Secondary and orange text. */
+.muted,.count,.price-hint,.price-heading p,.pagination span{color:var(--slate)}
+.badge,.eyebrow,.source-link,.customer-controls summary,.customer-screen strong,.quote-dialog h3,.quote-client>strong{color:var(--burnt)}
+.badge{background:var(--tint)}
+.customer-controls{border-color:var(--line)}
+
+/* Selected states. */
+.saved-views [aria-pressed=true],[data-favorite-ref][aria-pressed=true]{border-color:var(--orange);background:var(--orange);color:var(--ink)}
+.catalog-thumb.selected{border-color:var(--orange)}
+
+/* Family, catalogue and sort filters, and the catalogue reader's fields. */
+#family,#catalog,#product-filters :is(select,button),#product-filters select,
+#catalog-library .catalog-filters select,#catalog-library .catalog-search-fields select,
+#catalog-library .catalog-search-fields :is(select,input){height:48px;min-height:48px;border:1px solid var(--edge);border-radius:10px;background-color:var(--white);box-shadow:none;color:var(--ink)}
+#product-filters label,label:has(>#family),label:has(>#catalog){color:var(--ink);font-size:14px;font-weight:600}
+#product-filters #clear-filters{color:var(--burnt)}
+#clear-filters:hover{background:var(--tint)}
+#family:focus,#catalog:focus{border-color:var(--burnt);box-shadow:none}
+#family:focus-visible,#catalog:focus-visible,#product-filters :is(select,button):focus-visible{border-color:var(--burnt);outline:2px solid var(--burnt);outline-offset:2px;box-shadow:none}
+#catalog-library th{background:var(--tint)}
+.catalog-readable-text{border-color:var(--line);background:var(--soft)}
+
+/* Product sheet. */
+.global-document-sheet,.technical-sheet{border:1px solid var(--line);background:var(--white)}
+.document-draft,.tech-conflict{border:1px solid var(--orange);border-radius:10px;background:var(--wash)}
+.document-review,.document-variant{border-color:var(--line);background:var(--soft)}
+.document-review-pending,.document-blocked-text{border:1px solid var(--burnt);background:var(--wash)}
+.tech-source{border-color:var(--line);background:var(--tint);color:var(--burnt)}
+.dialog>:is(.quote-add,[data-favorite-ref]){margin:0 8px 8px 0}
+.quote-dialog label{vertical-align:bottom}
+@media(max-width:699px){
+header{padding-block:4px}
+.sx-title{font-size:24px}
+}
+
+/* Reader: short header and one-line page buttons, so the page comes into view sooner. */
+#catalog-library .pagination{margin:12px 0}
+#catalog-library .pagination button{flex:none;white-space:nowrap}
+@media(max-width:699px){
+.price-heading p{display:none}
+#catalog-library .count{margin:8px 0}
+}

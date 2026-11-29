@@ -57,7 +57,12 @@
   clear.hidden = true;
   const filtersButton = control('rq-filters-button', 'Filtros');
   filtersButton.setAttribute('aria-expanded', 'false');
-  form.append(input, clear, filtersButton);
+  const submit = make('button', 'rq-submit');
+  submit.type = 'submit';
+  submit.setAttribute('aria-label', 'Pesquisar');
+  const pill = make('div', 'rq-pill');
+  pill.append(input, clear, submit);
+  form.append(pill, filtersButton);
   const filters = make('div', 'rq-filters');
   filters.id = 'rq-filters';
   filters.hidden = true;
@@ -269,6 +274,9 @@
     shown = pageSize;
     run();
     if (!search) render();
+    // The page frame switches between the catalogue covers and the results.
+    const active = Boolean(input.value.trim() || family.value || catalog.value);
+    document.dispatchEvent(new CustomEvent('rq-change', { detail: { active } }));
   }
 
   input.addEventListener('input', () => {

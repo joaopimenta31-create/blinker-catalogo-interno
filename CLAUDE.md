@@ -20,7 +20,7 @@ Add `--test-name-pattern "brands"` before the file to run a single test.
 
 - **`public/` must not exist before a build.** A second build over an old one fails in `catalog-build.cjs` (`Cannot read properties of undefined (reading 'flatMap')`), because the generated `catalogs/1hourtec/index.json` has `pages` instead of `page_files`. The failed run also leaves `public/` half overwritten, so don't inspect it afterwards.
 - A full build takes about a minute. To preview, serve `public/` with any static server.
-- Apart from the quick-search tests above, tests are assertions inside the build steps; a throw fails the build. To run the checks up to one stage, run that stage on a clean tree (e.g. `node catalog-search-build.cjs`): its `require` chain runs every earlier step first. The exceptions are the helpers a stage pulls in (`add-suggestions`, `hourtec`, `multi-search`, `stable-search`, `associate`, `coverage-*`), which don't build their prerequisites. `search-navigation-build.cjs` only does its work when run as the main script, and it, `wahlen-build.cjs`, `word-suggestions-build.cjs` and `pwa-build.cjs` need an already built `public/`.
+- Apart from the quick-search tests above, tests are assertions inside the build steps; a throw fails the build. To run the checks up to one stage, run that stage on a clean tree (e.g. `node catalog-search-build.cjs`): its `require` chain runs every earlier step first. The exceptions are the helpers a stage pulls in (`add-suggestions`, `hourtec`, `multi-search`, `stable-search`, `associate`, `coverage-*`), which don't build their prerequisites. `search-navigation-build.cjs` only does its work when run as the main script, and it, `wahlen-build.cjs`, `word-suggestions-build.cjs` and `pwa-build.cjs` need an already built `public/`, as do `quick-page-build.cjs` and `theme-build.cjs`.
 
 ## Architecture
 
@@ -37,7 +37,7 @@ Each step `require`s its predecessor, then rewrites files in `public/` (mostly `
 3. `before-favorites` (compare) → `original-build` (favourites, search thumbnails, `stable-search`)
 4. `search-previous-build` → `catalog-search-build` → `customer-price-build` → `proposal-build` → `catalog-before-layout`
 5. `search-layout` → `footer-layout` → `filter-layout` → `select-sizing` → `previous-build`
-6. From `build.cjs`: `search-navigation-build` → `wahlen-build` → `word-suggestions-build` → `pwa-build` → `quick-page-build`
+6. From `build.cjs`: `search-navigation-build` → `wahlen-build` → `word-suggestions-build` → `pwa-build` → `quick-page-build` → `theme-build`
 
 File names such as `previous-`, `original-` and `before-*` are historical; all of them are live stages.
 
@@ -60,9 +60,13 @@ Search has been replaced in layers, and the earlier layers still run at build ti
 
 ### Product search the user sees
 
-The search on the main page has real source files in `frontend/pesquisa/`. Edit those directly; no patching is involved. `search-core.js` holds the behaviour (fallback when words don't match, typo correction, subfamily steps read from product names and catalogue sections, filters, brand terms; a product joins a subfamily only if its name or section says so, never by deduction; `tabelas-anilhas.json` holds washer catalogue tables transcribed by hand from the page images, one value per cell, empty when the catalogue has none) on top of `strict-engine.js`; `page.js` is the DOM layer. `quick-page-build.cjs`, the last step, appends them to `index.html`. Its brand patterns duplicate those in `multi-search.cjs` and `wahlen-build.cjs`; change them together.
+The search on the main page has real source files in `frontend/pesquisa/`. Edit those directly; no patching is involved. `search-core.js` holds the behaviour (fallback when words don't match, typo correction, subfamily steps read from product names and catalogue sections, filters, brand terms; a product joins a subfamily only if its name or section says so, never by deduction; `tabelas-anilhas.json` holds washer catalogue tables transcribed by hand from the page images, one value per cell, empty when the catalogue has none) on top of `strict-engine.js`; `page.js` is the DOM layer. `quick-page-build.cjs` appends them to `index.html`. Its brand patterns duplicate those in `multi-search.cjs` and `wahlen-build.cjs`; change them together.
 
 The older search interface is still built and loaded but hidden by `page.css`: its input, suggestions (`navigation.js`), result cards, compare (`compare.js`) and shortcuts (`quick-view.js`). The older steps' assertions and other features depend on it, so it was not removed. Changing it has no visible effect. `page.js` does reuse its filter `<select>`s (replacing their handlers) and opens product sheets with the global `detail()`.
+
+### Look
+
+`DESIGN.md` defines the visual system. `theme-build.cjs`, the last step, appends `frontend/tema/tema.css` and `shell.js` to `index.html`. `tema.css` restyles the screens of the older steps; change the look there or in `page.css`, not in the archived HTML. `shell.js` rearranges the page: top strip, header navigation (a bottom bar on phones), the "Mais" menu (which receives the buttons the older steps put in `main`) and the catalogue covers as the home screen. It wraps `show`, `goHome` and `openCatalogPage`, and listens for the `rq-change` event from `page.js`. `coverage.html` and the sheet review page are not covered.
 
 ### Runtime
 

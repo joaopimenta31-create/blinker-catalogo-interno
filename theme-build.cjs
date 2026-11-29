@@ -1,0 +1,26 @@
+// Applies the visual system of DESIGN.md (frontend/tema/) over the whole main page.
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const output = path.join(__dirname, 'public');
+const index = path.join(output, 'index.html');
+const html = fs.readFileSync(index, 'utf8');
+// It has to come after every other stylesheet, including the new search.
+assert(html.includes('pesquisa/page.css'), 'A pesquisa nova tem de ser integrada antes do tema');
+assert(!html.includes('tema/tema.css'), 'O tema já está na página');
+
+const css = fs.readFileSync(path.join(__dirname, 'frontend', 'tema', 'tema.css'), 'utf8');
+fs.mkdirSync(path.join(output, 'tema'), { recursive: true });
+fs.writeFileSync(path.join(output, 'tema', 'tema.css'), css);
+const script = fs.readFileSync(path.join(__dirname, 'frontend', 'tema', 'shell.js'), 'utf8');
+fs.writeFileSync(path.join(output, 'tema', 'shell.js'), script);
+const hash = text => crypto.createHash('sha256').update(text).digest('hex').slice(0, 12);
+// The frame rearranges these parts of the page.
+for (const needed of ['<header', 'id="cats"', 'id="catalogs"', 'id="catalog-library"', 'pesquisa/page.js']) {
+  assert(html.includes(needed), 'Elemento em falta na página principal: ' + needed);
+}
+fs.writeFileSync(index, html + '<link rel="stylesheet" href="tema/tema.css?v=' + hash(css) + '">'
+  + '<script src="tema/shell.js?v=' + hash(script) + '"></script>\n');
+console.log('Tema aplicado.');

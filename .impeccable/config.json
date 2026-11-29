@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "public/index.html"
+        ],
+        "createdAt": "2026-11-29T21:51:01.318Z",
+        "reason": "agent triage: #catalog-image has no src in the markup by design; the catalogue viewer sets it when a page opens"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "public/index.html"
+        ],
+        "createdAt": "2026-11-29T22:33:39.016Z",
+        "reason": "agent triage: flagged .panel is #catalog-library; computed border 0 and white on white, so there is no visible edge for text to crowd"
+      }
+    ]
+  }
+}
