@@ -165,6 +165,51 @@
     library.querySelector(':scope>.price-heading')?.after(folded);
     thumbs.before(page);
   }
+  if (page) enablePageGestures(page);
+
+  function enablePageGestures(reader) {
+    const previous = reader.querySelector('#catalog-prev');
+    const next = reader.querySelector('#catalog-next');
+    const imageLink = reader.querySelector('#catalog-zoom');
+    if (!previous || !next || !imageLink) return;
+
+    // Use the reader's existing controls to keep the page, thumbnails and prices in sync.
+    previous.hidden = next.hidden = true;
+    const hint = make('p', 'price-hint', 'Desliza na imagem para mudar de página. No teclado, usa as setas.');
+    hint.id = 'catalog-gesture-hint';
+    imageLink.setAttribute('aria-describedby', hint.id);
+    imageLink.before(hint);
+
+    let start;
+    imageLink.addEventListener('touchstart', event => {
+      start = event.touches.length === 1 && (window.visualViewport?.scale ?? 1) <= 1.05
+        ? event.touches[0] : null;
+    }, { passive: true });
+    imageLink.addEventListener('touchmove', event => {
+      if (event.touches.length !== 1) start = null;
+    }, { passive: true });
+    imageLink.addEventListener('touchcancel', () => { start = null; });
+    imageLink.addEventListener('touchend', event => {
+      const origin = start;
+      start = null;
+      if (!origin || event.touches.length || (window.visualViewport?.scale ?? 1) > 1.05) return;
+      const end = [...event.changedTouches].find(touch => touch.identifier === origin.identifier);
+      if (!end) return;
+      const horizontal = end.clientX - origin.clientX;
+      const vertical = end.clientY - origin.clientY;
+      if (Math.abs(horizontal) < 45 || Math.abs(horizontal) <= Math.abs(vertical) * 1.4) return;
+
+      event.preventDefault();
+      (horizontal < 0 ? previous : next).click();
+    }, { passive: false });
+    imageLink.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      (event.key === 'ArrowLeft' ? previous : next).click();
+    });
+  }
+
   let reading = location.hash === '#1hourtec';
 
   function sync() {

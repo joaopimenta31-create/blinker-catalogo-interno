@@ -117,9 +117,10 @@ header{padding-block:4px}
 .sx-title{font-size:24px}
 }
 
-/* Reader: short header and one-line page buttons, so the page comes into view sooner. */
+/* Reader: keep vertical scrolling and pinch zoom available over the swipe area. */
 #catalog-library .pagination{margin:12px 0}
 #catalog-library .pagination button{flex:none;white-space:nowrap}
+#catalog-image{touch-action:pan-y pinch-zoom}
 @media(max-width:699px){
 .price-heading p{display:none}
 #catalog-library .count{margin:8px 0}
