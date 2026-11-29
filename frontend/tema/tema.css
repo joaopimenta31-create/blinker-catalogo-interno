@@ -60,8 +60,9 @@ header b{font-size:28px}
 #cats.sx-reading>.sx-back{display:inline-flex}
 #cats:not(.sx-reading)>#catalog-library{display:none}
 #catalog-library.panel{margin:0;padding:0;border:0}
-.price-heading .eyebrow{display:none}
-.sx-fields{margin-bottom:16px;padding:0 14px;border:1px solid var(--line);border-radius:14px}
+#catalog-library>.price-heading,#catalog-breadcrumb,#catalog-reader>.price-hint,#catalog-reader>h3:not(#catalog-page-title){display:none}
+#catalog-page-title{margin:0 0 12px}
+.sx-fields{margin:16px 0;padding:0 14px;border:1px solid var(--line);border-radius:14px}
 .sx-fields summary{padding:12px 0;font-weight:600;cursor:pointer}
 .sx-fields[open]{padding-bottom:4px}
 
@@ -120,7 +121,3 @@ header{padding-block:4px}
 #catalog-library .pagination{margin:12px 0}
 #catalog-library .pagination button{flex:none;white-space:nowrap}
 #catalog-image{touch-action:pan-y pinch-zoom}
-@media(max-width:699px){
-.price-heading p{display:none}
-#catalog-library .count{margin:8px 0}
-}

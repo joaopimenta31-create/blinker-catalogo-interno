@@ -155,16 +155,20 @@
   back.append(icon('back'), make('span', '', 'Todos os catálogos'));
   library.before(back);
   area.prepend(make('h1', 'sx-sr', 'Resultados da pesquisa'));
-  // The reader shows the page first; the fields fold away and the other pages follow.
+  // Put the page and thumbnails first, with catalogue controls below.
   const fields = [...library.querySelectorAll(':scope>.catalog-search-fields,:scope>.catalog-filters')];
   const page = document.getElementById('catalog-reader');
   const thumbs = document.getElementById('catalog-thumbs');
   if (fields.length && page && thumbs) {
     const folded = make('details', 'sx-fields');
     folded.append(make('summary', '', 'Secções e pesquisa no catálogo'), ...fields);
-    library.querySelector(':scope>.price-heading')?.after(folded);
+    const original = document.getElementById('catalog-original');
+    if (original) folded.append(original);
+    library.append(folded);
     thumbs.before(page);
   }
+  document.getElementById('catalog-results')?.classList.add('sx-sr');
+  document.getElementById('thumb-position')?.classList.add('sx-sr');
   if (page) enablePageGestures(page);
 
   function enablePageGestures(reader) {
@@ -175,7 +179,8 @@
 
     // Use the reader's existing controls to keep the page, thumbnails and prices in sync.
     previous.hidden = next.hidden = true;
-    const hint = make('p', 'price-hint', 'Desliza na imagem para mudar de página. No teclado, usa as setas.');
+    reader.querySelector('#catalog-position')?.parentElement.classList.add('sx-sr');
+    const hint = make('p', 'sx-sr', 'Desliza na imagem para mudar de página. No teclado, usa as setas.');
     hint.id = 'catalog-gesture-hint';
     imageLink.setAttribute('aria-describedby', hint.id);
     imageLink.before(hint);
