@@ -54,7 +54,7 @@ header b{font-size:28px}
 #catalogs b:not(.sx-sr){display:block;margin-top:8px;font-size:15px;line-height:1.35}
 #catalogs .catalog-card-button:hover img{outline:3px solid var(--orange);outline-offset:2px}
 #catalogs .panel>:not(img,b,button){display:block;margin:4px 0 0;color:var(--slate);font-size:13px}
-#cats>.muted{margin-top:28px}
+#cats>#catalogs+p.muted,main>.catalog-summary{display:none}
 .sx-back{display:none;align-items:center;gap:6px;margin-bottom:8px;padding:0 16px 0 8px;border-radius:999px;font-weight:600}
 #cats.sx-reading>:is(.sx-title,#catalogs,.muted){display:none}
 #cats.sx-reading>.sx-back{display:inline-flex}
@@ -80,7 +80,6 @@ summary{min-height:44px;box-sizing:border-box}
 .dialog,.quote-dialog,.favorites-dialog,.comparison-dialog{border-radius:16px}
 .quote-client[open]{border-radius:0}
 @media(max-width:640px){#modal .dialog{border-radius:20px 20px 0 0}}
-.catalog-summary{border-top-color:var(--line);color:var(--slate)}
 
 /* Secondary and orange text. */
 .muted,.count,.price-hint,.price-heading p,.pagination span{color:var(--slate)}
