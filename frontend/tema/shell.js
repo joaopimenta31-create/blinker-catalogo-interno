@@ -200,7 +200,7 @@
       if (Math.abs(horizontal) < 45 || Math.abs(horizontal) <= Math.abs(vertical) * 1.4) return;
 
       event.preventDefault();
-      (horizontal < 0 ? previous : next).click();
+      (horizontal < 0 ? next : previous).click();
     }, { passive: false });
     imageLink.addEventListener('keydown', event => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
