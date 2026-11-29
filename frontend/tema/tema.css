@@ -55,14 +55,13 @@ header b{font-size:28px}
 #catalogs .catalog-card-button:hover img{outline:3px solid var(--orange);outline-offset:2px}
 #catalogs .panel>:not(img,b,button){display:block;margin:4px 0 0;color:var(--slate);font-size:13px}
 #cats>#catalogs+p.muted,main>.catalog-summary{display:none}
-.sx-back{display:none;align-items:center;gap:6px;margin-bottom:8px;padding:0 16px 0 8px;border-radius:999px;font-weight:600}
+.sx-back{display:inline-flex;align-items:center;gap:6px;margin-bottom:8px;padding:0 16px 0 8px;border-radius:999px;font-weight:600}
 #cats.sx-reading>:is(.sx-title,#catalogs,.muted){display:none}
-#cats.sx-reading>.sx-back{display:inline-flex}
 #cats:not(.sx-reading)>#catalog-library{display:none}
 #catalog-library.panel{margin:0;padding:0;border:0}
 #catalog-library>.price-heading,#catalog-breadcrumb,#catalog-reader>.price-hint,#catalog-reader>h3:not(#catalog-page-title){display:none}
 #catalog-page-title{margin:0 0 12px}
-.sx-fields{margin:16px 0;padding:0 14px;border:1px solid var(--line);border-radius:14px}
+.sx-fields{margin:0 0 16px;padding:0 14px;border:1px solid var(--line);border-radius:14px}
 .sx-fields summary{padding:12px 0;font-weight:600;cursor:pointer}
 .sx-fields[open]{padding-bottom:4px}
 

@@ -153,9 +153,9 @@
   grid.before(make('h1', 'sx-title', 'Catálogos'));
   const back = control('sx-back');
   back.append(icon('back'), make('span', '', 'Todos os catálogos'));
-  library.before(back);
+  library.prepend(back);
   area.prepend(make('h1', 'sx-sr', 'Resultados da pesquisa'));
-  // Put the page and thumbnails first, with catalogue controls below.
+  // Keep catalogue controls below the search bar and thumbnails after the page.
   const fields = [...library.querySelectorAll(':scope>.catalog-search-fields,:scope>.catalog-filters')];
   const page = document.getElementById('catalog-reader');
   const thumbs = document.getElementById('catalog-thumbs');
@@ -164,7 +164,7 @@
     folded.append(make('summary', '', 'Secções e pesquisa no catálogo'), ...fields);
     const original = document.getElementById('catalog-original');
     if (original) folded.append(original);
-    library.append(folded);
+    library.prepend(folded);
     thumbs.before(page);
   }
   document.getElementById('catalog-results')?.classList.add('sx-sr');
@@ -219,6 +219,7 @@
 
   function sync() {
     cats.classList.toggle('sx-reading', reading);
+    if (reading) library.style.scrollMarginTop = `${bar.offsetHeight + 12}px`;
     const onCatalogs = !cats.classList.contains('hide');
     const elsewhere = !onCatalogs && prod.classList.contains('hide');
     area.hidden = prod.classList.contains('hide');
