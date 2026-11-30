@@ -1,7 +1,7 @@
 require('./catalog-build.cjs');
 const fs = require('node:fs');
 const file = 'public/index.html';
-if (!fs.readFileSync(file,'utf8').includes("list.id = 'product-options'")) require('./add-suggestions.cjs');
+if (!fs.readFileSync(file,'utf8').includes("list.id = 'product-options'")) require('../pesquisa/add-suggestions.cjs');
 let html = fs.readFileSync(file,'utf8');
 function change(before, after) {
   if (!html.includes(before)) throw Error('Suggestion code changed: ' + before);

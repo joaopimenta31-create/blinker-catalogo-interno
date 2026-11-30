@@ -33,6 +33,6 @@ const counts = {individual:0,page:0,missing:0};
 for (const row of list) counts[row[2]]++;
 if (rows.size<20000 || coverage('045169')!=='individual') throw Error('Falha na validação das referências');
 fs.writeFileSync('public/coverage-data.json',JSON.stringify(list));
-fs.copyFileSync('coverage.html','public/cobertura.html');
+fs.copyFileSync('src/funcionalidades/coverage.html','public/cobertura.html');
 fs.writeFileSync('public/index.html',html.replace('</nav>','<a class="action" href="cobertura.html">Cobertura das apresentações</a></nav>').replace('</html>','<style>nav{flex-wrap:wrap}</style></html>'));
 console.log('Cobertura das apresentações '+JSON.stringify(counts));

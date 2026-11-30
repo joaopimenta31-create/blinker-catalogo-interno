@@ -1,4 +1,4 @@
-require('./catalog-before-layout.cjs');
+require('../funcionalidades/catalog-before-layout.cjs');
 const fs = require('node:fs');
 const path = 'public/index.html';
 const page = fs.readFileSync(path, 'utf8');

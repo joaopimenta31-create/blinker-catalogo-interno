@@ -33,7 +33,7 @@ function updateNavigation(html) {
 if (require.main === module) {
   const path = 'public/index.html';
   const assets = ['navigation.js', 'navigation.css'].map(name => {
-    const content = fs.readFileSync(name);
+    const content = fs.readFileSync('src/pesquisa/' + name);
     fs.writeFileSync('public/' + name, content);
     return name + '?v=' + crypto.createHash('sha256').update(content).digest('hex').slice(0, 12);
   });

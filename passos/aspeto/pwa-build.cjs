@@ -2,7 +2,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const output = path.join(__dirname, 'public');
+const root = path.join(__dirname, '..', '..');
+const output = path.join(root, 'public');
 const index = path.join(output, 'index.html');
 const html = fs.readFileSync(index, 'utf8');
 assert(!/<link\b[^>]*\brel=["']manifest["']/i.test(html), 'Catalogue already links a manifest');
@@ -18,7 +19,7 @@ const appHead = `
   </style>
 `;
 
-fs.cpSync(path.join(__dirname, 'pwa'), path.join(output, 'pwa'), { recursive: true });
+fs.cpSync(path.join(root, 'recursos', 'pwa'), path.join(output, 'pwa'), { recursive: true });
 // The catalogue may omit the optional HTML head tags.
 const title = /<title\b[^>]*>[\s\S]*?<\/title\s*>/i;
 const insertionPoint = html.match(title) ?? html.match(/<head(?:\s[^>]*)?>/i)

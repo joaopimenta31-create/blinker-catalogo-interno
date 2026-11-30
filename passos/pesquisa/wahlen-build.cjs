@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const references = require('./wahlen-references.json');
+const references = require('../../dados/referencias/wahlen-references.json');
 const file = 'public/index.html';
 let html = fs.readFileSync(file, 'utf8');
 

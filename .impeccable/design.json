@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-29T00:00:00Z",
+  "generatedAt": "2026-11-30T00:00:00Z",
   "title": "Design System: Blinker Catálogo",
   "extensions": {
     "colorMeta": {
@@ -289,6 +289,14 @@
       "css": ".ds-nav{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border:0;border-radius:999px;background:#fff0e5;color:#813400;font:600 15px system-ui}.ds-nav :focus-visible,.ds-nav:focus-visible{outline:2px solid #813400;outline-offset:2px}"
     },
     {
+      "name": "Reader Fields",
+      "kind": "custom",
+      "refersTo": "reader-fields",
+      "description": "Closed disclosure holding the catalogue reader fields.",
+      "html": "<details class=\"ds-fields\"><summary>Secções e pesquisa no catálogo</summary><label>Pesquisar no catálogo<input type=\"search\"></label></details>",
+      "css": ".ds-fields{padding:0 14px;border:1px solid #e3e6ea;border-radius:14px;background:#fff;color:#17212b;font:15px system-ui}.ds-fields summary{min-height:44px;box-sizing:border-box;padding:12px 0;font-weight:600;cursor:pointer}.ds-fields label{display:grid;gap:4px;padding-bottom:12px;font-size:14px;font-weight:600}.ds-fields input{height:48px;border:1px solid #7d8791;border-radius:10px;font-size:16px}.ds-fields :focus-visible{outline:2px solid #813400;outline-offset:2px}"
+    },
+    {
       "name": "Product Card",
       "kind": "card",
       "refersTo": "product-card",
@@ -299,7 +307,7 @@
   ],
   "narrative": {
     "northStar": "The Shop Window",
-    "overview": "A conventional, polished retail catalogue. Opening the app shows one banner per catalogue; the search is always on top; everything else waits under \"Mais\". Pingo Doce's online catalogue is the craft reference the owner chose; its brand is not copied.\n\nThe page is white and open, so the banners and product pages supply the colour. Orange marks the search action, the current place and the main action. A thin ink strip at the very top carries the signature. The screen is still read in bright light, with one hand, in front of a customer.\n\nThe frame lives in `frontend/tema/` (`tema.css`, `shell.js`) and the search in `frontend/pesquisa/`. Older screens are restyled from `tema.css`. The separate coverage and sheet review pages are not covered.",
+    "overview": "A conventional, polished retail catalogue. Opening the app shows one banner per catalogue; the search is always on top; everything else waits under \"Mais\". Pingo Doce's online catalogue is the craft reference the owner chose; its brand is not copied.\n\nThe page is white and open, so the banners and product pages supply the colour. Orange marks the search action, the current place and the main action. A thin ink strip at the very top carries the signature. The screen is still read in bright light, with one hand, in front of a customer.\n\nThe frame lives in `src/tema/` (`tema.css`, `shell.js`) and the search in `src/pesquisa/`. Older screens are restyled from `tema.css`. The separate coverage and sheet review pages are not covered.",
     "keyCharacteristics": [
       "One banner per catalogue on entry, large enough to read.",
       "A pill-shaped search with a round orange button, sticky while scrolling.",
@@ -344,14 +352,16 @@
       "Do keep the BLINKER® wordmark, Blinker Orange and the signature.",
       "Do keep touch targets at least 44px and text contrast at 4.5:1 or better.",
       "Do put new secondary functions under \"Mais\".",
-      "Do write interface text in European Portuguese."
+      "Do write interface text in European Portuguese.",
+      "Do put new reader fields inside \"Secções e pesquisa no catálogo\"."
     ],
     "donts": [
       "Don't add loose rows of buttons for navigation.",
       "Don't crop the catalogue banners or substitute other images for them.",
       "Don't put white or small light text on Blinker Orange.",
       "Don't add new shades of orange.",
-      "Don't restyle older screens by editing the archived base page."
+      "Don't restyle older screens by editing the archived base page.",
+      "Don't bring back explanatory notes, breadcrumbs or counters around the banners and the reader."
     ]
   }
 }

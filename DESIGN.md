@@ -113,6 +113,11 @@ components:
   catalogue-banner:
     backgroundColor: "{colors.soft}"
     rounded: "{rounded.card}"
+  reader-fields:
+    backgroundColor: "{colors.white}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.card}"
+    padding: "0 14px"
   product-card:
     backgroundColor: "{colors.white}"
     textColor: "{colors.ink}"
@@ -135,7 +140,7 @@ A conventional, polished retail catalogue. Opening the app shows one banner per 
 
 The page is white and open, so the banners and product pages supply the colour. Orange marks the search action, the current place and the main action. A thin ink strip at the very top carries the signature. The screen is still read in bright light, with one hand, in front of a customer.
 
-The frame lives in `frontend/tema/` (`tema.css`, `shell.js`) and the search in `frontend/pesquisa/`. Older screens are restyled from `tema.css`. The separate coverage and sheet review pages are not covered.
+The frame lives in `src/tema/` (`tema.css`, `shell.js`) and the search in `src/pesquisa/`. Older screens are restyled from `tema.css`. The separate coverage and sheet review pages are not covered.
 
 **Key Characteristics:**
 - One banner per catalogue on entry, large enough to read.
@@ -176,7 +181,7 @@ White and cool greys with one orange.
 
 **Body Font:** the system UI font
 **Reference Font:** the system monospace
-**Signature Font:** BlinkerSignature (`assets/signature.ttf`, licence beside it)
+**Signature Font:** BlinkerSignature (`recursos/assets/signature.ttf`, licence beside it)
 
 **Character:** Native and quick. Weight and size make the hierarchy.
 
@@ -195,12 +200,12 @@ White and cool greys with one orange.
 
 ## Layout
 
-Content is centred at 1200px at most with 16px side padding; the header bands align to the same edges. Order: ink strip, header, sticky search, content, footer summary.
+Content is centred at 1200px at most with 16px side padding; the header bands align to the same edges. Order: ink strip, header, sticky search, content. The base page's note under the banners and its footer summary are not shown.
 
 - **Catalogue banners:** 1 column on phones, 2 from 700px, 3 from 1100px; banners keep their 12:5 shape and are never cropped.
 - **Product results:** one column of rows on phones, two from 700px, four vertical cards from 960px.
 - **Navigation:** below 700px a fixed bottom bar with three items (Catálogos, Pesquisar, Mais); from 700px, two items at the right of the header.
-- **Reader:** replaces the covers; "Todos os catálogos" returns to the banners. Fields fold into "Secções e pesquisa no catálogo"; the page comes before the other pages.
+- **Reader:** replaces the banners. From the top, under the sticky search: the folded fields, "Todos os catálogos" (back to the banners), the page title, the page image, its reference table, the page thumbnails and the buttons that change thumbnail set. Opening a page scrolls it clear of the search.
 - **Search on narrow phones:** below 480px, "Filtros" shows as an icon and keeps its name for screen readers.
 
 ## Elevation & Depth
@@ -212,7 +217,7 @@ Flat. Separation comes from borders and soft fills. The one shadow belongs to th
 
 ## Shapes
 
-Round where you act, gently rounded where you read. Search, chips, navigation items and primary buttons are pills; fields and plain buttons use `control`; cards and banners `card`; dialogs `dialog`; bottom sheets `sheet` on the top corners.
+Round where you act, gently rounded where you read. Search, chips, navigation items, primary buttons and "Todos os catálogos" are pills; fields and plain buttons use `control`; cards, banners and the folded reader fields `card`; dialogs `dialog`; bottom sheets `sheet` on the top corners.
 
 ## Components
 
@@ -226,7 +231,15 @@ Icon plus label. Current item: Orange Tint with Burnt Orange. The bottom bar sta
 A dialog listing the secondary functions as full-width 54px rows: bottom sheet on phones, floating panel from 700px.
 
 ### Catalogue banner
-The owner's artwork from `assets/banners-catalogos/` (1200×500 WebP, named after the catalogue), with no caption: the banner carries the title, and the name is kept for screen readers and shown if the image fails. Hover draws an orange outline. A catalogue without a file shows its note and opens its cover full screen. A new catalogue needs a banner and an entry in `shell.js`.
+The owner's artwork from `recursos/assets/banners-catalogos/` (1200×500 WebP, named after the catalogue), with no caption: the banner carries the title, and the name is kept for screen readers and shown if the image fails. Hover draws an orange outline. A catalogue with only its cover (no PDF yet) shows its note in Slate under the banner and opens the cover full screen. A new catalogue needs a banner and an entry in `shell.js`.
+
+### Catalogue reader
+The page and its table, with little around them. The base page's heading, breadcrumb, price heading, hints, result count and page and thumbnail counters are not shown (the counts stay available to screen readers).
+
+- **Folded fields:** one disclosure, "Secções e pesquisa no catálogo", closed at first, with a Line border and `card` corners. It holds the catalogue choice, the search inside the catalogue, its brand, section and tab filters, and the link to the original source.
+- **Turning pages:** swipe left on the page image for the next page and right for the previous one; with the image focused, the arrow keys do the same. There are no visible previous and next buttons. Swiping is off while the screen is pinch-zoomed, and vertical scrolling and pinch zoom keep working over the image. The instruction is read to screen readers only.
+- **Thumbnails:** the selected page has an orange border.
+- **Page table:** header row on Orange Tint.
 
 ### Product result
 White card with a Line border: thumbnail, name, reference with an orange "Copiar" pill, price, and the catalogue table line.
@@ -245,6 +258,7 @@ Authored SVG, 24px, 1.8px rounded stroke, current colour.
 - **Do** keep touch targets at least 44px and text contrast at 4.5:1 or better.
 - **Do** put new secondary functions under "Mais".
 - **Do** write interface text in European Portuguese.
+- **Do** put new reader fields inside "Secções e pesquisa no catálogo".
 
 ### Don't:
 - **Don't** add loose rows of buttons for navigation.
@@ -252,3 +266,4 @@ Authored SVG, 24px, 1.8px rounded stroke, current colour.
 - **Don't** put white or small light text on Blinker Orange.
 - **Don't** add new shades of orange.
 - **Don't** restyle older screens by editing the archived base page.
+- **Don't** bring back explanatory notes, breadcrumbs or counters around the banners and the reader.

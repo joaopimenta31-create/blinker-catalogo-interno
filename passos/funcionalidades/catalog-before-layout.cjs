@@ -1,6 +1,6 @@
 require('./proposal-build.cjs');
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
-const original=fs.readFileSync('compare.js','utf8');
+const original=fs.readFileSync('src/funcionalidades/compare.js','utf8');
 let next=original;
 function change(before,after){
   assert.equal(next.split(before).length,2,before);

@@ -1,8 +1,8 @@
-require('./previous-build.cjs');
+require('./passos/aspeto/previous-build.cjs');
 const { execFileSync } = require('node:child_process');
-execFileSync(process.execPath, ['search-navigation-build.cjs'], {stdio:'inherit'});
-require('./wahlen-build.cjs');
-require('./word-suggestions-build.cjs');
-require('./pwa-build.cjs');
-require('./quick-page-build.cjs');
-require('./theme-build.cjs');
+execFileSync(process.execPath, ['passos/pesquisa/search-navigation-build.cjs'], {stdio:'inherit'});
+require('./passos/pesquisa/wahlen-build.cjs');
+require('./passos/pesquisa/word-suggestions-build.cjs');
+require('./passos/aspeto/pwa-build.cjs');
+require('./passos/pesquisa/quick-page-build.cjs');
+require('./passos/aspeto/theme-build.cjs');

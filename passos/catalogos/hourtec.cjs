@@ -3,7 +3,7 @@ const path = require('node:path');
 const root = path.resolve('public');
 const source = file => path.join(root, file);
 const read = file => JSON.parse(fs.readFileSync(source(file), 'utf8'));
-const data = require('./hourtec-pages.json');
+const data = require('../../dados/referencias/hourtec-pages.json');
 const pages = [], toc = [], allRefs = new Set();
 let lastGroup;
 for (const [slug, selected] of Object.entries(data)) {

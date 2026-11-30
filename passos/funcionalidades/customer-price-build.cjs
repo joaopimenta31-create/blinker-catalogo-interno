@@ -1,4 +1,4 @@
-require('./catalog-search-build.cjs');
+require('../pesquisa/catalog-search-build.cjs');
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const vm=require('node:vm');

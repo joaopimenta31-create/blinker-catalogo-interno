@@ -1,20 +1,21 @@
-// Applies the visual system of DESIGN.md (frontend/tema/) over the whole main page.
+// Applies the visual system of DESIGN.md (src/tema/) over the whole main page.
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const output = path.join(__dirname, 'public');
+const root = path.join(__dirname, '..', '..');
+const output = path.join(root, 'public');
 const index = path.join(output, 'index.html');
 const html = fs.readFileSync(index, 'utf8');
 // It has to come after every other stylesheet, including the new search.
 assert(html.includes('pesquisa/page.css'), 'A pesquisa nova tem de ser integrada antes do tema');
 assert(!html.includes('tema/tema.css'), 'O tema já está na página');
 
-const css = fs.readFileSync(path.join(__dirname, 'frontend', 'tema', 'tema.css'), 'utf8');
+const css = fs.readFileSync(path.join(root, 'src', 'tema', 'tema.css'), 'utf8');
 fs.mkdirSync(path.join(output, 'tema'), { recursive: true });
 fs.writeFileSync(path.join(output, 'tema', 'tema.css'), css);
-const script = fs.readFileSync(path.join(__dirname, 'frontend', 'tema', 'shell.js'), 'utf8');
+const script = fs.readFileSync(path.join(root, 'src', 'tema', 'shell.js'), 'utf8');
 fs.writeFileSync(path.join(output, 'tema', 'shell.js'), script);
 const hash = text => crypto.createHash('sha256').update(text).digest('hex').slice(0, 12);
 // Every banner the frame names was copied with the assets.

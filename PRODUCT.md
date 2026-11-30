@@ -45,15 +45,15 @@ Search over Blinker's own price list and catalogues that narrows results step by
 - The handwritten "João Pimenta" signature in the header is part of the identity and must be kept.
 - The rest of the visual treatment is open to change.
 - Chosen direction (2026-11-29): a conventional, polished retail catalogue, with Pingo Doce's online catalogue (https://www.pingodoce.pt/home/produtos/promocoes) as the craft reference: visual catalogues on entry, search on top, a navigation bar. At the bottom on phones. Secondary features live under "Mais".
-- App name when installed: "Blinker Catálogo", with icons in `pwa/`.
+- App name when installed: "Blinker Catálogo", with icons in `recursos/pwa/`.
 
 ## Evidence on Hand
 
-- Product data, catalogue page images and documents inside `package-*.tgz`.
+- Product data, catalogue page images and documents inside `dados/arquivos/package-*.tgz`.
 - Prices: `data/prices-2026-11-11.json` in the built site, labelled 11/11/2026.
-- Washer table values transcribed from catalogue pages: `frontend/pesquisa/tabelas-anilhas.json`.
-- Brand reference lists: `hourtec-pages.json` (1HOURTEC) and `wahlen-references.json` (Wählen).
-- Images in `assets/` and app icons in `pwa/`.
+- Washer table values transcribed from catalogue pages: `dados/referencias/tabelas-anilhas.json`.
+- Brand reference lists: `dados/referencias/hourtec-pages.json` (1HOURTEC) and `dados/referencias/wahlen-references.json` (Wählen).
+- Images in `recursos/assets/` and app icons in `recursos/pwa/`.
 - Whatever these sources do not state is unknown and must not be filled in.
 
 ## Product Principles

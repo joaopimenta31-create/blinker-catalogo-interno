@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { collectVocabulary, createSuggestions } = require('./word-suggestions.js');
+const { collectVocabulary, createSuggestions } = require('../../src/pesquisa/word-suggestions.js');
 
 const index = 'public/index.html';
 const html = fs.readFileSync(index, 'utf8');
@@ -26,7 +26,7 @@ assert(copper.length > 0);
 assert.deepEqual(suggest('massa de co', copper, false)[0], {term:'cobre', query:'massa de cobre'});
 assert.equal(suggest('massa ', copper, true)[0].query, 'massa cobre');
 
-const script = fs.readFileSync('word-suggestions.js', 'utf8')
+const script = fs.readFileSync('src/pesquisa/word-suggestions.js', 'utf8')
   + '\nwindow.suggestProductWords = createWordSuggestions(' + JSON.stringify(buckets) + ', BlinkSearch.normalize);\n';
 new vm.Script(script);
 const version = crypto.createHash('sha256').update(script).digest('hex').slice(0, 12);

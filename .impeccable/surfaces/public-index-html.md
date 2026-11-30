@@ -2,7 +2,7 @@
 version: 1
 slug: "public-index-html"
 primary_target: "public/index.html"
-related_targets: ["frontend/tema/tema.css","frontend/pesquisa/page.js"]
+related_targets: ["src/tema/tema.css","src/pesquisa/page.js"]
 ---
 
 # Página principal

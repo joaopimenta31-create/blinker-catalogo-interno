@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert/strict');
-require('../../strict-engine.js');
+require('./strict-engine.js');
 const { createSearch, facets, applyFacets } = require('./search-core.js');
 
 const P = [

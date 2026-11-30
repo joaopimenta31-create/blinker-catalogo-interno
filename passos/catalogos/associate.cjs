@@ -5,7 +5,7 @@ const folder='public/data/product-documents';
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8'));
 const write=(file,value)=>fs.writeFileSync(file,JSON.stringify(value));
 const registry=read(path.join(folder,'sources.json'));
-const evidence=JSON.parse(zlib.gunzipSync(Buffer.from(fs.readFileSync('matches.b64','utf8'),'base64')));
+const evidence=JSON.parse(zlib.gunzipSync(Buffer.from(fs.readFileSync('dados/referencias/matches.b64','utf8'),'base64')));
 const catalogs=new Map();
 const matches=new Map();
 const normalize=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();

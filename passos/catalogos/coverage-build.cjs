@@ -4,7 +4,7 @@ const read=name=>JSON.parse(fs.readFileSync(dir+name,'utf8'));
 const registry=read('sources.json');
 const buckets=new Map();
 const updated=[];
-for(const [ref,[slug,page]] of Object.entries(require('./small-links.json'))){
+for(const [ref,[slug,page]] of Object.entries(require('../../dados/referencias/small-links.json'))){
  const key=ref.slice(0,2)+'.json';
  if(!buckets.has(key)) buckets.set(key,read(key));
  const record=buckets.get(key)[ref];

@@ -1,7 +1,7 @@
 const fs=require('fs'),path=require('path'),zlib=require('zlib');
 const output=path.resolve('public');fs.mkdirSync(output,{recursive:true});
-for(const archive of fs.readdirSync('.').filter(n=>/^package-\d+\.tgz$/.test(n)).sort()){
- const bytes=zlib.gunzipSync(fs.readFileSync(archive));
+for(const archive of fs.readdirSync('dados/arquivos').filter(n=>/^package-\d+\.tgz$/.test(n)).sort()){
+ const bytes=zlib.gunzipSync(fs.readFileSync(path.join('dados/arquivos',archive)));
  for(let offset=0;offset+512<=bytes.length;){
   const header=bytes.subarray(offset,offset+512);if(header.every(v=>v===0))break;
   const name=header.subarray(0,100).toString('utf8').split('\0')[0],prefix=header.subarray(345,500).toString('utf8').split('\0')[0];
@@ -15,7 +15,7 @@ for(const archive of fs.readdirSync('.').filter(n=>/^package-\d+\.tgz$/.test(n))
   offset+=512+Math.ceil(size/512)*512;
  }
 }
-if(fs.existsSync('assets'))fs.cpSync('assets',path.join(output,'assets'),{recursive:true});
+if(fs.existsSync('recursos/assets'))fs.cpSync('recursos/assets',path.join(output,'assets'),{recursive:true});
 let totalPages=0;
 for(const slug of fs.readdirSync(path.join(output,'catalogs'))){
  const folder=path.join(output,'catalogs',slug);if(!fs.statSync(folder).isDirectory())continue;

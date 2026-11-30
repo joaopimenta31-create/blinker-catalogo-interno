@@ -1,12 +1,14 @@
-// Puts the new product search (frontend/pesquisa/) into the main page, in place of the older interface.
+// Puts the new product search (src/pesquisa/) into the main page, in place of the older interface.
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const source = path.join(__dirname, 'frontend', 'pesquisa');
-const output = path.join(__dirname, 'public');
+const root = path.join(__dirname, '..', '..');
+const references = path.join(root, 'dados', 'referencias');
+const source = path.join(root, 'src', 'pesquisa');
+const output = path.join(root, 'public');
 const index = path.join(output, 'index.html');
 const html = fs.readFileSync(index, 'utf8');
 const read = file => fs.readFileSync(file, 'utf8');
@@ -19,8 +21,8 @@ for (const needed of ['<main', 'id="prod"', 'id="product-filters"', 'id="family"
 }
 assert(!html.includes('pesquisa/page.js'), 'A nova pesquisa já está na página');
 
-const hourtecPages = JSON.parse(read(path.join(__dirname, 'hourtec-pages.json')));
-const wahlen = JSON.parse(read(path.join(__dirname, 'wahlen-references.json')));
+const hourtecPages = JSON.parse(read(path.join(references, 'hourtec-pages.json')));
+const wahlen = JSON.parse(read(path.join(references, 'wahlen-references.json')));
 const brands = {
   hourtec: [...new Set(Object.values(hourtecPages).flatMap(pages => pages.flatMap(page => page[1])).map(String))],
   wahlen: [...wahlen.tariff, ...wahlen.catalog],
@@ -66,7 +68,7 @@ brands.sections = sections;
 
 // Values transcribed from catalogue tables, by reference.
 function catalogueTables() {
-  const file = JSON.parse(read(path.join(source, 'tabelas-anilhas.json')));
+  const file = JSON.parse(read(path.join(references, 'tabelas-anilhas.json')));
   const tables = [], refs = {};
   for (const table of file.tabelas) {
     for (const [references, values] of table.linhas) {
