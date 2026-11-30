@@ -60,8 +60,14 @@
   const submit = make('button', 'rq-submit');
   submit.type = 'submit';
   submit.setAttribute('aria-label', 'Pesquisar');
+  const microphone = control('rq-microphone');
+  microphone.setAttribute('aria-label', 'Pesquisa por voz');
+  microphone.setAttribute('aria-pressed', 'false');
+  microphone.title = 'Pesquisa por voz';
+  const voiceStatus = make('p', 'rq-voice-status');
+  voiceStatus.setAttribute('role', 'status');
   const pill = make('div', 'rq-pill');
-  pill.append(input, clear, submit);
+  pill.append(input, clear, microphone, submit);
   form.append(pill, filtersButton);
   const filters = make('div', 'rq-filters');
   filters.id = 'rq-filters';
@@ -75,7 +81,7 @@
   options.id = 'rq-options';
   options.setAttribute('role', 'group');
   options.hidden = true;
-  bar.append(form, filters, chips, options);
+  bar.append(form, voiceStatus, filters, chips, options);
   const area = make('div', 'rq-area');
   const notice = make('p', 'rq-notice');
   notice.setAttribute('aria-live', 'polite');
@@ -355,7 +361,83 @@
     document.dispatchEvent(new CustomEvent('rq-change', { detail: { active } }));
   }
 
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const spokenDigits = new Map([
+    ['zero', '0'], ['um', '1'], ['uma', '1'], ['dois', '2'], ['duas', '2'],
+    ['três', '3'], ['tres', '3'], ['quatro', '4'], ['cinco', '5'], ['seis', '6'],
+    ['sete', '7'], ['oito', '8'], ['nove', '9'],
+  ]);
+  function voiceQuery(transcript) {
+    const words = transcript.toLocaleLowerCase('pt-PT').replace(/[.!?]+$/, '').split(/\s+/);
+    const digits = words.map(word => /^\d+$/.test(word) ? word : spokenDigits.get(word));
+    const reference = digits.join('');
+    return digits.every(Boolean) && reference.length >= 5 ? reference : transcript;
+  }
+
+  let listening, voiceTimer;
+  function finishVoice(message = '', cancel = false) {
+    const session = listening;
+    listening = undefined;
+    clearTimeout(voiceTimer);
+    voiceStatus.textContent = message;
+    microphone.setAttribute('aria-pressed', 'false');
+    if (cancel && session) session.abort();
+  }
+  microphone.onclick = () => {
+    if (listening) {
+      finishVoice('', true);
+      return;
+    }
+    if (!Recognition) {
+      voiceStatus.textContent = 'A pesquisa por voz não está disponível aqui. Usa o microfone do teclado, se disponível.';
+      input.focus();
+      return;
+    }
+    try {
+      const session = new Recognition();
+      listening = session;
+      session.lang = 'pt-PT';
+      session.continuous = false;
+      session.interimResults = false;
+      session.onaudiostart = () => {
+        if (listening === session) voiceStatus.textContent = 'A ouvir…';
+      };
+      session.onresult = event => {
+        if (listening !== session) return;
+        const transcript = event.results[event.resultIndex]?.[0]?.transcript.trim();
+        if (!transcript) return;
+        finishVoice();
+        input.value = voiceQuery(transcript);
+        restart();
+      };
+      session.onend = () => {
+        if (listening === session) finishVoice('Não ouvi a pesquisa. Toca no microfone e tenta novamente.');
+      };
+      session.onerror = ({ error }) => {
+        if (listening !== session) return;
+        const message = {
+          'not-allowed': 'Permite o acesso ao microfone nas definições do navegador ou usa o ditado do teclado.',
+          'service-not-allowed': 'Experimenta abrir o catálogo no Safari ou Chrome, ou usa o ditado do teclado.',
+          'audio-capture': 'O microfone está indisponível. Verifica as definições do dispositivo.',
+          'no-speech': 'Não ouvi a pesquisa. Toca no microfone e tenta novamente.',
+          'network': 'A pesquisa por voz falhou. Verifica a ligação e tenta novamente.',
+        }[error];
+        finishVoice(message || 'Não foi possível iniciar a pesquisa por voz.');
+      };
+      input.blur();
+      showFilters(false);
+      microphone.setAttribute('aria-pressed', 'true');
+      voiceStatus.textContent = 'A ativar o microfone…';
+      session.start();
+      voiceTimer = setTimeout(() => finishVoice('O microfone não recebeu a pesquisa. Tenta novamente.', true), 25000);
+    } catch {
+      finishVoice('Não foi possível ativar o microfone. Podes usar o ditado do teclado.');
+    }
+  };
+  window.addEventListener('pagehide', () => finishVoice('', true));
+
   input.addEventListener('input', () => {
+    finishVoice('', true);
     clear.hidden = !input.value;
     clearTimeout(timer);
     timer = setTimeout(restart, 120);
@@ -363,10 +445,12 @@
   input.addEventListener('focus', () => showFilters(false));
   form.addEventListener('submit', event => {
     event.preventDefault();
+    finishVoice('', true);
     restart();
     input.blur();
   });
   clear.onclick = () => {
+    finishVoice('', true);
     input.value = '';
     restart();
     input.focus();
