@@ -1,1 +1,1 @@
-{"buildCommand":"node build.cjs","outputDirectory":"public","framework":null}
+{"installCommand":"npm ci --omit=optional","buildCommand":"node build.cjs","outputDirectory":"public","framework":null}

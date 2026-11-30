@@ -207,6 +207,12 @@
       event.preventDefault();
       (horizontal < 0 ? next : previous).click();
     }, { passive: false });
+    imageLink.addEventListener('click', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (!window.openBlinkerImage || !imageLink.getAttribute('href')) return;
+      event.preventDefault();
+      window.openBlinkerImage(imageLink.href, imageLink.querySelector('img')?.alt || 'Página do catálogo');
+    });
     imageLink.addEventListener('keydown', event => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;

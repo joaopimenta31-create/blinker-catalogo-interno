@@ -54,7 +54,13 @@
 
 .rq-viewer{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:12px;border:0;background:#17212b}
 .rq-viewer[open]{display:flex;flex-direction:column;gap:12px}
-.rq-viewer img{flex:1;min-height:0;width:100%;object-fit:contain}
+.rq-viewer-toolbar{display:flex;gap:8px;align-self:flex-end}
+.rq-viewer-toolbar button{padding-inline:12px}
+.rq-viewer-status{margin:0;color:#fff;text-align:center}
+.rq-viewer-status:empty{display:none}
+.rq-viewer-frame{flex:1;min-height:0;overflow:auto}
+.rq-viewer-frame img{display:block;width:100%;height:100%;object-fit:contain}
+.rq-viewer-frame.rq-zoomed img{width:auto;height:auto;max-width:none;max-height:none}
 
 /* On a narrow phone "Filtros" becomes its icon, so the search field keeps its room. The name stays for screen readers. */
 @media(max-width:479px){

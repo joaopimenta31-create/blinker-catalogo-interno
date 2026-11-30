@@ -90,10 +90,90 @@
   main.prepend(bar, area);
 
   const viewer = make('dialog', 'rq-viewer');
+  viewer.setAttribute('aria-label', 'Imagem do produto ou catálogo');
+  const toolbar = make('div', 'rq-viewer-toolbar');
   const close = control('', 'Fechar ✕');
-  const view = make('img');
-  viewer.append(close, view);
+  const zoom = control('', 'Ampliar');
+  const message = make('p', 'rq-viewer-status');
+  message.setAttribute('role', 'status');
+  const frame = make('div', 'rq-viewer-frame');
+  toolbar.append(close, zoom);
+  viewer.append(toolbar, message, frame);
   document.body.append(viewer);
+
+  let viewing, imageUrl, originalSources;
+  function clearViewer() {
+    viewing?.abort();
+    viewing = null;
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    imageUrl = null;
+    frame.replaceChildren();
+    frame.classList.remove('rq-zoomed');
+    zoom.textContent = 'Ampliar';
+    zoom.disabled = true;
+  }
+  close.onclick = () => viewer.close();
+  viewer.addEventListener('close', () => { if (!viewer.open) clearViewer(); });
+  zoom.onclick = () => {
+    const expanded = frame.classList.toggle('rq-zoomed');
+    zoom.textContent = expanded ? 'Ajustar ao ecrã' : 'Ampliar';
+    if (!expanded) frame.scrollTo(0, 0);
+  };
+
+  function sources() {
+    originalSources ??= fetch(IMAGE_SOURCES_URL).then(response => {
+      if (!response.ok) throw new Error('Catálogos originais indisponíveis.');
+      return response.json();
+    }).catch(error => {
+      originalSources = null;
+      throw error;
+    });
+    return originalSources;
+  }
+
+  async function openImage(path, description) {
+    clearViewer();
+    viewing = new AbortController();
+    const { signal } = viewing;
+    message.textContent = 'A carregar a imagem em alta resolução…';
+    if (!viewer.open) viewer.showModal();
+    const match = new URL(path, location.href).pathname.match(/\/catalogs\/([a-z0-9-]+)\/page-(\d+)\.webp$/);
+    const image = make('img');
+    image.alt = description;
+    try {
+      if (match) {
+        const [, slug, index] = match;
+        const source = (await sources())[slug];
+        const number = Number(index);
+        const range = source?.ranges?.find(([start, end]) => number >= start && number <= end);
+        if (!source) {
+          if (!signal.aborted) message.textContent = 'A página em alta resolução não está disponível.';
+          return;
+        }
+        if (source.ranges && !range) {
+          image.src = `catalogos-hd/${slug}/page-${index}.webp`;
+        } else {
+          const { renderPage } = await import(PDF_IMAGE_URL);
+          const blob = await renderPage(slug, source, number + (range?.[2] ?? 0), signal);
+          if (signal.aborted) return;
+          imageUrl = URL.createObjectURL(blob);
+          image.src = imageUrl;
+        }
+      } else {
+        image.src = path;
+      }
+      await image.decode();
+      if (signal.aborted) return;
+      frame.replaceChildren(image);
+      zoom.disabled = false;
+      message.textContent = '';
+    } catch (error) {
+      if (signal.aborted) return;
+      console.warn('Erro ao abrir imagem do catálogo:', error);
+      message.textContent = 'Não foi possível carregar a imagem. Fecha e tenta novamente.';
+    }
+  }
+  window.openBlinkerImage = openImage;
 
   function pageImage(ref) {
     const media = CATALOG_MEDIA[ref];
@@ -121,11 +201,7 @@
     const full = page || (typeof photo === 'string' ? photo : null);
     if (full) {
       button.setAttribute('aria-label', 'Ver imagem de ' + product[1]);
-      button.onclick = () => {
-        view.src = full;
-        view.alt = product[1];
-        viewer.showModal();
-      };
+      button.onclick = () => openImage(full, product[1]);
     } else {
       button.disabled = true;
       button.setAttribute('aria-label', 'Sem imagem');

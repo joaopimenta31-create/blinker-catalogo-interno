@@ -96,7 +96,23 @@ function emit(name, content) {
 }
 const dataUrl = emit('data.js', 'window.QUICK_DATA=' + JSON.stringify(brands) + ';\n');
 const coreUrl = emit('search-core.js', read(path.join(source, 'search-core.js')));
-const pageUrl = emit('page.js', read(path.join(source, 'page.js')));
+const pdfPackage = path.dirname(require.resolve('pdfjs-dist/package.json'));
+const pdfBuild = path.join(pdfPackage, 'legacy', 'build');
+const pdfTarget = path.join(output, 'pdfjs');
+fs.mkdirSync(pdfTarget, { recursive: true });
+for (const name of ['pdf.min.mjs', 'pdf.worker.min.mjs']) {
+  fs.copyFileSync(path.join(pdfBuild, name), path.join(pdfTarget, name));
+}
+for (const name of ['cmaps', 'iccs', 'standard_fonts', 'wasm']) {
+  fs.cpSync(path.join(pdfPackage, name), path.join(pdfTarget, name), { recursive: true });
+}
+fs.copyFileSync(path.join(pdfPackage, 'LICENSE'), path.join(pdfTarget, 'LICENSE'));
+fs.cpSync(path.join(root, 'recursos', 'catalogos-hd'), path.join(output, 'catalogos-hd'), { recursive: true });
+const pdfImageUrl = emit('pdf-image.mjs', read(path.join(source, 'pdf-image.mjs')));
+const imageSourcesUrl = emit('image-sources.json', read(path.join(references, 'catalogos-originais.json')));
+const pageUrl = emit('page.js', read(path.join(source, 'page.js'))
+  .replace('import(PDF_IMAGE_URL)', 'import(' + JSON.stringify('./' + pdfImageUrl.split('/').pop()) + ')')
+  .replace('IMAGE_SOURCES_URL', JSON.stringify(imageSourcesUrl)));
 const cssUrl = emit('page.css', read(path.join(source, 'page.css')));
 
 const tag = url => '<script src="' + url + '"></script>';

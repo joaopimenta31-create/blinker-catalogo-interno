@@ -1,0 +1,15 @@
+{
+  "auto-geral": {"file": "catalogo auto geral.pdf", "bytes": 218385840, "pages": 1701, "ranges": [[1, 56, 0], [58, 70, -1], [72, 222, -1], [224, 348, -1], [350, 359, -1], [361, 478, -1], [480, 750, -1], [752, 776, -1], [778, 980, -1], [982, 1087, -1], [1089, 1094, -1], [1095, 1100, 0], [1102, 1107, -1], [1109, 1111, -2], [1113, 1347, -3], [1349, 1368, -3], [1371, 1406, -3], [1408, 1587, -4], [1589, 1705, -4]]},
+  "auto-pequeno-material": {"file": "catalogo auto pequeno material.pdf", "bytes": 63782303, "pages": 240},
+  "calcado-sparco": {"file": "catalogo calcado sparco.pdf", "bytes": 16460610, "pages": 28},
+  "car-wash": {"file": "catalogo car wash.pdf", "bytes": 26973933, "pages": 69},
+  "especial-hoteis": {"file": "catalogo especial hoteis.pdf", "bytes": 28112261, "pages": 34},
+  "hotelaria": {"file": "catalogo hotelaria.pdf", "bytes": 106393056, "pages": 69},
+  "industria-alimentar": {"file": "catalogo indutria alimentar.pdf", "bytes": 17913226, "pages": 41},
+  "limpa-para-brisas": {"file": "catalogo limpa para brisas.pdf", "bytes": 1447671, "pages": 18},
+  "manutencao-geral": {"file": "catalogo manutencao geral.pdf", "bytes": 215767761, "pages": 1648, "ranges": [[1, 65, 0], [67, 79, -1], [81, 353, -1], [355, 364, -1], [366, 527, -1], [529, 634, -1], [636, 744, -1], [746, 1019, -1], [1021, 1121, -1], [1123, 1328, -1], [1330, 1339, -1], [1341, 1358, -1], [1361, 1398, -1], [1400, 1491, -2], [1493, 1615, -2], [1617, 1650, -2]]},
+  "manutencao-pequeno-material": {"file": "catalogo manutencao pequeno material.pdf", "bytes": 43608970, "pages": 219},
+  "parafusos": {"file": "catalogo parafusos.pdf", "bytes": 4844356, "pages": 44},
+  "rebites": {"file": "catalogo rebites.pdf", "bytes": 748828, "pages": 3},
+  "roupa-2026-2027": {"file": "catalogo roupa laboral.pdf", "bytes": 28702082, "pages": 86, "ranges": [[1, 27, 0], [29, 36, 0], [39, 70, 0], [72, 86, 0]]}
+}

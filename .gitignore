@@ -1,4 +1,5 @@
 public/
+node_modules/
 
 # Superpowers skill: working files, designs and plans
 .superpowers/
