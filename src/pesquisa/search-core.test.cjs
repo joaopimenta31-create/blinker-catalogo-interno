@@ -200,3 +200,40 @@ test('table columns are steps only when every result has table data', () => {
   const next = [...chosen, { group: step.group, value: '10,2' }];
   assert.deepEqual(applyFacets(washers, next, { catalog }).map(p => p[0]), ['2']);
 });
+
+test('compound spellings and typos preserve exact references and qualifiers', () => {
+  const productSearch = createSearch(globalThis.BlinkSearch, [
+    ['04541', 'ANTI-FERRUGEM BLINKER 400ML'],
+    ['045174', 'ANTIFERRUGEM 5L'],
+    ['0452110', 'ANTI FERRUGEM BASIC 500ML'],
+    ['045149', 'HIGIENIZANTE DE AR CONDICIONADO'],
+    ['7001250', 'PANO MICROFIBRA'],
+    ['04519', 'MASSA DE COBRE'],
+    ['045801', 'LIMPA-VIDROS PRO'],
+    ['045806', 'LIMPA VIDROS BLINKER'],
+    ['08401', 'BICO PULVERIZADOR'],
+  ], { hourtec: [], wahlen: [], wahlenMachines: [] });
+
+  const rust = ['045174', '0452110', '04541'];
+  for (const text of ['anti-ferrugem', 'antiferrugem', 'anti ferrugem', 'anti‑ferrugem']) {
+    const found = productSearch(text);
+    assert.deepEqual(refs(found).sort(), rust);
+    assert.deepEqual(found.ignored, []);
+    assert.deepEqual(found.corrected, []);
+  }
+  for (const text of ['anti ferugem', 'antiferugem', 'xntiferrugem', 'antiferrguem']) {
+    const found = productSearch(text);
+    assert.deepEqual(refs(found).sort(), rust);
+    assert.equal(found.corrected[0].to, 'antiferrugem');
+  }
+  for (const text of ['limpavidros', 'limpa-vidros', 'limpa vidros']) {
+    assert.deepEqual(refs(productSearch(text)).sort(), ['045801', '045806']);
+  }
+  assert.deepEqual(refs(productSearch('arcondicionado')), ['045149']);
+  assert.deepEqual(refs(productSearch('massa-de-cobre')), ['04519']);
+  assert.deepEqual(refs(productSearch('massadecobre')), ['04519']);
+  assert.deepEqual(refs(productSearch('pano micro fibra')), ['7001250']);
+  assert.deepEqual(refs(productSearch('anti ferugem 500ml')), ['0452110']);
+  assert.deepEqual(refs(productSearch('045-2110')), ['0452110']);
+  assert.deepEqual(refs(productSearch('antiferrugem 0459999')), []);
+});

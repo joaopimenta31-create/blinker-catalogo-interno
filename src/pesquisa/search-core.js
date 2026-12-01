@@ -35,7 +35,7 @@
         if (words.size === 1) corrected.push({ from: unit.raw, to: [...words][0] });
         else similar.push({ from: unit.raw, options: [...words] });
       }
-      let fixed = engine.normalize(text);
+      let fixed = engine.normalizeSpelling(text);
       for (const { from, to } of corrected) fixed = fixed.replace(from, () => to);
       return { corrected, similar, text: fixed, query: corrected.length ? engine.prepareQuery(fixed) : query };
     }
