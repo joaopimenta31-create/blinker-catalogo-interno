@@ -14,8 +14,9 @@ h1,h2,h3{line-height:1.2;letter-spacing:-.01em;text-wrap:balance}
 header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:10px max(16px,calc((100% - 1168px)/2));background:var(--white);color:var(--ink)}
 header .brand-home{min-height:44px;margin:0}
 /* Frame the wordmark inside the supplied photo. */
-.brand-logo{position:relative;display:block;width:224px;aspect-ratio:720/175;overflow:hidden;border-radius:4px;background:#252525}
-.brand-logo img{position:absolute;display:block;width:127.0833%;max-width:none;height:auto;left:-6.9444%;top:-46.8571%}
+.brand-logo{position:relative;display:block;width:224px;aspect-ratio:720/175;overflow:hidden}
+.brand-logo-filter{position:absolute}
+.brand-logo img{position:absolute;display:block;width:127.0833%;max-width:none;height:auto;left:-6.9444%;top:-46.8571%;filter:url(#blinker-logo-knockout) drop-shadow(0 0 1px #30353a) drop-shadow(0 0 1px #30353a)}
 .sx-nav{display:flex;gap:4px;margin:0}
 .sx-nav .sx-item{display:flex;align-items:center;justify-content:center;gap:8px;min-width:48px;min-height:48px;padding:0 16px;border:0;border-radius:999px;background:transparent;font-weight:600}
 .sx-nav .sx-item:hover{background:var(--soft)}

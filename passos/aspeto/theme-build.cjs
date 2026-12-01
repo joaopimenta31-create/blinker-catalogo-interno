@@ -30,7 +30,15 @@ for (const needed of ['<header', 'id="cats"', 'id="catalogs"', 'id="catalog-libr
 }
 const wordmark = /(<button\b[^>]*\bclass="brand-home"[^>]*>)<b>BLINKER®<\/b>(<\/button>)/;
 assert(wordmark.test(html), 'Logótipo do cabeçalho em falta');
-const logo = '<span class="brand-logo"><img src="assets/blinker-header-logo.jpg" width="915" height="346" alt=""></span>';
+// The supplied logo has a dark background. Use the red channel to keep both orange and white lettering.
+const logo = `<span class="brand-logo">
+  <svg class="brand-logo-filter" width="0" height="0" aria-hidden="true" focusable="false">
+    <filter id="blinker-logo-knockout" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  4 0 0 0 -1.35"/>
+    </filter>
+  </svg>
+  <img src="assets/blinker-header-logo.jpg" width="915" height="346" alt="">
+</span>`;
 fs.writeFileSync(index, html.replace(wordmark, '$1' + logo + '$2') + '<link rel="stylesheet" href="tema/tema.css?v=' + hash(css) + '">'
   + '<script src="tema/shell.js?v=' + hash(script) + '"></script>\n');
 console.log('Tema aplicado.');
