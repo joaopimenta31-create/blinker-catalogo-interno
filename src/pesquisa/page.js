@@ -119,22 +119,24 @@
     if (answer.entries.length) previous = answer;
     response.append(make('p', '', answer.message));
     if (answer.usage) response.append(make('p', '', answer.usage));
-    for (const product of answer.entries) {
-      const [ref, name, price] = product;
-      const item = make('div', 'rq-chat-product');
-      const link = make('a', '', name + ' · ' + ref);
-      link.href = '#ficha/' + encodeURIComponent(ref);
-      link.onclick = event => {
-        event.preventDefault();
-        detail(ref);
-      };
-      item.append(link);
-      if (Number.isFinite(price)) item.append(make('p', '', euros.format(price) + ' · PVP sem IVA'));
-      const evidence = answer.evidence?.get(String(ref));
-      if (evidence) item.append(make('p', '', evidence.note), showSource(evidence));
-      response.append(item);
+    response.prepend(make('h2', '', 'Resposta do catálogo'));
+    answerPanel.replaceChildren(response);
+    if (answer.entries.length) {
+      const results = make('ul', 'rq-results');
+      results.setAttribute('aria-label', 'Produtos da resposta');
+      results.replaceChildren(...answer.entries.map(product => {
+        const item = row(product);
+        const evidence = answer.evidence?.get(String(product[0]));
+        if (evidence) {
+          const info = make('div', 'rq-chat-evidence');
+          if (evidence.note) info.append(make('p', '', evidence.note));
+          info.append(showSource(evidence));
+          item.append(info);
+        }
+        return item;
+      }));
+      answerPanel.append(results);
     }
-    answerPanel.replaceChildren(make('h2', '', 'Resposta do catálogo'), response);
     if (!answer.terms?.length) return;
     try {
       chatCatalogue ??= fetch(OBJECTIVE_PAGES_URL).then(result => {
@@ -148,7 +150,7 @@
       if (!pages.length || !answerPanel.contains(response)) return;
       const pageNote = 'Encontrei páginas relacionadas. Consulta-as para confirmar o produto adequado.';
       if (answer.entries.length) response.append(make('p', '', pageNote));
-      else response.firstChild.textContent = pageNote;
+      else response.querySelector('p').textContent = pageNote;
       response.append(...pages.map(showSource));
     } catch {
       // The product reply remains usable if the related-page index is unavailable.
