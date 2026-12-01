@@ -103,7 +103,7 @@
   // Results sit directly under the box, above the buttons of the other sections.
   main.prepend(bar, area);
 
-  let reply, previous, chatCatalogue, submittedQuestion, answeredQuestion;
+  let reply, previous, chatCatalogue, submittedQuestion, activeAnswer;
 
   function showSource({ slug, name, page, title }) {
     const source = control('rq-chat-source', name + ' · pág. ' + page + (title ? ' · ' + title : ''));
@@ -112,31 +112,21 @@
   }
 
   async function answerQuestion(text) {
-    answeredQuestion = text;
-    const response = make('div', 'rq-chat-message');
     reply ??= CatalogueChat.createReply(BlinkSearch, PRODUCTS, search, ObjectiveSearch);
-    const answer = reply(text, previous);
-    if (answer.entries.length) previous = answer;
-    response.append(make('p', '', answer.message));
+    const answer = { ...reply(text, previous), text };
+    activeAnswer = answer;
+    const response = make('div', 'rq-chat-message');
+    const summary = make('p', '', answer.message);
+    response.append(summary);
     if (answer.usage) response.append(make('p', '', answer.usage));
-    response.prepend(make('h2', '', 'Resposta do catálogo'));
-    answerPanel.replaceChildren(response);
-    if (answer.entries.length) {
-      const results = make('ul', 'rq-results');
-      results.setAttribute('aria-label', 'Produtos da resposta');
-      results.replaceChildren(...answer.entries.map(product => {
-        const item = row(product);
-        const evidence = answer.evidence?.get(String(product[0]));
-        if (evidence) {
-          const info = make('div', 'rq-chat-evidence');
-          if (evidence.note) info.append(make('p', '', evidence.note));
-          info.append(showSource(evidence));
-          item.append(info);
-        }
-        return item;
-      }));
-      answerPanel.append(results);
+    for (const product of answer.entries) {
+      const evidence = answer.evidence?.get(String(product[0]));
+      if (!evidence) continue;
+      if (evidence.note) response.append(make('p', '', String(product[0]) + ' · ' + evidence.note));
+      response.append(showSource(evidence));
     }
+    answerPanel.replaceChildren(response);
+    if (answer.entries.length) previous = answer;
     if (!answer.terms?.length) return;
     try {
       chatCatalogue ??= fetch(OBJECTIVE_PAGES_URL).then(result => {
@@ -146,14 +136,28 @@
         chatCatalogue = undefined;
         throw error;
       });
-      const pages = ObjectiveSearch.catalogueMatches(await chatCatalogue, answer.terms).slice(0, 3);
-      if (!pages.length || !answerPanel.contains(response)) return;
-      const pageNote = 'Encontrei páginas relacionadas. Consulta-as para confirmar o produto adequado.';
-      if (answer.entries.length) response.append(make('p', '', pageNote));
-      else response.querySelector('p').textContent = pageNote;
-      response.append(...pages.map(showSource));
+      const pages = ObjectiveSearch.catalogueMatches(await chatCatalogue, answer.terms);
+      if (!pages.length || activeAnswer !== answer || input.value.trim() !== text) return;
+      if (answer.entries.length) {
+        const refs = new Set(answer.entries.map(product => String(product[0])));
+        response.append(...pages.filter(page => page.references.some(ref => refs.has(ref))).slice(0, 3).map(showSource));
+        return;
+      }
+      const related = CatalogueChat.productsFromPages(pages, PRODUCTS,
+        name => ObjectiveSearch.terms(BlinkSearch.normalize, name));
+      if (related.entries.length) {
+        Object.assign(answer, related);
+        previous = answer;
+        summary.textContent = 'Produtos relacionados com a pergunta. Consulta a ficha para confirmar a aplicação.';
+        const sources = [...new Set(related.evidence.values())];
+        response.append(...sources.map(showSource));
+        run();
+        return;
+      }
+      summary.textContent = 'Encontrei páginas relacionadas. Consulta-as para confirmar o produto adequado.';
+      response.append(...pages.slice(0, 3).map(showSource));
     } catch {
-      // The product reply remains usable if the related-page index is unavailable.
+      // A failure to load related pages leaves the initial result available.
     }
   }
 
@@ -406,18 +410,21 @@
     clear.hidden = !input.value;
     const asking = CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
     const submitted = asking && text === submittedQuestion;
-    if (submitted && search && text !== answeredQuestion) answerQuestion(text);
-    answerPanel.hidden = !submitted || text !== answeredQuestion;
+    if (submitted && search && text !== activeAnswer?.text) answerQuestion(text);
+    const result = submitted && text === activeAnswer?.text ? activeAnswer : undefined;
+    answerPanel.hidden = !result;
     questionHint.hidden = !asking || submitted;
-    productResults.hidden = asking;
-    chips.hidden = asking;
-    if (asking) options.hidden = true;
-    if (asking || !search) return;
+    productResults.hidden = asking && !result;
+    chips.hidden = productResults.hidden;
+    if (productResults.hidden) options.hidden = true;
+    if (productResults.hidden || !search) return;
     const values = { family: family.value, catalog: catalog.value };
     const accept = values.family || values.catalog
       ? product => QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], values)
       : undefined;
-    found = search(input.value, accept);
+    found = result
+      ? { results: accept ? result.entries.filter(accept) : result.entries, ignored: [], corrected: [] }
+      : search(input.value, accept);
     render();
   }
 
@@ -425,7 +432,7 @@
     const text = input.value.trim();
     const asking = CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
     submittedQuestion = asking ? text : undefined;
-    answeredQuestion = undefined;
+    activeAnswer = undefined;
     showFilters(false);
     restart();
     if (!asking && text && search) {

@@ -48,6 +48,8 @@
       }
 
       const query = subject.replace(/^(?:que produto|qual (?:e )?(?:o )?(?:melhor )?produto) (?:(?:uso|utilizo|devo usar|devo utilizar) )?para /, '')
+        .replace(/^(?:o que|que produtos?|qual (?:e )?(?:o )?produto) (?:posso|devo|podemos) (?:usar|utilizar|aplicar)(?: para)?\s+/, '')
+        .replace(/^(?:como )?(?:posso|devo) (?=(?:lavar|limpar|pintar|tirar|remover|eliminar)\b)/, '')
         .replace(/^(?:(?:ola|bom dia|boa tarde)[,! ]+)?(?:(?:o que|que(?: produto)?|qual(?: o produto)?) (?:me )?(?:recomendas?|aconselhas?|sugeres?) (?:para )?|(?:podes |pode )?(?:recomendar|aconselhar|sugerir) (?:um produto )?(?:para )?)/, '')
         .replace(/\bpor favor\b/g, '').trim();
       if (!query) return { message: 'Diz-me o que queres fazer ou indica o nome ou a referência do produto.', entries: [] };
@@ -62,16 +64,43 @@
       const named = !result.results.length && looksLikeProduct && nameQuery ? quickSearch(nameQuery) : null;
       const matched = result.results.length ? result.results : named && !named.ignored.length ? named.results : [];
       const confirmed = result.evidence.size > 0;
-      const entries = matched.slice(0, 5);
+      const entries = confirmed || /\b(?:etiquetas?|rotulos?)\b/.test(lookup)
+        ? matched
+        : matched.filter(product => !/^(?:etiqueta|rotulo)\b/.test(normalize(product[1])));
       const message = result.guidance?.message ?? (confirmed
-        ? (matched.length > entries.length ? 'Encontrei estas opções para o teu objetivo. Indica o método ou a medida para afinar a resposta.' : 'Encontrei estas opções para o teu objetivo.')
+        ? 'Encontrei estas opções para o teu objetivo.'
         : entries.length ? 'Encontrei correspondências pelo nome. Consulta a ficha para confirmar a aplicação.'
           : 'Indica, se souberes, a superfície, a medida ou a referência para eu afinar a pesquisa.');
       return { message, entries, evidence: result.evidence, usage: result.guidance?.usage, query: lookup, terms: confirmed ? [] : terms };
     };
   }
 
-  const api = { createReply, isQuestion };
+  function productsFromPages(pages, products, terms) {
+    const byReference = new Map(products.map(product => [String(product[0]), product]));
+    const entries = [];
+    const evidence = new Map();
+    for (const page of pages) {
+      for (const ref of page.references) {
+        const product = byReference.get(ref);
+        if (!product || evidence.has(ref)) continue;
+        const name = terms(product[1]);
+        if (['etiqueta', 'rotulo'].includes(name[0]) &&
+          !page.requested.some(word => word === 'etiqueta' || word === 'rotulo')) continue;
+        const identifiers = page.requested.filter(word => /^(?:ral)?\d/.test(word));
+        if (!identifiers.every(word => word === ref || name.includes(word))) continue;
+        // A shared page can describe unrelated products. Require the product name to cover the
+        // matching heading terms, or rely on a page with a single reference and a relevant heading.
+        const matchingName = page.requested.every(word => name.includes(word)) ||
+          (page.score >= 2 && page.headingMatches.every(word => name.includes(word)));
+        if (!matchingName && (page.references.length !== 1 || page.score === 0)) continue;
+        entries.push(product);
+        evidence.set(ref, page);
+      }
+    }
+    return { entries, evidence };
+  }
+
+  const api = { createReply, isQuestion, productsFromPages };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.CatalogueChat = api;
 })(typeof globalThis === 'object' ? globalThis : this);

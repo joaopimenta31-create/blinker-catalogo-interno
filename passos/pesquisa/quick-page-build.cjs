@@ -114,7 +114,8 @@ const objectivePages = catalogues.map(({ slug, meta, pages }) => [slug, meta.tit
   const title = page.title || 'Página ' + page.page;
   // Some OCR pages also contain embedded TSV geometry, which is not readable content.
   const text = (page.text || '').replace(/^\d+\t[^\r\n]*/gm, '');
-  return [[page.page, title, terms(normalize, title).join(' '), terms(normalize, title + ' ' + text).join(' ')]];
+  return [[page.page, title, terms(normalize, title).join(' '), terms(normalize, title + ' ' + text).join(' '),
+    (page.references || []).map(String)]];
 })]);
 const objectivePagesUrl = emit('objective-pages.json', JSON.stringify(objectivePages));
 const pdfPackage = path.dirname(require.resolve('pdfjs-dist/package.json'));
@@ -244,6 +245,18 @@ const chatPaint = vm.runInContext("chatReply('Quero pintar de vermelho um painel
 assert.equal(chatPaint.entries.length, 0);
 const chatOffTopic = vm.runInContext("chatReply('Qual é a capital de Portugal?')", context);
 assert.equal(chatOffTopic.entries.length, 0);
+const wheelReply = vm.runInContext("chatReply('O que posso usar para limpar as jantes?')", context);
+const wheelRefs = Array.from(wheelReply.entries, product => product[0]);
+for (const ref of ['0451762', '045176205', '595111']) assert(wheelRefs.includes(ref), 'Limpeza de jantes: falta ' + ref);
+assert(!wheelReply.entries.some(product => /^etiqueta\b/i.test(product[1])));
+const { productsFromPages } = require('../../src/pesquisa/catalogue-chat.js');
+const wheelPages = catalogueMatches(objectivePages, terms(normalize, 'limpeza de jantes'), 'auto-geral');
+const relatedWheels = productsFromPages(wheelPages, vm.runInContext('PRODUCTS', context), name => terms(normalize, name));
+assert(relatedWheels.entries.some(product => product[0] === '0451762'));
+assert(!relatedWheels.entries.some(product => product[0] === '0451761'), 'A página partilhada inclui um eliminador de mosquitos');
+const lacqueredPages = catalogueMatches(objectivePages, terms(normalize, 'limpar jantes lacadas'), 'auto-geral');
+const lacquered = productsFromPages(lacqueredPages, vm.runInContext('PRODUCTS', context), name => terms(normalize, name));
+assert(lacquered.entries.length && lacquered.entries.every(product => /jantes/i.test(product[1])));
 const { isQuestion } = require('../../src/pesquisa/catalogue-chat.js');
 for (const query of ['Lavar o chão de uma oficina', 'Quero pintar um painel metálico',
   'Qual é o preço da referência 04517325?', 'Como tiro ferrugem?', 'O 045309 serve para quê?']) {

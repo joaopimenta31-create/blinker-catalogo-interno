@@ -142,13 +142,14 @@
     const matches = [];
     for (const [slug, name, pages] of catalogues) {
       if (catalog && slug !== catalog) continue;
-      for (const [page, title, titleTerms, bodyTerms] of pages) {
+      for (const [page, title, titleTerms, bodyTerms, references = []] of pages) {
         const words = ' ' + bodyTerms + ' ';
         if (!requested.every(word => words.includes(' ' + word + ' '))) continue;
         const heading = ' ' + titleTerms + ' ';
-        const score = requested.filter(word => heading.includes(' ' + word + ' ')).length;
+        const headingMatches = requested.filter(word => heading.includes(' ' + word + ' '));
+        const score = headingMatches.length;
         if (requested.length === 1 && !score) continue;
-        matches.push({ slug, name, page, title, score });
+        matches.push({ slug, name, page, title, score, references, requested, headingMatches });
       }
     }
     return matches.sort((a, b) => b.score - a.score).slice(0, 8);
