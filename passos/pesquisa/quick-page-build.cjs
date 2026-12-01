@@ -29,15 +29,21 @@ const brands = {
   wahlenMachines: wahlen.machines,
 };
 
+const catalogRoot = path.join(output, 'catalogs');
+const catalogues = fs.readdirSync(catalogRoot).flatMap(slug => {
+  const dir = path.join(catalogRoot, slug);
+  const file = path.join(dir, 'index.json');
+  if (!fs.existsSync(file)) return [];
+  const meta = JSON.parse(read(file));
+  const pages = meta.pages || meta.page_files.flatMap(name => JSON.parse(read(path.join(dir, name))));
+  return [{ slug, meta, pages }];
+});
+
 // Catalogue sections of each reference, from every catalogue's table of contents below its top level.
 function catalogueSections() {
   const titles = [], refs = {};
-  const root = path.join(output, 'catalogs');
-  for (const slug of fs.readdirSync(root)) {
-    const file = path.join(root, slug, 'index.json');
-    if (slug === '1hourtec' || !fs.existsSync(file)) continue;
-    const meta = JSON.parse(read(file));
-    const pages = meta.pages || meta.page_files.flatMap(name => JSON.parse(read(path.join(root, slug, name))));
+  for (const { slug, meta, pages } of catalogues) {
+    if (slug === '1hourtec') continue;
     const toc = meta.toc || [];
     toc.forEach((entry, i) => {
       if (entry.level < 2) return;
@@ -97,6 +103,19 @@ function emit(name, content) {
 const dataUrl = emit('data.js', 'window.QUICK_DATA=' + JSON.stringify(brands) + ';\n');
 const coreUrl = emit('search-core.js', read(path.join(source, 'search-core.js')));
 const objectiveUrl = emit('objective-search.js', read(path.join(source, 'objective-search.js')));
+const { terms, catalogueMatches } = require('../../src/pesquisa/objective-search.js');
+const objectiveContext = vm.createContext({});
+vm.runInContext(read(path.join(output, 'search-engine.js')), objectiveContext);
+const normalize = objectiveContext.BlinkSearch.normalize;
+const objectivePages = catalogues.map(({ slug, meta, pages }) => [slug, meta.title, pages.flatMap(page => {
+  if (!page.title && !page.text) return [];
+  if (page.reference_method === 'rejected_misattribution') return [];
+  const title = page.title || 'Página ' + page.page;
+  // Some OCR pages also contain embedded TSV geometry, which is not readable content.
+  const text = (page.text || '').replace(/^\d+\t[^\r\n]*/gm, '');
+  return [[page.page, title, terms(normalize, title).join(' '), terms(normalize, title + ' ' + text).join(' ')]];
+})]);
+const objectivePagesUrl = emit('objective-pages.json', JSON.stringify(objectivePages));
 const pdfPackage = path.dirname(require.resolve('pdfjs-dist/package.json'));
 const pdfBuild = path.join(pdfPackage, 'legacy', 'build');
 const pdfTarget = path.join(output, 'pdfjs');
@@ -113,7 +132,8 @@ const pdfImageUrl = emit('pdf-image.mjs', read(path.join(source, 'pdf-image.mjs'
 const imageSourcesUrl = emit('image-sources.json', read(path.join(references, 'catalogos-originais.json')));
 const pageUrl = emit('page.js', read(path.join(source, 'page.js'))
   .replace('import(PDF_IMAGE_URL)', 'import(' + JSON.stringify('./' + pdfImageUrl.split('/').pop()) + ')')
-  .replace('IMAGE_SOURCES_URL', JSON.stringify(imageSourcesUrl)));
+  .replace('IMAGE_SOURCES_URL', JSON.stringify(imageSourcesUrl))
+  .replace('OBJECTIVE_PAGES_URL', JSON.stringify(objectivePagesUrl)));
 const cssUrl = emit('page.css', read(path.join(source, 'page.css')));
 
 const tag = url => '<script src="' + url + '"></script>';
@@ -166,14 +186,18 @@ const unknown = transcribed.filter(ref => !known.has(ref));
 // Printed in the catalogue but absent from the price list.
 assert.deepEqual(unknown.sort(), ['0883339', '17610', '1766', '1768'],'Referências desconhecidas nas tabelas');
 // Application rules must point to a real product and a page listing its reference.
-const autoRoot = path.join(output, 'catalogs', 'auto-geral');
-const auto = JSON.parse(read(path.join(autoRoot, 'index.json')));
-const autoPages = new Map((auto.pages || auto.page_files.flatMap(name => JSON.parse(read(path.join(autoRoot, name)))))
-  .map(page => [page.page, new Set(page.references)]));
+const evidencePages = new Map(catalogues.map(({ slug, pages }) =>
+  [slug, new Map(pages.map(page => [page.page, page]))]));
 const evidenceEntries = vm.runInContext('ObjectiveSearch.listEntries', context);
-for (const [ref, page] of evidenceEntries) {
-  assert(known.has(ref) && autoPages.get(page)?.has(ref), 'Fonte em falta para ' + ref + ', Auto Geral p. ' + page);
+for (const [ref, page, slug, reviewedOcr] of evidenceEntries) {
+  const sourcePage = evidencePages.get(slug)?.get(page);
+  const printed = sourcePage?.references?.includes(ref)
+    || (reviewedOcr && new RegExp('(?:^|[^0-9])' + ref + '(?![0-9])').test(sourcePage?.text || ''));
+  assert(known.has(ref) && printed, 'Fonte em falta para ' + ref + ', ' + slug + ' p. ' + page);
 }
+assert.equal(objectivePages.length, catalogues.length);
+assert.equal(objectivePages.filter(([, , pages]) => pages.length).length, catalogues.length);
+console.log('Pesquisa por objetivo: ' + known.size + ' referências e ' + objectivePages.length + ' catálogos indexados.');
 function objectiveRefs(input) {
   context.input = input;
   return Array.from(vm.runInContext('objectiveSearch(input).results.map(row => row[0])', context));
@@ -187,5 +211,13 @@ assert.deepEqual(objectiveRefs('Pintar plástico de vermelho'), []);
 assert.deepEqual(objectiveRefs('Limpar discos de travão 750 ml'), ['045143']);
 assert.deepEqual(objectiveRefs('Soltar parafusos enferrujados'), ['04521', '04522', '04523']);
 assert.deepEqual(objectiveRefs('Vedar fuga na união dos tubos de escape'), ['045471']);
+assert.deepEqual(objectiveRefs('Quero lavar um carro'),
+  ['0451865', '045187', '0451747', '04518845', '04518855', '045188', '0451883', '0451764', '04517645']);
+assert.deepEqual(objectiveRefs('Lavar a carroçaria à mão'), ['0451865', '045187']);
+assert.deepEqual(objectiveRefs('Lavar um carro sem água'), ['0451764', '04517645']);
+assert.deepEqual(objectiveRefs('Lavar um carro com espuma à mão'), ['04518845', '04518855', '0451883']);
+assert.deepEqual(objectiveRefs('Quero lavar um carro na máquina automática'), ['045188', '0451883']);
+assert(objectiveRefs('Quero restaurar faróis').includes('4455909'));
+assert(catalogueMatches(objectivePages, terms(normalize, 'restaurar faróis'), 'car-wash').some(page => page.page === 42));
 console.log('Tabelas do catálogo: ' + (transcribed.length - unknown.length) + ' referências.');
 console.log('Nova pesquisa integrada e verificada.');
