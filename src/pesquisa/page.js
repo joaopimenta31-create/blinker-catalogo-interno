@@ -164,6 +164,7 @@
     const answer = reply(text, previous);
     if (answer.entries.length || answer.query) previous = answer;
     response.append(make('p', '', answer.message));
+    if (answer.usage) response.append(make('p', '', answer.usage));
     for (const product of answer.entries) {
       const [ref, name, price] = product;
       const item = make('div', 'rq-chat-product');
@@ -183,7 +184,7 @@
     messages.append(response);
     messages.scrollTop = messages.scrollHeight;
     question.focus();
-    if (answer.entries.length || !answer.terms?.length) return;
+    if (!answer.terms?.length) return;
     try {
       chatCatalogue ??= fetch(OBJECTIVE_PAGES_URL).then(result => {
         if (!result.ok) throw new Error('Índice indisponível');
@@ -194,7 +195,9 @@
       });
       const pages = ObjectiveSearch.catalogueMatches(await chatCatalogue, answer.terms).slice(0, 3);
       if (!pages.length) return;
-      response.firstChild.textContent = 'Encontrei páginas relacionadas. Consulta-as para confirmar o produto adequado.';
+      const pageNote = 'Encontrei páginas relacionadas. Consulta-as para confirmar o produto adequado.';
+      if (answer.entries.length) response.append(make('p', '', pageNote));
+      else response.firstChild.textContent = pageNote;
       response.append(...pages.map(showSource));
       if (turn === latestQuestion) messages.scrollTop = messages.scrollHeight;
     } catch {

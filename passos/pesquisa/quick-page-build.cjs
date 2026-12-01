@@ -225,6 +225,21 @@ console.log('Tabelas do catálogo: ' + (transcribed.length - unknown.length) + '
 const chatManual = vm.runInContext("chatReply('Que produto uso para lavar a carroçaria à mão?')", context);
 assert.deepEqual(Array.from(chatManual.entries, row => row[0]), ['0451865', '045187']);
 assert.equal(chatManual.evidence.get('0451865').slug, 'car-wash');
+const floorRefs = ['04517325', '0451732', '0451743', '045309'];
+for (const question of ['Lavar o chão de uma oficina', 'Qual é o melhor produto para tirar óleo do pavimento da oficina?']) {
+  context.input = question;
+  const floor = vm.runInContext('chatReply(input)', context);
+  assert.deepEqual(Array.from(floor.entries, row => row[0]), floorRefs);
+  assert.match(floor.usage, /25 a 33 ml/);
+  assert.equal(floor.evidence.get('0451743').page, 62);
+}
+assert.deepEqual(objectiveRefs('Limpar chão da oficina 5 L'), ['04517325']);
+assert.deepEqual(objectiveRefs('Limpar chão da oficina revestido a epóxi'), []);
+const floorFollowUp = vm.runInContext(`
+  chatReply('E como se usa?', chatReply('Lavar o chão de uma oficina'))
+`, context);
+assert.match(floorFollowUp.usage, /25 a 33 ml/);
+assert.deepEqual(Array.from(floorFollowUp.entries, row => row[0]), floorRefs);
 const chatPaint = vm.runInContext("chatReply('Quero pintar de vermelho um painel metálico RAL 9010')", context);
 assert.equal(chatPaint.entries.length, 0);
 const chatOffTopic = vm.runInContext("chatReply('Qual é a capital de Portugal?')", context);

@@ -14,6 +14,18 @@
 
   const applications = [
     {
+      matches: [/\b(?:lav\w*|limp\w*|desengordur\w*|tirar|remover|retirar|eliminar)\b/, /\b(?:chaos?|pavimentos?|pisos?|solos?|suelos?)\b/],
+      words: /^(?:lav\w*|limp\w*|desengordur\w*|tirar|remover|retirar|eliminar|chaos?|pavimentos?|pisos?|solos?|suelos?|oficinas?|taller(?:es)?|mecanicas?|industria(?:l|is)|oleos?|aceites?|derrames?|gorduras?|grasas?|sujidade|sujos?|maquinas?|normal|diari[ao]|regular|rotina|intens[ao]|persistente|manchas?)$/,
+      message: 'Para a lavagem normal do chão da oficina, começaria pelo Produto de Limpeza de Solos. Para gordura persistente, tens o Workshop Cleaner Pro.',
+      usage: 'Na lavagem normal com o Produto de Limpeza de Solos, o catálogo indica 25 a 33 ml de concentrado por litro de água. Espalha, deixa atuar alguns instantes e enxagua. Para um derrame de óleo ainda líquido, usa o absorvente antes de lavar.',
+      entries: [
+        ['04517325', 61, '5l', 'Formato de 5 L para a lavagem habitual. Adequado para máquinas de lavar pavimentos.'],
+        ['0451732', 61, '24kg', 'Formato de 24 kg do mesmo detergente concentrado.'],
+        ['0451743', 62, '25l', 'Detergente alcalino para óleo, gordura e sujidade persistente. Adequado para máquinas de lavar pavimentos.'],
+        ['045309', 1288, '20kg', 'Para recolher o óleo ainda líquido antes da lavagem.'],
+      ],
+    },
+    {
       matches: [/\b(?:limp\w*|desengordur\w*|tirar|remover|retirar|eliminar)\b/, /\b(?:trav(?:ao|oes)|frenos?)\b/],
       words: /^(?:trav(?:ao|oes)|frenos?|discos?|tambores?|pastilhas?|pecas?|auto|automovel|carro|limp\w*|desengordur\w*|sujidade|residuos?|gorduras?|oleos?|lubrificantes?)$/,
       note: 'Remove óleo, gordura e sujidade de discos e tambores de travão.',
@@ -95,6 +107,8 @@
 
   const concepts = [
     [/^(?:lavar|lavagem|lavagens|wash)$/, 'lavagem'],
+    [/^(?:chaos?|pavimentos?|pisos?|solos?|suelos?)$/, 'pavimento'],
+    [/^(?:oficinas?|taller(?:es)?)$/, 'oficina'],
     [/^(?:carros?|carrocarias?|auto|automove(?:l|is)|veiculos?|viaturas?|coches?)$/, 'veiculo'],
     [/^(?:limp\w*|clean\w*)$/, 'limpeza'],
     [/^(?:cortar|corte|cortes)$/, 'corte'],
@@ -144,12 +158,13 @@
     const byReference = new Map(products.map(product => [String(product[0]), product]));
     let index;
     return function search(input, accept) {
-      const text = normalize(input).replace(/(\d+)\s+(ml|l)\b/g, '$1$2')
+      const text = normalize(input).replace(/(\d+)\s+(ml|l|kg)\b/g, '$1$2')
         .replace(/\bpara\s+brisas\b/g, 'parabrisas');
       const words = text.split(/[^a-z0-9]+/).filter(Boolean);
       const relevant = words.filter(word => !filler.test(word));
       const evidence = new Map();
       const results = [];
+      let guidance;
       function add([ref, page], note, slug = 'auto-geral', name = 'Auto Geral') {
         const product = byReference.get(ref);
         if (!product || evidence.has(ref) || (accept && !accept(product))) return;
@@ -190,16 +205,20 @@
           for (const ref of refs) add([ref, page], note, slug, name);
         }
       } else {
-        const volumes = relevant.filter(word => /^\d+(?:ml|l)$/.test(word));
+        const sizes = relevant.filter(word => /^\d+(?:ml|l|kg)$/.test(word));
         for (const item of applications) {
           if (!item.matches.every(pattern => pattern.test(text))) continue;
-          const unmet = relevant.filter(word => !item.words.test(word) && !volumes.includes(word));
+          const unmet = relevant.filter(word => !item.words.test(word) && !sizes.includes(word));
           if (unmet.length) {
             unsupported.push(...unmet);
             continue;
           }
+          const before = results.length;
           for (const entry of item.entries) {
-            if (!volumes.length || volumes.includes(entry[2])) add(entry, item.note);
+            if (!sizes.length || sizes.includes(entry[2])) add(entry, entry[3] || item.note);
+          }
+          if (!sizes.length && item.message && results.length > before) {
+            guidance = { message: item.message, usage: item.usage };
           }
         }
       }
@@ -213,7 +232,7 @@
             if (requested.every(word => keywords.has(word)) && (!accept || accept(product))) results.push(product);
           }
         }
-        return { results, evidence, unverified, requested, ignored: [], corrected: [] };
+        return { results, evidence, guidance, unverified, requested, ignored: [], corrected: [] };
       }
     };
   }
