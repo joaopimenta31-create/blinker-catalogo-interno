@@ -47,8 +47,8 @@
   const input = make('input');
   input.id = 'rq-q';
   input.type = 'search';
-  input.placeholder = 'Nome, medida ou referência';
-  input.setAttribute('aria-label', 'Pesquisar produtos');
+  input.placeholder = 'Produto, referência ou pergunta';
+  input.setAttribute('aria-label', 'Pesquisar produtos ou colocar uma pergunta');
   input.setAttribute('enterkeyhint', 'search');
   input.autocomplete = 'off';
   input.spellcheck = false;
@@ -69,7 +69,6 @@
   const pill = make('div', 'rq-pill');
   pill.append(input, clear, microphone, submit);
   form.append(pill, filtersButton);
-  const ask = control('rq-ask', 'Perguntar');
   const filters = make('div', 'rq-filters');
   filters.id = 'rq-filters';
   filters.hidden = true;
@@ -82,7 +81,7 @@
   options.id = 'rq-options';
   options.setAttribute('role', 'group');
   options.hidden = true;
-  bar.append(form, ask, voiceStatus, filters, chips, options);
+  bar.append(form, voiceStatus, filters, chips, options);
   const area = make('div', 'rq-area');
   const notice = make('p', 'rq-notice');
   notice.setAttribute('aria-live', 'polite');
@@ -92,77 +91,32 @@
   const list = make('ul', 'rq-results');
   const more = control('rq-more', 'Mostrar mais');
   more.hidden = true;
-  area.append(notice, status, list, more);
+  const productResults = make('div');
+  productResults.append(notice, status, list, more);
+  const questionHint = make('p', 'rq-status', 'Carrega na lupa ou em Enter para ver a resposta.');
+  questionHint.hidden = true;
+  const answerPanel = make('section', 'rq-chat');
+  answerPanel.setAttribute('aria-label', 'Resposta do catálogo');
+  answerPanel.setAttribute('aria-live', 'polite');
+  answerPanel.hidden = true;
+  area.append(productResults, questionHint, answerPanel);
   // Results sit directly under the box, above the buttons of the other sections.
   main.prepend(bar, area);
 
-  const chat = make('dialog', 'rq-chat');
-  chat.setAttribute('aria-labelledby', 'rq-chat-title');
-  const chatTitle = make('h2', '', 'Assistente Blinker');
-  chatTitle.id = 'rq-chat-title';
-  const chatClose = control('', 'Fechar');
-  const chatHeader = make('header', 'rq-chat-header');
-  chatHeader.append(chatTitle, chatClose);
-  const messages = make('div', 'rq-chat-messages');
-  messages.setAttribute('role', 'log');
-  messages.setAttribute('aria-label', 'Conversa sobre o catálogo');
-  const chatForm = make('form', 'rq-chat-form');
-  const question = make('input');
-  question.type = 'text';
-  question.required = true;
-  question.maxLength = 400;
-  question.autocomplete = 'off';
-  question.placeholder = 'O que queres fazer?';
-  question.setAttribute('aria-label', 'Pergunta sobre o catálogo');
-  const send = make('button', '', 'Enviar');
-  send.type = 'submit';
-  chatForm.append(question, send);
-  chat.append(chatHeader, messages, chatForm);
-  document.body.append(chat);
-
-  const example = control('rq-chat-example', 'Que produto uso para lavar a carroçaria à mão?');
-  const intro = make('div', 'rq-chat-message');
-  intro.append(make('p', '', 'Descreve o que queres fazer ou indica um produto Blinker.'), example);
-  messages.append(intro);
-  let reply, previous, chatCatalogue;
-  let latestQuestion = 0;
-
-  function openChat() {
-    chat.showModal();
-    if (!question.value) question.value = input.value.trim().slice(0, question.maxLength);
-    question.focus();
-  }
-  ask.onclick = openChat;
-  chatClose.onclick = () => chat.close();
-  example.onclick = () => {
-    question.value = example.textContent;
-    chatForm.requestSubmit();
-  };
+  let reply, previous, chatCatalogue, submittedQuestion, answeredQuestion;
 
   function showSource({ slug, name, page, title }) {
     const source = control('rq-chat-source', name + ' · pág. ' + page + (title ? ' · ' + title : ''));
-    source.onclick = () => {
-      chat.close();
-      window.openCatalogPage(slug, page);
-    };
+    source.onclick = () => window.openCatalogPage(slug, page);
     return source;
   }
 
-  chatForm.onsubmit = async event => {
-    event.preventDefault();
-    const text = question.value.trim();
-    if (!text) return;
-    if (!search) {
-      messages.append(make('p', 'rq-chat-message', 'O catálogo ainda está a carregar. Experimenta dentro de instantes.'));
-      return;
-    }
-    const turn = ++latestQuestion;
-    question.value = '';
-    messages.append(make('p', 'rq-chat-question', text));
+  async function answerQuestion(text) {
+    answeredQuestion = text;
     const response = make('div', 'rq-chat-message');
     reply ??= CatalogueChat.createReply(BlinkSearch, PRODUCTS, search, ObjectiveSearch);
     const answer = reply(text, previous);
-    if (answer.entries.length || answer.query) previous = answer;
+    if (answer.entries.length) previous = answer;
     response.append(make('p', '', answer.message));
     if (answer.usage) response.append(make('p', '', answer.usage));
     for (const product of answer.entries) {
@@ -172,7 +126,6 @@
       link.href = '#ficha/' + encodeURIComponent(ref);
       link.onclick = event => {
         event.preventDefault();
-        chat.close();
         detail(ref);
       };
       item.append(link);
@@ -181,9 +134,7 @@
       if (evidence) item.append(make('p', '', evidence.note), showSource(evidence));
       response.append(item);
     }
-    messages.append(response);
-    messages.scrollTop = messages.scrollHeight;
-    question.focus();
+    answerPanel.replaceChildren(make('h2', '', 'Resposta do catálogo'), response);
     if (!answer.terms?.length) return;
     try {
       chatCatalogue ??= fetch(OBJECTIVE_PAGES_URL).then(result => {
@@ -194,16 +145,15 @@
         throw error;
       });
       const pages = ObjectiveSearch.catalogueMatches(await chatCatalogue, answer.terms).slice(0, 3);
-      if (!pages.length) return;
+      if (!pages.length || !answerPanel.contains(response)) return;
       const pageNote = 'Encontrei páginas relacionadas. Consulta-as para confirmar o produto adequado.';
       if (answer.entries.length) response.append(make('p', '', pageNote));
       else response.firstChild.textContent = pageNote;
       response.append(...pages.map(showSource));
-      if (turn === latestQuestion) messages.scrollTop = messages.scrollHeight;
     } catch {
       // The product reply remains usable if the related-page index is unavailable.
     }
-  };
+  }
 
   const viewer = make('dialog', 'rq-viewer');
   viewer.setAttribute('aria-label', 'Imagem do produto ou catálogo');
@@ -450,14 +400,36 @@
 
   function run() {
     clearTimeout(timer);
+    const text = input.value.trim();
     clear.hidden = !input.value;
-    if (!search) return;
+    const asking = CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
+    const submitted = asking && text === submittedQuestion;
+    if (submitted && search && text !== answeredQuestion) answerQuestion(text);
+    answerPanel.hidden = !submitted || text !== answeredQuestion;
+    questionHint.hidden = !asking || submitted;
+    productResults.hidden = asking;
+    chips.hidden = asking;
+    if (asking) options.hidden = true;
+    if (asking || !search) return;
     const values = { family: family.value, catalog: catalog.value };
     const accept = values.family || values.catalog
       ? product => QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], values)
       : undefined;
     found = search(input.value, accept);
     render();
+  }
+
+  function submitSearch() {
+    const text = input.value.trim();
+    const asking = CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
+    submittedQuestion = asking ? text : undefined;
+    answeredQuestion = undefined;
+    showFilters(false);
+    restart();
+    if (!asking && text && search) {
+      previous = found.results.length === 1 ? { entries: found.results } : undefined;
+    }
+    input.blur();
   }
   // A new search starts from the first page, without the previous refinements.
   function restart() {
@@ -518,7 +490,7 @@
         if (!transcript) return;
         finishVoice();
         input.value = voiceQuery(transcript);
-        restart();
+        submitSearch();
       };
       session.onend = () => {
         if (listening === session) finishVoice('Não ouvi a pesquisa. Toca no microfone e tenta novamente.');
@@ -556,8 +528,7 @@
   form.addEventListener('submit', event => {
     event.preventDefault();
     finishVoice('', true);
-    restart();
-    input.blur();
+    submitSearch();
   });
   clear.onclick = () => {
     finishVoice('', true);

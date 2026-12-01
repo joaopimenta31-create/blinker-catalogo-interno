@@ -6,9 +6,6 @@
 /* Search: a pill under the header that stays at the top. */
 .rq-bar{position:sticky;top:0;z-index:7;padding:10px max(16px,calc((100% - 1168px)/2));border-bottom:1px solid #e3e6ea;background:#fff}
 .rq-bar form{display:flex;gap:10px;margin:0}
-.rq-bar button.rq-ask{display:inline-flex;align-items:center;min-height:44px;margin-top:4px;padding:0 12px;border:1px solid #e6bca2;border-radius:999px;background:#fff;color:#813400;font-size:14px;font-weight:600;text-decoration:none}
-.rq-bar .rq-ask:hover{background:#fff0e5}
-.rq-bar .rq-ask:focus-visible{outline:2px solid #813400;outline-offset:2px}
 .rq-pill{display:flex;flex:1;align-items:center;min-width:0;height:52px;box-sizing:border-box;padding:3px 3px 3px 6px;border:1.5px solid #7d8791;border-radius:999px;background:#fff}
 .rq-pill:focus-within{border-color:#ff6900;outline:2px solid #ff6900;outline-offset:0}
 .rq-bar input[type=search]{flex:1;width:auto;min-width:0;height:44px;min-height:44px;margin:0;padding:0 12px;border:0;border-radius:999px;outline:0;background:transparent;color:#17212b;font-size:16px;text-overflow:ellipsis}
@@ -78,24 +75,12 @@
 }
 
 
-.rq-chat{width:min(560px,calc(100% - 24px));height:min(640px,calc(100dvh - 24px));max-width:none;box-sizing:border-box;padding:0;border:1px solid #c5ccd3;border-radius:16px;background:#fff;color:#17212b}
-.rq-chat[open]{display:flex;flex-direction:column}
-.rq-chat::backdrop{background:#17212b99}
-.rq-chat-header,.rq-chat-form{display:flex;align-items:center;gap:12px;padding:12px 16px}
-.rq-chat-header{justify-content:space-between;border-bottom:1px solid #e3e6ea;background:#fff}
-.rq-chat-header h2{margin:0;font-size:19px}
-.rq-chat-messages{display:flex;flex:1;flex-direction:column;gap:12px;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px}
-.rq-chat-message,.rq-chat-question{margin:0;padding:12px;border-radius:12px;overflow-wrap:anywhere}
-.rq-chat-message{background:#f4f6f7}
-.rq-chat-question{align-self:flex-end;background:#fff0e5;color:#652b08}
+.rq-chat{max-width:760px;padding:16px;border:1px solid #e3e6ea;border-radius:14px;background:#f4f6f7;color:#17212b;overflow-wrap:anywhere}
+.rq-chat h2{margin:0 0 8px;font-size:19px}
 .rq-chat-message p{margin:0}
+.rq-chat-message p+p{margin-top:8px}
 .rq-chat-product{margin-top:10px;padding-top:10px;border-top:1px solid #d5dbe0}
 .rq-chat-product a{color:#813400;font-weight:650}
 .rq-chat-product p{margin-top:4px;font-size:14px}
-.rq-chat button{min-height:44px;margin:0;padding:0 12px;border:1px solid #c5ccd3;border-radius:10px;background:#fff;color:#17212b;cursor:pointer}
-.rq-chat .rq-chat-example{margin-top:8px;text-align:left}
 .rq-chat .rq-chat-source{display:block;padding:0;border:0;background:transparent;color:#813400;text-align:left;text-decoration:underline}
-.rq-chat-form{border-top:1px solid #e3e6ea}
-.rq-chat-form input{flex:1;width:auto;min-width:0;min-height:44px;margin:0;padding:0 10px;border:1px solid #7d8791;border-radius:10px;background:#fff;color:#17212b;font-size:16px}
-.rq-chat-form button{background:#ff6900;border-color:#ff6900;font-weight:650}
 .rq-chat :focus-visible{outline:2px solid #813400;outline-offset:2px}

@@ -244,4 +244,16 @@ const chatPaint = vm.runInContext("chatReply('Quero pintar de vermelho um painel
 assert.equal(chatPaint.entries.length, 0);
 const chatOffTopic = vm.runInContext("chatReply('Qual é a capital de Portugal?')", context);
 assert.equal(chatOffTopic.entries.length, 0);
+const { isQuestion } = require('../../src/pesquisa/catalogue-chat.js');
+for (const query of ['Lavar o chão de uma oficina', 'Quero pintar um painel metálico',
+  'Qual é o preço da referência 04517325?', 'Como tiro ferrugem?', 'O 045309 serve para quê?']) {
+  assert(isQuestion(normalize, query), 'Pergunta encaminhada para produtos: ' + query);
+}
+for (const query of ['045 17325', 'spray massa de cobre', 'limpa travões 750 ml',
+  'tinta vermelha RAL 3020', 'detergente para lavar carro', 'rebites 4.8?']) {
+  assert(!isQuestion(normalize, query), 'Produto encaminhado para respostas: ' + query);
+}
+assert(isQuestion(normalize, 'E a diluição?', floorFollowUp));
+assert(!isQuestion(normalize, 'manual', floorFollowUp));
+assert(isQuestion(normalize, 'E para lavagem automática?', chatManual));
 console.log('Nova pesquisa e assistente integrados e verificados.');
