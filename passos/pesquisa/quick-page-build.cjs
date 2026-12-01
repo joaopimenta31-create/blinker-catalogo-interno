@@ -103,6 +103,7 @@ function emit(name, content) {
 const dataUrl = emit('data.js', 'window.QUICK_DATA=' + JSON.stringify(brands) + ';\n');
 const coreUrl = emit('search-core.js', read(path.join(source, 'search-core.js')));
 const objectiveUrl = emit('objective-search.js', read(path.join(source, 'objective-search.js')));
+const chatUrl = emit('catalogue-chat.js', read(path.join(source, 'catalogue-chat.js')));
 const { terms, catalogueMatches } = require('../../src/pesquisa/objective-search.js');
 const objectiveContext = vm.createContext({});
 vm.runInContext(read(path.join(output, 'search-engine.js')), objectiveContext);
@@ -137,7 +138,7 @@ const pageUrl = emit('page.js', read(path.join(source, 'page.js'))
 const cssUrl = emit('page.css', read(path.join(source, 'page.css')));
 
 const tag = url => '<script src="' + url + '"></script>';
-const addition = '<link rel="stylesheet" href="' + cssUrl + '">' + [dataUrl, coreUrl, objectiveUrl, pageUrl].map(tag).join('');
+const addition = '<link rel="stylesheet" href="' + cssUrl + '">' + [dataUrl, coreUrl, objectiveUrl, chatUrl, pageUrl].map(tag).join('');
 fs.writeFileSync(index, html + '\n' + addition + '\n');
 
 // Exercise the search against the data the main page loads.
@@ -145,7 +146,7 @@ const context = vm.createContext({ window: {} });
 const dataScripts = [...html.matchAll(
   /<script src="((?:products|families|data\/(?:products|families)-[\w-]+|search-engine)\.js)(?:\?[^"]*)?"/g,
 )].map(m => m[1]);
-for (const file of [...dataScripts, 'pesquisa/data.js', 'pesquisa/search-core.js', 'pesquisa/objective-search.js']) {
+for (const file of [...dataScripts, 'pesquisa/data.js', 'pesquisa/search-core.js', 'pesquisa/objective-search.js', 'pesquisa/catalogue-chat.js']) {
   vm.runInContext(read(path.join(output, file)), context);
 }
 const extras = [...html.matchAll(/for\(const p of (\[\[.*?\]\])\)\{if\(!PRODUCTS\.some/g)]
@@ -155,6 +156,7 @@ vm.runInContext(`
   for (const row of extras) if (!PRODUCTS.some(p => p[0] === row[0])) PRODUCTS.push(row);
   const objectiveSearch = ObjectiveSearch.createSearch(BlinkSearch.normalize, PRODUCTS);
   const quickSearch = QuickSearch.createSearch(BlinkSearch, PRODUCTS, window.QUICK_DATA);
+  const chatReply = CatalogueChat.createReply(BlinkSearch, PRODUCTS, quickSearch, ObjectiveSearch);
 `, context);
 function search(text) {
   context.input = text;
@@ -220,4 +222,11 @@ assert.deepEqual(objectiveRefs('Quero lavar um carro na máquina automática'), 
 assert(objectiveRefs('Quero restaurar faróis').includes('4455909'));
 assert(catalogueMatches(objectivePages, terms(normalize, 'restaurar faróis'), 'car-wash').some(page => page.page === 42));
 console.log('Tabelas do catálogo: ' + (transcribed.length - unknown.length) + ' referências.');
-console.log('Nova pesquisa integrada e verificada.');
+const chatManual = vm.runInContext("chatReply('Que produto uso para lavar a carroçaria à mão?')", context);
+assert.deepEqual(Array.from(chatManual.entries, row => row[0]), ['0451865', '045187']);
+assert.equal(chatManual.evidence.get('0451865').slug, 'car-wash');
+const chatPaint = vm.runInContext("chatReply('Quero pintar de vermelho um painel metálico RAL 9010')", context);
+assert.equal(chatPaint.entries.length, 0);
+const chatOffTopic = vm.runInContext("chatReply('Qual é a capital de Portugal?')", context);
+assert.equal(chatOffTopic.entries.length, 0);
+console.log('Nova pesquisa e assistente integrados e verificados.');

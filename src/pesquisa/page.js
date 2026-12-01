@@ -69,10 +69,7 @@
   const pill = make('div', 'rq-pill');
   pill.append(input, clear, microphone, submit);
   form.append(pill, filtersButton);
-  const askChatGPT = make('a', 'rq-ask-chatgpt', 'Perguntar');
-  askChatGPT.href = 'https://chatgpt.com/g/g-p-6ada1ecd56ec8191be0bc3c55d042240/project';
-  askChatGPT.target = '_blank';
-  askChatGPT.rel = 'noopener noreferrer';
+  const ask = control('rq-ask', 'Perguntar');
   const filters = make('div', 'rq-filters');
   filters.id = 'rq-filters';
   filters.hidden = true;
@@ -85,7 +82,7 @@
   options.id = 'rq-options';
   options.setAttribute('role', 'group');
   options.hidden = true;
-  bar.append(form, askChatGPT, voiceStatus, filters, chips, options);
+  bar.append(form, ask, voiceStatus, filters, chips, options);
   const area = make('div', 'rq-area');
   const notice = make('p', 'rq-notice');
   notice.setAttribute('aria-live', 'polite');
@@ -98,6 +95,112 @@
   area.append(notice, status, list, more);
   // Results sit directly under the box, above the buttons of the other sections.
   main.prepend(bar, area);
+
+  const chat = make('dialog', 'rq-chat');
+  chat.setAttribute('aria-labelledby', 'rq-chat-title');
+  const chatTitle = make('h2', '', 'Assistente Blinker');
+  chatTitle.id = 'rq-chat-title';
+  const chatClose = control('', 'Fechar');
+  const chatHeader = make('header', 'rq-chat-header');
+  chatHeader.append(chatTitle, chatClose);
+  const messages = make('div', 'rq-chat-messages');
+  messages.setAttribute('role', 'log');
+  messages.setAttribute('aria-label', 'Conversa sobre o catálogo');
+  const chatForm = make('form', 'rq-chat-form');
+  const question = make('input');
+  question.type = 'text';
+  question.required = true;
+  question.maxLength = 400;
+  question.autocomplete = 'off';
+  question.placeholder = 'O que queres fazer?';
+  question.setAttribute('aria-label', 'Pergunta sobre o catálogo');
+  const send = make('button', '', 'Enviar');
+  send.type = 'submit';
+  chatForm.append(question, send);
+  chat.append(chatHeader, messages, chatForm);
+  document.body.append(chat);
+
+  const example = control('rq-chat-example', 'Que produto uso para lavar a carroçaria à mão?');
+  const intro = make('div', 'rq-chat-message');
+  intro.append(make('p', '', 'Descreve o que queres fazer ou indica um produto Blinker.'), example);
+  messages.append(intro);
+  let reply, previous, chatCatalogue;
+  let latestQuestion = 0;
+
+  function openChat() {
+    chat.showModal();
+    if (!question.value) question.value = input.value.trim().slice(0, question.maxLength);
+    question.focus();
+  }
+  ask.onclick = openChat;
+  chatClose.onclick = () => chat.close();
+  example.onclick = () => {
+    question.value = example.textContent;
+    chatForm.requestSubmit();
+  };
+
+  function showSource({ slug, name, page, title }) {
+    const source = control('rq-chat-source', name + ' · pág. ' + page + (title ? ' · ' + title : ''));
+    source.onclick = () => {
+      chat.close();
+      window.openCatalogPage(slug, page);
+    };
+    return source;
+  }
+
+  chatForm.onsubmit = async event => {
+    event.preventDefault();
+    const text = question.value.trim();
+    if (!text) return;
+    if (!search) {
+      messages.append(make('p', 'rq-chat-message', 'O catálogo ainda está a carregar. Experimenta dentro de instantes.'));
+      return;
+    }
+    const turn = ++latestQuestion;
+    question.value = '';
+    messages.append(make('p', 'rq-chat-question', text));
+    const response = make('div', 'rq-chat-message');
+    reply ??= CatalogueChat.createReply(BlinkSearch, PRODUCTS, search, ObjectiveSearch);
+    const answer = reply(text, previous);
+    if (answer.entries.length || answer.query) previous = answer;
+    response.append(make('p', '', answer.message));
+    for (const product of answer.entries) {
+      const [ref, name, price] = product;
+      const item = make('div', 'rq-chat-product');
+      const link = make('a', '', name + ' · ' + ref);
+      link.href = '#ficha/' + encodeURIComponent(ref);
+      link.onclick = event => {
+        event.preventDefault();
+        chat.close();
+        detail(ref);
+      };
+      item.append(link);
+      if (Number.isFinite(price)) item.append(make('p', '', euros.format(price) + ' · PVP sem IVA'));
+      const evidence = answer.evidence?.get(String(ref));
+      if (evidence) item.append(make('p', '', evidence.note), showSource(evidence));
+      response.append(item);
+    }
+    messages.append(response);
+    messages.scrollTop = messages.scrollHeight;
+    question.focus();
+    if (answer.entries.length || !answer.terms?.length) return;
+    try {
+      chatCatalogue ??= fetch(OBJECTIVE_PAGES_URL).then(result => {
+        if (!result.ok) throw new Error('Índice indisponível');
+        return result.json();
+      }).catch(error => {
+        chatCatalogue = undefined;
+        throw error;
+      });
+      const pages = ObjectiveSearch.catalogueMatches(await chatCatalogue, answer.terms).slice(0, 3);
+      if (!pages.length) return;
+      response.firstChild.textContent = 'Encontrei páginas relacionadas. Consulta-as para confirmar o produto adequado.';
+      response.append(...pages.map(showSource));
+      if (turn === latestQuestion) messages.scrollTop = messages.scrollHeight;
+    } catch {
+      // The product reply remains usable if the related-page index is unavailable.
+    }
+  };
 
   const viewer = make('dialog', 'rq-viewer');
   viewer.setAttribute('aria-label', 'Imagem do produto ou catálogo');
