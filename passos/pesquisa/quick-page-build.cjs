@@ -96,6 +96,7 @@ function emit(name, content) {
 }
 const dataUrl = emit('data.js', 'window.QUICK_DATA=' + JSON.stringify(brands) + ';\n');
 const coreUrl = emit('search-core.js', read(path.join(source, 'search-core.js')));
+const objectiveUrl = emit('objective-search.js', read(path.join(source, 'objective-search.js')));
 const pdfPackage = path.dirname(require.resolve('pdfjs-dist/package.json'));
 const pdfBuild = path.join(pdfPackage, 'legacy', 'build');
 const pdfTarget = path.join(output, 'pdfjs');
@@ -116,7 +117,7 @@ const pageUrl = emit('page.js', read(path.join(source, 'page.js'))
 const cssUrl = emit('page.css', read(path.join(source, 'page.css')));
 
 const tag = url => '<script src="' + url + '"></script>';
-const addition = '<link rel="stylesheet" href="' + cssUrl + '">' + [dataUrl, coreUrl, pageUrl].map(tag).join('');
+const addition = '<link rel="stylesheet" href="' + cssUrl + '">' + [dataUrl, coreUrl, objectiveUrl, pageUrl].map(tag).join('');
 fs.writeFileSync(index, html + '\n' + addition + '\n');
 
 // Exercise the search against the data the main page loads.
@@ -124,7 +125,7 @@ const context = vm.createContext({ window: {} });
 const dataScripts = [...html.matchAll(
   /<script src="((?:products|families|data\/(?:products|families)-[\w-]+|search-engine)\.js)(?:\?[^"]*)?"/g,
 )].map(m => m[1]);
-for (const file of [...dataScripts, 'pesquisa/data.js', 'pesquisa/search-core.js']) {
+for (const file of [...dataScripts, 'pesquisa/data.js', 'pesquisa/search-core.js', 'pesquisa/objective-search.js']) {
   vm.runInContext(read(path.join(output, file)), context);
 }
 const extras = [...html.matchAll(/for\(const p of (\[\[.*?\]\])\)\{if\(!PRODUCTS\.some/g)]
@@ -132,6 +133,7 @@ const extras = [...html.matchAll(/for\(const p of (\[\[.*?\]\])\)\{if\(!PRODUCTS
 context.extras = extras;
 vm.runInContext(`
   for (const row of extras) if (!PRODUCTS.some(p => p[0] === row[0])) PRODUCTS.push(row);
+  const objectiveSearch = ObjectiveSearch.createSearch(BlinkSearch.normalize, PRODUCTS);
   const quickSearch = QuickSearch.createSearch(BlinkSearch, PRODUCTS, window.QUICK_DATA);
 `, context);
 function search(text) {
@@ -163,5 +165,27 @@ const transcribed = Object.keys(brands.catalogue.refs);
 const unknown = transcribed.filter(ref => !known.has(ref));
 // Printed in the catalogue but absent from the price list.
 assert.deepEqual(unknown.sort(), ['0883339', '17610', '1766', '1768'],'Referências desconhecidas nas tabelas');
+// Application rules must point to a real product and a page listing its reference.
+const autoRoot = path.join(output, 'catalogs', 'auto-geral');
+const auto = JSON.parse(read(path.join(autoRoot, 'index.json')));
+const autoPages = new Map((auto.pages || auto.page_files.flatMap(name => JSON.parse(read(path.join(autoRoot, name)))))
+  .map(page => [page.page, new Set(page.references)]));
+const evidenceEntries = vm.runInContext('ObjectiveSearch.listEntries', context);
+for (const [ref, page] of evidenceEntries) {
+  assert(known.has(ref) && autoPages.get(page)?.has(ref), 'Fonte em falta para ' + ref + ', Auto Geral p. ' + page);
+}
+function objectiveRefs(input) {
+  context.input = input;
+  return Array.from(vm.runInContext('objectiveSearch(input).results.map(row => row[0])', context));
+}
+assert.deepEqual(objectiveRefs('Quero pintar de vermelho um painel metálico'), ['0456091', '045606']);
+assert.deepEqual(objectiveRefs('Pintar de rojo un panel metálico RAL3020'), ['045606']);
+assert.deepEqual(objectiveRefs('Pintar metal preto mate'), ['04562']);
+assert.deepEqual(objectiveRefs('Pintar de vermelho um painel metálico RAL 9010'), []);
+assert.deepEqual(objectiveRefs('Pintar metal de vermelho com tinta alimentar'), []);
+assert.deepEqual(objectiveRefs('Pintar plástico de vermelho'), []);
+assert.deepEqual(objectiveRefs('Limpar discos de travão 750 ml'), ['045143']);
+assert.deepEqual(objectiveRefs('Soltar parafusos enferrujados'), ['04521', '04522', '04523']);
+assert.deepEqual(objectiveRefs('Vedar fuga na união dos tubos de escape'), ['045471']);
 console.log('Tabelas do catálogo: ' + (transcribed.length - unknown.length) + ' referências.');
 console.log('Nova pesquisa integrada e verificada.');

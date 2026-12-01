@@ -9,7 +9,8 @@
   const photos = typeof searchPhotos === 'undefined' ? {} : searchPhotos;
   const pageSize = 30;
   const euros = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
-  let search, found, selected = [], openStep, shown = pageSize, timer;
+  let search, searchObjective, found, selected = [], openStep, shown = pageSize, timer;
+  let byObjective = false;
   const catalogued = window.QUICK_DATA.sections;
   const sections = ref => (catalogued.refs[ref] || []).map(id => catalogued.titles[id]);
   const tabled = window.QUICK_DATA.catalogue;
@@ -69,6 +70,12 @@
   const pill = make('div', 'rq-pill');
   pill.append(input, clear, microphone, submit);
   form.append(pill, filtersButton);
+  const modes = make('div', 'rq-modes');
+  modes.setAttribute('role', 'group');
+  modes.setAttribute('aria-label', 'Modo de pesquisa');
+  const productMode = control('rq-mode', 'Por produto');
+  const objectiveMode = control('rq-mode', 'Por objetivo');
+  modes.append(productMode, objectiveMode);
   const filters = make('div', 'rq-filters');
   filters.id = 'rq-filters';
   filters.hidden = true;
@@ -81,7 +88,7 @@
   options.id = 'rq-options';
   options.setAttribute('role', 'group');
   options.hidden = true;
-  bar.append(form, voiceStatus, filters, chips, options);
+  bar.append(form, modes, voiceStatus, filters, chips, options);
   const area = make('div', 'rq-area');
   const notice = make('p', 'rq-notice');
   notice.setAttribute('aria-live', 'polite');
@@ -256,6 +263,15 @@
     item.append(thumbnail(product), link, line, price);
     const stated = tableLine(ref);
     if (stated) item.append(make('span', 'rq-table', stated));
+    const evidence = found.evidence?.get(ref);
+    if (evidence) {
+      const note = make('p', '', evidence.note);
+      const source = control('rq-source', 'Auto Geral · pág. ' + evidence.page);
+      source.onclick = () => window.openCatalogPage('auto-geral', evidence.page);
+      const application = make('div', 'rq-application');
+      application.append(note, source);
+      item.append(application);
+    }
     return item;
   }
 
@@ -283,6 +299,9 @@
       ? QuickSearch.sortByPrice(QuickSearch.applyFacets(found.results, selected, described), sort.value) : [];
 
     const messages = [];
+    if (found?.unverified?.length) {
+      messages.push('O catálogo não confirmou este pedido com ' + quoted(found.unverified) + '.');
+    }
     if (found?.ignored.length) messages.push('Sem resultados para tudo. A mostrar sem ' + quoted(found.ignored) + '.');
     if (found?.corrected.length) {
       messages.push('A mostrar resultados para ' + quoted(found.corrected.map(c => c.to)) + '.');
@@ -296,7 +315,8 @@
 
     if (search) {
       status.textContent = !asked && !filtered ? 'Escreve o que procuras.'
-        : !results.length ? 'Sem resultados.'
+        : !results.length ? (byObjective && asked && !filtered
+          ? 'Sem sugestões confirmadas para este objetivo.' : 'Sem resultados.')
         : results.length === 1 ? '1 resultado' : results.length.toLocaleString('pt-PT') + ' resultados';
     }
 
@@ -346,7 +366,7 @@
     const accept = values.family || values.catalog
       ? product => QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], values)
       : undefined;
-    found = search(input.value, accept);
+    found = (byObjective ? searchObjective : search)(input.value, accept);
     render();
   }
   // A new search starts from the first page, without the previous refinements.
@@ -357,7 +377,7 @@
     run();
     if (!search) render();
     // The page frame switches between the catalogue covers and the results.
-    const active = Boolean(input.value.trim() || family.value || catalog.value);
+    const active = Boolean(input.value.trim() || (!byObjective && (family.value || catalog.value)));
     document.dispatchEvent(new CustomEvent('rq-change', { detail: { active } }));
   }
 
@@ -436,6 +456,25 @@
   };
   window.addEventListener('pagehide', () => finishVoice('', true));
 
+  function setMode(objective) {
+    byObjective = objective;
+    productMode.setAttribute('aria-pressed', String(!objective));
+    objectiveMode.setAttribute('aria-pressed', String(objective));
+    input.placeholder = objective ? 'O que queres fazer?' : 'Nome, medida ou referência';
+    input.setAttribute('aria-label', objective ? 'Pesquisar por objetivo' : 'Pesquisar produtos');
+  }
+  setMode(false);
+  for (const [button, objective] of [[productMode, false], [objectiveMode, true]]) {
+    button.onclick = () => {
+      if (byObjective !== objective) {
+        finishVoice('', true);
+        setMode(objective);
+        restart();
+      }
+      input.focus();
+    };
+  }
+
   input.addEventListener('input', () => {
     finishVoice('', true);
     clear.hidden = !input.value;
@@ -475,6 +514,7 @@
 
   // Let the page paint before building the index, which takes a moment on a phone.
   requestAnimationFrame(() => setTimeout(() => {
+    searchObjective = ObjectiveSearch.createSearch(BlinkSearch.normalize, PRODUCTS);
     search = QuickSearch.createSearch(BlinkSearch, PRODUCTS, window.QUICK_DATA);
     restart();
   }, 0));
