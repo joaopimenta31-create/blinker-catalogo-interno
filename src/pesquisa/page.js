@@ -9,8 +9,7 @@
   const photos = typeof searchPhotos === 'undefined' ? {} : searchPhotos;
   const pageSize = 30;
   const euros = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
-  let search, searchObjective, found, selected = [], openStep, shown = pageSize, timer;
-  let byObjective = false;
+  let search, found, selected = [], openStep, shown = pageSize, timer;
   const catalogued = window.QUICK_DATA.sections;
   const sections = ref => (catalogued.refs[ref] || []).map(id => catalogued.titles[id]);
   const tabled = window.QUICK_DATA.catalogue;
@@ -70,19 +69,10 @@
   const pill = make('div', 'rq-pill');
   pill.append(input, clear, microphone, submit);
   form.append(pill, filtersButton);
-  const modes = make('div', 'rq-modes');
-  modes.setAttribute('role', 'group');
-  modes.setAttribute('aria-label', 'Modo de pesquisa');
-  const productMode = control('rq-mode', 'Por produto');
-  const objectiveMode = control('rq-mode', 'Por objetivo');
-  modes.append(productMode, objectiveMode);
-  const askChatGPT = make('a', 'rq-ask-chatgpt', 'Perguntar ao ChatGPT');
+  const askChatGPT = make('a', 'rq-ask-chatgpt', 'Perguntar');
   askChatGPT.href = 'https://chatgpt.com/g/g-p-6ada1ecd56ec8191be0bc3c55d042240/project';
   askChatGPT.target = '_blank';
   askChatGPT.rel = 'noopener noreferrer';
-  askChatGPT.hidden = true;
-  const modeRow = make('div', 'rq-mode-row');
-  modeRow.append(modes, askChatGPT);
   const filters = make('div', 'rq-filters');
   filters.id = 'rq-filters';
   filters.hidden = true;
@@ -95,7 +85,7 @@
   options.id = 'rq-options';
   options.setAttribute('role', 'group');
   options.hidden = true;
-  bar.append(form, modeRow, voiceStatus, filters, chips, options);
+  bar.append(form, askChatGPT, voiceStatus, filters, chips, options);
   const area = make('div', 'rq-area');
   const notice = make('p', 'rq-notice');
   notice.setAttribute('aria-live', 'polite');
@@ -105,12 +95,7 @@
   const list = make('ul', 'rq-results');
   const more = control('rq-more', 'Mostrar mais');
   more.hidden = true;
-  const related = make('section', 'rq-related');
-  const relatedTitle = make('h2', '', 'Páginas relacionadas no catálogo');
-  const relatedList = make('ul');
-  related.hidden = true;
-  related.append(relatedTitle, relatedList);
-  area.append(notice, status, list, more, related);
+  area.append(notice, status, list, more);
   // Results sit directly under the box, above the buttons of the other sections.
   main.prepend(bar, area);
 
@@ -257,13 +242,6 @@
     return button;
   }
 
-  function sourceButton({ slug, name, page, title }) {
-    const label = name + ' · pág. ' + page;
-    const source = control('rq-source', title ? label + ' · ' + title : label);
-    source.onclick = () => window.openCatalogPage(slug, page);
-    return source;
-  }
-
   function row(product) {
     const ref = String(product[0]);
     const item = make('li');
@@ -282,13 +260,6 @@
     item.append(thumbnail(product), link, line, price);
     const stated = tableLine(ref);
     if (stated) item.append(make('span', 'rq-table', stated));
-    const evidence = found.evidence?.get(ref);
-    if (evidence) {
-      const note = make('p', '', evidence.note);
-      const application = make('div', 'rq-application');
-      application.append(note, sourceButton(evidence));
-      item.append(application);
-    }
     return item;
   }
 
@@ -316,13 +287,6 @@
       ? QuickSearch.sortByPrice(QuickSearch.applyFacets(found.results, selected, described), sort.value) : [];
 
     const messages = [];
-    if (found?.unverified?.length) {
-      messages.push('O catálogo não confirmou este pedido com ' + quoted(found.unverified) + '.');
-    }
-    if (found?.requested?.length && results.length) {
-      messages.push('Correspondências pelo nome do produto. Consulta a ficha para confirmar a aplicação.');
-    }
-    if (found?.pageSearchFailed) messages.push('Não foi possível consultar o texto dos catálogos.');
     if (found?.ignored.length) messages.push('Sem resultados para tudo. A mostrar sem ' + quoted(found.ignored) + '.');
     if (found?.corrected.length) {
       messages.push('A mostrar resultados para ' + quoted(found.corrected.map(c => c.to)) + '.');
@@ -336,9 +300,7 @@
 
     if (search) {
       status.textContent = !asked && !filtered ? 'Escreve o que procuras.'
-        : !results.length ? (byObjective && asked && !filtered
-          ? (found?.pageSearchPending ? 'A consultar os catálogos…' : 'Sem produtos confirmados para este objetivo.')
-          : 'Sem resultados.')
+        : !results.length ? 'Sem resultados.'
         : results.length === 1 ? '1 resultado' : results.length.toLocaleString('pt-PT') + ' resultados';
     }
 
@@ -378,35 +340,6 @@
       () => refine([...selected, { group: current.group, value: option.value, label: option.label }]))));
     list.replaceChildren(...results.slice(0, shown).map(row));
     more.hidden = results.length <= shown;
-    const pages = found?.relatedPages || [];
-    relatedList.replaceChildren(...pages.map(page => {
-      const item = make('li');
-      item.append(sourceButton(page));
-      return item;
-    }));
-    related.hidden = !pages.length;
-  }
-
-  let catalogueIndex;
-  function searchPages(current, catalog) {
-    current.pageSearchPending = true;
-    catalogueIndex ??= fetch(OBJECTIVE_PAGES_URL).then(response => {
-      if (!response.ok) throw new Error('Índice dos catálogos indisponível.');
-      return response.json();
-    }).catch(error => {
-      catalogueIndex = undefined;
-      throw error;
-    });
-    catalogueIndex.then(data => {
-      if (current !== found) return;
-      current.relatedPages = ObjectiveSearch.catalogueMatches(data, current.requested, catalog);
-    }).catch(() => {
-      if (current === found) current.pageSearchFailed = true;
-    }).finally(() => {
-      if (current !== found) return;
-      current.pageSearchPending = false;
-      render();
-    });
   }
 
   function run() {
@@ -417,9 +350,7 @@
     const accept = values.family || values.catalog
       ? product => QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], values)
       : undefined;
-    found = (byObjective ? searchObjective : search)(input.value, accept);
-    const requested = found.requested || [];
-    if (!family.value && (requested.length > 1 || requested[0]?.length >= 5)) searchPages(found, catalog.value);
+    found = search(input.value, accept);
     render();
   }
   // A new search starts from the first page, without the previous refinements.
@@ -430,7 +361,7 @@
     run();
     if (!search) render();
     // The page frame switches between the catalogue covers and the results.
-    const active = Boolean(input.value.trim() || (!byObjective && (family.value || catalog.value)));
+    const active = Boolean(input.value.trim() || family.value || catalog.value);
     document.dispatchEvent(new CustomEvent('rq-change', { detail: { active } }));
   }
 
@@ -509,26 +440,6 @@
   };
   window.addEventListener('pagehide', () => finishVoice('', true));
 
-  function setMode(objective) {
-    byObjective = objective;
-    askChatGPT.hidden = !objective;
-    productMode.setAttribute('aria-pressed', String(!objective));
-    objectiveMode.setAttribute('aria-pressed', String(objective));
-    input.placeholder = objective ? 'O que queres fazer?' : 'Nome, medida ou referência';
-    input.setAttribute('aria-label', objective ? 'Pesquisar por objetivo' : 'Pesquisar produtos');
-  }
-  setMode(false);
-  for (const [button, objective] of [[productMode, false], [objectiveMode, true]]) {
-    button.onclick = () => {
-      if (byObjective !== objective) {
-        finishVoice('', true);
-        setMode(objective);
-        restart();
-      }
-      input.focus();
-    };
-  }
-
   input.addEventListener('input', () => {
     finishVoice('', true);
     clear.hidden = !input.value;
@@ -568,7 +479,6 @@
 
   // Let the page paint before building the index, which takes a moment on a phone.
   requestAnimationFrame(() => setTimeout(() => {
-    searchObjective = ObjectiveSearch.createSearch(BlinkSearch.normalize, PRODUCTS);
     search = QuickSearch.createSearch(BlinkSearch, PRODUCTS, window.QUICK_DATA);
     restart();
   }, 0));
