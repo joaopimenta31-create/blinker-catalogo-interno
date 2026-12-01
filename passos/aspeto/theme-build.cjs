@@ -28,6 +28,9 @@ for (const name of banners) {
 for (const needed of ['<header', 'id="cats"', 'id="catalogs"', 'id="catalog-library"', 'pesquisa/page.js']) {
   assert(html.includes(needed), 'Elemento em falta na página principal: ' + needed);
 }
-fs.writeFileSync(index, html + '<link rel="stylesheet" href="tema/tema.css?v=' + hash(css) + '">'
+const wordmark = /(<button\b[^>]*\bclass="brand-home"[^>]*>)<b>BLINKER®<\/b>(<\/button>)/;
+assert(wordmark.test(html), 'Logótipo do cabeçalho em falta');
+const logo = '<span class="brand-logo"><img src="assets/blinker-header-logo.jpg" width="915" height="346" alt=""></span>';
+fs.writeFileSync(index, html.replace(wordmark, '$1' + logo + '$2') + '<link rel="stylesheet" href="tema/tema.css?v=' + hash(css) + '">'
   + '<script src="tema/shell.js?v=' + hash(script) + '"></script>\n');
 console.log('Tema aplicado.');
