@@ -30,11 +30,13 @@ for (const needed of ['<header', 'id="cats"', 'id="catalogs"', 'id="catalog-libr
 }
 const wordmark = /(<button\b[^>]*\bclass="brand-home"[^>]*>)<b>BLINKER®<\/b>(<\/button>)/;
 assert(wordmark.test(html), 'Logótipo do cabeçalho em falta');
-// The supplied logo has a dark background. Use the red channel to keep both orange and white lettering.
+// Red intensity controls transparency. Red minus blue separates the orange lettering
+// from the white K and tagline, which become black on the light header.
 const logo = `<span class="brand-logo">
   <svg class="brand-logo-filter" width="0" height="0" aria-hidden="true" focusable="false">
-    <filter id="blinker-logo-knockout" color-interpolation-filters="sRGB">
-      <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  4 0 0 0 -1.35"/>
+    <filter id="blinker-logo-colors" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="8 0 -8 0 -.65  0 0 0 0 0  0 0 0 0 0  4 0 0 0 -1.35"/>
+      <feColorMatrix type="matrix" values="1 0 0 0 0  .411765 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/>
     </filter>
   </svg>
   <img src="assets/blinker-header-logo.jpg" width="915" height="346" alt="">
