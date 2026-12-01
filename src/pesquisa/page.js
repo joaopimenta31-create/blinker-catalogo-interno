@@ -76,6 +76,13 @@
   const productMode = control('rq-mode', 'Por produto');
   const objectiveMode = control('rq-mode', 'Por objetivo');
   modes.append(productMode, objectiveMode);
+  const askChatGPT = make('a', 'rq-ask-chatgpt', 'Perguntar ao ChatGPT');
+  askChatGPT.href = 'https://chatgpt.com/g/g-p-6ada1ecd56ec8191be0bc3c55d042240/project';
+  askChatGPT.target = '_blank';
+  askChatGPT.rel = 'noopener noreferrer';
+  askChatGPT.hidden = true;
+  const modeRow = make('div', 'rq-mode-row');
+  modeRow.append(modes, askChatGPT);
   const filters = make('div', 'rq-filters');
   filters.id = 'rq-filters';
   filters.hidden = true;
@@ -88,7 +95,7 @@
   options.id = 'rq-options';
   options.setAttribute('role', 'group');
   options.hidden = true;
-  bar.append(form, modes, voiceStatus, filters, chips, options);
+  bar.append(form, modeRow, voiceStatus, filters, chips, options);
   const area = make('div', 'rq-area');
   const notice = make('p', 'rq-notice');
   notice.setAttribute('aria-live', 'polite');
@@ -504,6 +511,7 @@
 
   function setMode(objective) {
     byObjective = objective;
+    askChatGPT.hidden = !objective;
     productMode.setAttribute('aria-pressed', String(!objective));
     objectiveMode.setAttribute('aria-pressed', String(objective));
     input.placeholder = objective ? 'O que queres fazer?' : 'Nome, medida ou referência';
