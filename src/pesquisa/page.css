@@ -34,6 +34,12 @@
 /* Results: rows on a phone, product cards on wider screens. */
 .rq-status{color:#515d67;font-size:14px}
 .rq-leaflet{display:inline-flex;min-height:44px;align-items:center;padding:0 12px;border:1px solid #ff6900;border-radius:10px;background:#fff0e5;color:#813400;font-weight:650}
+.rq-leaflet-viewer{box-sizing:border-box;width:min(100%,960px);height:100dvh;max-width:100%;max-height:100%;padding:0;border:0;background:#fff}
+.rq-leaflet-viewer[open]{display:flex;flex-direction:column}
+.rq-leaflet-viewer::backdrop{background:#17212bc9}
+.rq-leaflet-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top))}
+.rq-leaflet-toolbar button{padding-inline:12px}
+.rq-leaflet-viewer iframe{flex:1;min-height:0;width:100%;border:0}
 .rq-notice{margin:0 0 12px;padding:12px 14px;border:1px solid #ff6900;border-radius:12px;background:#fff4ee}
 .rq-results{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0;padding:0;list-style:none}
 .rq-results li{display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:12px;align-content:start;padding:12px;border:1px solid #e3e6ea;border-radius:14px;background:#fff}

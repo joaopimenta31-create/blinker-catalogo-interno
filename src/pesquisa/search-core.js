@@ -8,6 +8,7 @@
   const promotionWords = /\b(?:em\s+)?promoc(?:oes|ao)\b/;
   const decemberWords = /^(?:de\s+)?dezembro(?:\s+2026)?$/;
   const toolsWords = /^(?:de\s+)?ferramentas$/;
+  const volumeWords = /^(?:(?:de|por)\s+)?volume$/;
 
   function promotionQuery(text) {
     return promotionWords.test(plain(text));
@@ -25,6 +26,10 @@
     return promotionQuery(text) && toolsWords.test(promotionTerms(text));
   }
 
+  function volumePromotionQuery(text) {
+    return promotionQuery(text) && volumeWords.test(promotionTerms(text));
+  }
+
   function createSearch(engine, products, brands) {
     const index = engine.createIndex(products, { products: {} });
     const hourtec = new Set(brands.hourtec);
@@ -32,6 +37,7 @@
     const machines = new Set(brands.wahlenMachines);
     const promotions = brands.promotions || {};
     const monthlyPromotions = brands.monthlyPromotions || {};
+    const volumePromotions = brands.volumePromotions || {};
     const references = new Set(index.map(entry => entry.ref));
     const isWahlen = entry => wahlen.has(String(entry.p[0])) || entry.name.search(wahlenPattern) >= 0;
 
@@ -142,9 +148,11 @@
         text = promotionTerms(text);
         const monthly = decemberWords.test(text);
         const tools = toolsWords.test(text);
-        const campaigns = monthly ? [monthlyPromotions] : tools ? [promotions] : [monthlyPromotions, promotions];
+        const volume = volumeWords.test(text);
+        const campaigns = monthly ? [monthlyPromotions] : tools ? [promotions]
+          : volume ? [volumePromotions] : [monthlyPromotions, promotions, volumePromotions];
         entries = entries.filter(entry => campaigns.some(campaign => Object.hasOwn(campaign, entry.p[0])));
-        if (monthly || tools || /^(?:produtos|artigos)$/.test(text)) text = '';
+        if (monthly || tools || volume || /^(?:produtos|artigos)$/.test(text)) text = '';
       }
       if (hourtecPattern.test(text)) {
         branded = true;
@@ -389,7 +397,7 @@
 
   const api = {
     createSearch, facets, applyFacets, matchesFilters, sortByPrice, promotionQuery, monthlyPromotionQuery,
-    toolsPromotionQuery,
+    toolsPromotionQuery, volumePromotionQuery,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.QuickSearch = api;

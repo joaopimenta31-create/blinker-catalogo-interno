@@ -13,9 +13,22 @@
   const euros = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
   const promotions = window.QUICK_DATA.promotions || {};
   const monthlyPromotions = window.QUICK_DATA.monthlyPromotions || {};
+  const volumePromotions = window.QUICK_DATA.volumePromotions || {};
+  const campaigns = { tools: promotions, monthly: monthlyPromotions, volume: volumePromotions };
+  function activeCampaign() {
+    if (catalogueScope) return catalogueScope.campaign;
+    const query = input.value;
+    if (QuickSearch.monthlyPromotionQuery(query)) return 'monthly';
+    if (QuickSearch.toolsPromotionQuery(query)) return 'tools';
+    if (QuickSearch.volumePromotionQuery(query)) return 'volume';
+  }
+
   function displayedPrice(product) {
-    const monthly = monthlyPromotions[product[0]]?.prices[0][0];
-    return monthly ? monthly / 100 : promotions[product[0]] ?? product[2];
+    const ref = product[0];
+    const campaign = activeCampaign();
+    const cents = (campaign === 'volume' ? volumePromotions[ref] : monthlyPromotions[ref])?.prices[0][0];
+    if (campaign !== 'tools' && cents != null) return cents / 100;
+    return promotions[ref] ?? (volumePromotions[ref] ? volumePromotions[ref].prices[0][0] / 100 : product[2]);
   }
   let search, found, selected = [], openStep, shown = pageSize, timer;
   const catalogued = window.QUICK_DATA.sections;
@@ -103,13 +116,53 @@
   const more = control('rq-more', 'Mostrar mais');
   more.hidden = true;
   const productResults = make('div');
-  const toolsLeafletUrl = document.getElementById('sx-tools-promotion')?.dataset.leaflet;
-  const monthlyLeafletUrl = document.getElementById('sx-monthly-promotion')?.dataset.leaflet;
+  const leafletUrls = Object.fromEntries(Object.keys(campaigns).map(campaign =>
+    [campaign, document.getElementById('sx-' + campaign + '-promotion')?.dataset.leaflet]));
   const leaflet = make('a', 'rq-leaflet', 'Abrir folheto original (PDF)');
   leaflet.hidden = true;
   leaflet.target = '_blank';
   leaflet.rel = 'noopener noreferrer';
   productResults.append(leaflet, notice, status, list, more);
+
+  const leafletDialog = make('dialog', 'rq-leaflet-viewer');
+  leafletDialog.setAttribute('aria-label', 'Folheto original');
+  const leafletToolbar = make('div', 'rq-leaflet-toolbar');
+  const closeLeaflet = control('', '‹ Voltar aos produtos');
+  const openDrive = make('a', 'rq-leaflet', 'Abrir no Google Drive');
+  openDrive.target = '_blank';
+  openDrive.rel = 'noopener noreferrer';
+  leafletToolbar.append(closeLeaflet, openDrive);
+  leafletDialog.append(leafletToolbar);
+  document.body.append(leafletDialog);
+
+  function showLeaflet() {
+    if (leafletDialog.open || leaflet.hidden) return;
+    const frame = make('iframe');
+    frame.title = 'Folheto original no Google Drive';
+    frame.src = leaflet.href.replace(/\/view$/, '/preview');
+    openDrive.href = leaflet.href;
+    leafletDialog.append(frame);
+    leafletDialog.showModal();
+  }
+  leaflet.onclick = event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    history.pushState({ ...history.state, blinkerLeaflet: true }, '');
+    showLeaflet();
+  };
+  closeLeaflet.onclick = () => history.back();
+  leafletDialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    history.back();
+  });
+  leafletDialog.addEventListener('close', () => {
+    if (!leafletDialog.open) leafletDialog.querySelector('iframe')?.remove();
+  });
+  window.addEventListener('popstate', event => {
+    if (event.state?.blinkerLeaflet) showLeaflet();
+    else if (leafletDialog.open) leafletDialog.close();
+  });
+  if (history.state?.blinkerLeaflet) history.back();
   const questionHint = make('p', 'rq-status', 'Carrega na lupa ou em Enter para ver a resposta.');
   questionHint.hidden = true;
   const answerPanel = make('section', 'rq-chat');
@@ -329,20 +382,26 @@
   }
 
   function promotionPrice(ref, showBadge = true) {
-    const monthly = monthlyPromotions[ref];
-    const tools = promotions[ref];
-    if (!monthly && tools == null) return null;
+    const campaign = activeCampaign();
+    const volume = volumePromotions[ref];
+    const tools = !campaign || campaign === 'tools' ? promotions[ref] : undefined;
+    const monthly = !campaign || campaign === 'monthly' ? monthlyPromotions[ref] : undefined;
+    const selected = campaign === 'volume' || (!campaign && !monthly && tools == null) ? volume : monthly;
+    if (!selected && tools == null) return null;
     const price = make('div', 'rq-price rq-price-promotion');
-    const first = monthly?.prices[0];
+    const first = selected?.prices[0];
     const amount = first ? first[0] / 100 : tools;
     if (showBadge) price.append(make('span', 'rq-promotion-label', 'Em promoção'));
     price.append(make('strong', 'rq-promotion-amount', amount ? euros.format(amount) : 'Oferta'));
     if (first?.[1]) price.append(make('span', 'rq-promotion-condition', first[1]));
-    for (const [cents, condition] of monthly?.prices.slice(1) || []) {
+    for (const [cents, condition] of selected?.prices.slice(1) || []) {
       price.append(make('span', 'rq-promotion-condition', euros.format(cents / 100) + ' · ' + condition));
     }
     if (first && tools != null && amount !== tools) {
       price.append(make('span', 'rq-promotion-condition', euros.format(tools) + ' · Campanha de ferramentas'));
+    }
+    if (selected === volume && volume?.contents) {
+      price.append(make('span', 'rq-promotion-condition', volume.contents));
     }
     return price;
   }
@@ -356,11 +415,13 @@
       event.preventDefault();
       input.blur();
       detail(product[0]);
-      if (monthlyPromotions[ref]) {
+      const campaign = activeCampaign();
+      const offer = promotionPrice(ref);
+      if (offer && (campaign || monthlyPromotions[ref] || volumePromotions[ref])) {
         const heading = document.querySelector('#modal .dialog h3');
-        const contents = monthlyPromotions[ref].contents;
-        if (contents) heading?.after(promotionPrice(ref), make('p', '', contents));
-        else heading?.after(promotionPrice(ref));
+        const contents = (!campaign || campaign === 'monthly') && monthlyPromotions[ref]?.contents;
+        if (contents) heading?.after(offer, make('p', '', contents));
+        else heading?.after(offer);
       }
     };
     const reference = make('span', 'rq-ref', ref);
@@ -400,11 +461,10 @@
 
   function render() {
     const asked = input.value.trim();
-    const leafletUrl = catalogueScope ? undefined : QuickSearch.monthlyPromotionQuery(asked) ? monthlyLeafletUrl
-      : QuickSearch.toolsPromotionQuery(asked) ? toolsLeafletUrl : undefined;
+    const leafletUrl = leafletUrls[activeCampaign()];
     leaflet.hidden = !leafletUrl;
     if (leafletUrl) leaflet.href = leafletUrl;
-    const filtered = Boolean(family.value || catalog.value);
+    const filtered = Boolean(activeCampaign() || family.value || catalog.value);
     const results = found
       ? QuickSearch.sortByPrice(QuickSearch.applyFacets(found.results, selected, described), sort.value, displayedPrice) : [];
 
@@ -470,13 +530,13 @@
     clear.hidden = !input.value;
     const asking = !QuickSearch.promotionQuery(text) && CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
     const submitted = asking && text === submittedQuestion;
-    const { slug, id } = catalogueScope || {};
-    const inCatalogue = slug ? product => {
+    const { slug, id, campaign } = catalogueScope || {};
+    const inCatalogue = campaign ? product => Object.hasOwn(campaigns[campaign], product[0]) : slug ? product => {
       if (id == null) return slug === '1hourtec' && hourtec.has(String(product[0]));
       return QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], { catalog: id });
     } : undefined;
     const filters = { family: family.value, catalog: catalog.value };
-    const accept = (inCatalogue && text) || filters.family || filters.catalog
+    const accept = campaign || (inCatalogue && text) || filters.family || filters.catalog
       ? product => (!inCatalogue || inCatalogue(product))
         && QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], filters)
       : undefined;
@@ -514,7 +574,7 @@
     run();
     if (!search) render();
     // The page frame switches between the catalogue covers and the results.
-    const active = Boolean(input.value.trim() || family.value || catalog.value);
+    const active = Boolean(catalogueScope?.campaign || input.value.trim() || family.value || catalog.value);
     document.dispatchEvent(new CustomEvent('rq-change', { detail: { active } }));
   }
 

@@ -61,6 +61,17 @@ for (const [ref, , prices, name, contents] of monthlyRows) {
   if (name) monthlyProducts.push([ref, name, null, '', 'Pack']);
 }
 
+const volume = process.env.BLINKER_VOLUME_PROMOTION_PRICES;
+if (process.env.VERCEL_ENV === 'production' && process.env.BLINKER_VOLUME_PROMOTION_LEAFLET) {
+  assert(volume, 'Preços da promoção de volume em falta');
+}
+brands.volumePromotions = volume ? JSON.parse(volume) : {};
+for (const [ref, { prices, contents }] of Object.entries(brands.volumePromotions)) {
+  assert(/^\d{5,}$/.test(ref) && prices.length && prices.every(([cents, condition]) =>
+    Number.isSafeInteger(cents) && cents > 0 && typeof condition === 'string' && condition)
+    && (contents == null || typeof contents === 'string'), 'Condição de volume inválida: ' + ref);
+}
+
 const catalogRoot = path.join(output, 'catalogs');
 const catalogues = fs.readdirSync(catalogRoot).flatMap(slug => {
   const dir = path.join(catalogRoot, slug);
@@ -218,11 +229,19 @@ const crush = vm.runInContext(`
 assert(crush.length && crush.every(p => /esmagamento/i.test(p[1])), 'Subfamília esmagamento incorreta');
 // Catalogue tables: every page cited exists and the transcribed references are real products.
 const known = new Set(vm.runInContext('PRODUCTS.map(p => p[0])', context));
+const volumeRefs = Object.keys(brands.volumePromotions);
+if (volume) {
+  const found = new Set(search('promoções de volume').results.map(product => product[0]));
+  assert.equal(found.size, volumeRefs.length, 'Pesquisa da promoção de volume incompleta');
+  for (const ref of volumeRefs) {
+    assert(known.has(ref) && found.has(ref), 'Referência da promoção de volume em falta: ' + ref);
+  }
+}
 if (promotion) {
   const promoted = search('promoções de ferramentas').results.map(product => product[0]);
   assert.equal(promoted.length, promotionRows.length, 'Pesquisa de promoções incompleta');
   const matches = new Set(promoted);
-  const allPromotions = new Set([...promoted, ...Object.keys(brands.monthlyPromotions)]);
+  const allPromotions = new Set([...promoted, ...Object.keys(brands.monthlyPromotions), ...volumeRefs]);
   assert.equal(search('em promoção').results.length, allPromotions.size, 'Pesquisa de promoção no singular incompleta');
   const tapes = search('fita métrica em promoção').results.map(product => product[0]);
   assert(tapes.includes('012023') && tapes.every(ref => allPromotions.has(ref)), 'Filtro de promoção por produto incorreto');

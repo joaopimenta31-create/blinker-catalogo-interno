@@ -164,20 +164,20 @@
   }
 
   // Catalogue home: the banners. Opening one replaces them with the reader.
-  const volumePromotion = document.getElementById('sx-volume-promotion');
-  if (volumePromotion) grid.prepend(volumePromotion.content);
-  for (const [id, query] of [
-    ['sx-tools-promotion', 'Promoções de ferramentas'],
-    ['sx-monthly-promotion', 'Promoções de dezembro'],
+  const promotionBanners = new Map();
+  let activePromotion;
+  for (const [campaign, name] of [
+    ['volume', 'Promoções de Volume'],
+    ['tools', 'Promoções de ferramentas'],
+    ['monthly', 'Promoções de dezembro'],
   ]) {
-    const promotion = document.getElementById(id);
+    const promotion = document.getElementById('sx-' + campaign + '-promotion');
     if (!promotion) continue;
-    promotion.content.querySelector('button').onclick = () => {
-      setCatalogueScope();
-      document.getElementById('clear-filters').click();
-      input.value = query;
-      input.form.requestSubmit();
-      window.scrollTo(0, 0);
+    const button = promotion.content.querySelector('button');
+    promotionBanners.set(campaign, { button, name });
+    button.onclick = () => {
+      history.pushState({ ...history.state, blinkerPromotion: campaign }, '');
+      openPromotion(campaign);
     };
     grid.prepend(promotion.content);
   }
@@ -185,6 +185,11 @@
   const back = control('sx-back');
   back.append(icon('back'), make('span', '', 'Todos os catálogos'));
   library.prepend(back);
+  const promotionBack = control('sx-back');
+  promotionBack.append(icon('back'), make('span', '', 'Voltar aos catálogos'));
+  promotionBack.hidden = true;
+  promotionBack.onclick = home;
+  area.prepend(promotionBack);
   area.prepend(make('h1', 'sx-sr', 'Resultados da pesquisa'));
   // Keep catalogue controls below the search bar and thumbnails after the page.
   const fields = [...library.querySelectorAll(':scope>.catalog-search-fields,:scope>.catalog-filters')];
@@ -270,6 +275,19 @@
     const button = bar.querySelector('.rq-filters-button');
     if (button?.getAttribute('aria-expanded') === 'true') button.click();
   }
+  function openPromotion(campaign) {
+    const banner = promotionBanners.get(campaign);
+    if (!banner || activePromotion === campaign) return;
+    activePromotion = campaign;
+    reading = false;
+    closeFilters();
+    promotionBack.hidden = false;
+    document.dispatchEvent(new CustomEvent('rq-catalogue', {
+      detail: { campaign, name: banner.name },
+    }));
+    window.scrollTo(0, 0);
+    promotionBack.focus({ preventScroll: true });
+  }
   const originalShow = show;
   show = function (id) {
     originalShow(id);
@@ -277,6 +295,13 @@
   };
   const originalOpen = window.openCatalogPage;
   window.openCatalogPage = (slug, page) => {
+    if (activePromotion) {
+      activePromotion = undefined;
+      promotionBack.hidden = true;
+      const state = { ...history.state };
+      delete state.blinkerPromotion;
+      history.replaceState(state, '');
+    }
     reading = true;
     closeFilters();
     setCatalogueScope(slug);
@@ -287,6 +312,10 @@
   const catalogueSelect = document.getElementById('catalog-select');
   catalogueSelect.addEventListener('change', () => setCatalogueScope(catalogueSelect.value));
   function home() {
+    if (activePromotion && history.state?.blinkerPromotion) {
+      history.back();
+      return;
+    }
     reading = false;
     closeFilters();
     closeModal();
@@ -298,7 +327,7 @@
     window.scrollTo(0, 0);
   }
   goHome = () => {
-    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
     home();
   };
   back.onclick = goHome;
@@ -307,6 +336,18 @@
     if (event.detail.active) show('prod');
     else if (!prod.classList.contains('hide')) show('cats');
   });
+  window.addEventListener('popstate', event => {
+    const campaign = event.state?.blinkerPromotion;
+    if (campaign) openPromotion(campaign);
+    else if (activePromotion) {
+      const banner = promotionBanners.get(activePromotion);
+      activePromotion = undefined;
+      promotionBack.hidden = true;
+      home();
+      banner.button.focus({ preventScroll: true });
+    }
+  });
+  if (history.state?.blinkerPromotion) openPromotion(history.state.blinkerPromotion);
   if (reading) setCatalogueScope('1hourtec');
   if (!input.value && !prod.classList.contains('hide')) show('cats');
   sync();
