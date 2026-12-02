@@ -179,6 +179,8 @@
     };
     grid.prepend(promotion.content);
   }
+  const volumePromotion = document.getElementById('sx-volume-promotion');
+  if (volumePromotion) grid.prepend(volumePromotion.content);
   grid.before(make('h1', 'sx-title', 'Catálogos'));
   const back = control('sx-back');
   back.append(icon('back'), make('span', '', 'Todos os catálogos'));

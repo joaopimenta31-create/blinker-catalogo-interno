@@ -75,6 +75,17 @@ if (process.env.BLINKER_MONTHLY_PROMOTION_2026_12) {
   </button>
 </template>$&`);
 }
+const volumeLeaflet = promotionLeaflet(process.env.BLINKER_VOLUME_PROMOTION_LEAFLET);
+if (volumeLeaflet) {
+  const file = 'promocoes-volume.webp';
+  const url = process.env.BLINKER_VOLUME_PROMOTION_LEAFLET;
+  assert(fs.existsSync(path.join(promotionDir, file)), 'Banner das promoções volume em falta');
+  themed = themed.replace(grid, `<template id="sx-volume-promotion">
+  <a class="catalog-card-button" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Promoções Volume (Google Drive)">
+    <img src="/assets/promocoes/${file}" width="1200" height="500" alt="Promoções Volume">
+  </a>
+</template>fs.writeFileSync(index, themed +`);
+}
 fs.writeFileSync(index, themed + '<link rel="stylesheet" href="tema/tema.css?v=' + hash(css) + '">'
   + '<script src="tema/shell.js?v=' + hash(script) + '"></script>\n');
 console.log('Tema aplicado.');
