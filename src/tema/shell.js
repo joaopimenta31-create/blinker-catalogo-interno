@@ -164,6 +164,8 @@
   }
 
   // Catalogue home: the banners. Opening one replaces them with the reader.
+  const volumePromotion = document.getElementById('sx-volume-promotion');
+  if (volumePromotion) grid.prepend(volumePromotion.content);
   for (const [id, query] of [
     ['sx-tools-promotion', 'Promoções de ferramentas'],
     ['sx-monthly-promotion', 'Promoções de dezembro'],
@@ -179,8 +181,6 @@
     };
     grid.prepend(promotion.content);
   }
-  const volumePromotion = document.getElementById('sx-volume-promotion');
-  if (volumePromotion) grid.append(volumePromotion.content);
   grid.before(make('h1', 'sx-title', 'Catálogos'));
   const back = control('sx-back');
   back.append(icon('back'), make('span', '', 'Todos os catálogos'));
