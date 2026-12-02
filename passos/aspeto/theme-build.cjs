@@ -58,10 +58,11 @@ if (promotionKey) {
   fs.writeFileSync(path.join(promotionDir, file + '.pdf'), pdf);
   const grid = /<div\b[^>]*\bid="catalogs"[^>]*>/;
   assert(grid.test(themed), 'Grelha de catálogos em falta');
-  themed = themed.replace(grid, `$&
+  themed = themed.replace(grid, `<template id="sx-tools-promotion">
   <a class="catalog-card-button" href="/assets/promocoes/${file}.pdf" target="_blank" rel="noopener">
     <img src="/assets/promocoes/${file}.webp" width="1200" height="500" alt="Promoções de ferramentas · Dezembro 2026. Abre o folheto PDF num novo separador.">
-  </a>`);
+  </a>
+</template>$&`);
 }
 fs.writeFileSync(index, themed + '<link rel="stylesheet" href="tema/tema.css?v=' + hash(css) + '">'
   + '<script src="tema/shell.js?v=' + hash(script) + '"></script>\n');

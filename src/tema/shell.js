@@ -150,6 +150,8 @@
   }
 
   // Catalogue home: the banners. Opening one replaces them with the reader.
+  const promotion = document.getElementById('sx-tools-promotion');
+  if (promotion) grid.prepend(promotion.content);
   grid.before(make('h1', 'sx-title', 'Catálogos'));
   const back = control('sx-back');
   back.append(icon('back'), make('span', '', 'Todos os catálogos'));
