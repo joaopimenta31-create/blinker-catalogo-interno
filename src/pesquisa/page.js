@@ -318,15 +318,15 @@
     return button;
   }
 
-  function promotionPrice(ref) {
+  function promotionPrice(ref, showBadge = true) {
     const monthly = monthlyPromotions[ref];
     const tools = promotions[ref];
     if (!monthly && tools == null) return null;
     const price = make('div', 'rq-price rq-price-promotion');
     const first = monthly?.prices[0];
     const amount = first ? first[0] / 100 : tools;
+    if (showBadge) price.append(make('span', 'rq-promotion-label', 'Em promoção'));
     price.append(make('strong', 'rq-promotion-amount', amount ? euros.format(amount) : 'Oferta'));
-    if (amount) price.append(make('span', 'rq-promotion-label', 'Em promoção'));
     if (first?.[1]) price.append(make('span', 'rq-promotion-condition', first[1]));
     for (const [cents, condition] of monthly?.prices.slice(1) || []) {
       price.append(make('span', 'rq-promotion-condition', euros.format(cents / 100) + ' · ' + condition));
@@ -354,11 +354,18 @@
       }
     };
     const reference = make('span', 'rq-ref', ref);
-    const price = promotionPrice(ref) || make('span', 'rq-price',
+    const offer = promotionPrice(ref, false);
+    const price = offer || make('span', 'rq-price',
       Number.isFinite(product[2]) ? euros.format(product[2]) + ' · PVP sem IVA' : 'Sob consulta');
+    const heading = make('div', 'rq-result-heading');
+    if (offer) {
+      item.classList.add('rq-result-promotion');
+      heading.append(make('span', 'rq-promotion-label', 'Em promoção'));
+    }
+    heading.append(link);
     const line = make('div', 'rq-refline');
     line.append(reference, copyButton(ref, reference));
-    item.append(thumbnail(product), link, line, price);
+    item.append(thumbnail(product), heading, line, price);
     const stated = tableLine(ref);
     if (stated) item.append(make('span', 'rq-table', stated));
     return item;
