@@ -1,4 +1,4 @@
-import { getDocument, GlobalWorkerOptions, PDFDataRangeTransport } from '../pdfjs/pdf.min.mjs';
+import { getDocument, GlobalWorkerOptions, PDFDataRangeTransport, Util } from '../pdfjs/pdf.min.mjs';
 
 const resources = new URL('../pdfjs/', import.meta.url);
 GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', resources).href;
@@ -22,7 +22,37 @@ async function pdfRange(slug, length, start, end, signal) {
   return bytes;
 }
 
-export async function renderPage(slug, source, number, signal) {
+async function highlightReference(page, viewport, canvas, ref) {
+  if (!/^\d+$/.test(ref)) return;
+  const { items, styles } = await page.getTextContent();
+  // Catalogue references can include spaces between the family and the suffix.
+  const pattern = new RegExp('(?<!\\d)' + [...ref].join('\\s*') + '(?!\\d)', 'g');
+  const context = canvas.getContext('2d');
+  context.fillStyle = 'rgba(255, 133, 0, 0.20)';
+  context.strokeStyle = '#b64100';
+  for (const item of items) {
+    if (!item.str || !item.width) continue;
+    const matches = [...item.str.matchAll(pattern)];
+    if (!matches.length) continue;
+    const [a, b, c, d, x, y] = Util.transform(viewport.transform, item.transform);
+    if (a <= 0 || Math.abs(b) > 0.01) continue;
+    const height = Math.hypot(c, d);
+    const ascent = styles[item.fontName]?.ascent ?? 0.8;
+    const padding = Math.max(2, height * 0.09);
+    context.lineWidth = Math.max(2, height * 0.07);
+    for (const match of matches) {
+      const widthPerCharacter = item.width * viewport.scale / item.str.length;
+      const left = x + match.index * widthPerCharacter - padding;
+      const top = y - height * ascent - padding;
+      const width = match[0].length * widthPerCharacter + padding * 2;
+      const boxHeight = height + padding * 2;
+      context.fillRect(left, top, width, boxHeight);
+      context.strokeRect(left, top, width, boxHeight);
+    }
+  }
+}
+
+export async function renderPage(slug, source, number, signal, promotedRef) {
   const loading = new AbortController();
   let task, render, rangeError;
   const stop = () => {
@@ -65,6 +95,11 @@ export async function renderPage(slug, source, number, signal) {
         canvas.height = Math.ceil(viewport.height);
         render = page.render({ canvas, viewport });
         await render.promise;
+        if (promotedRef) {
+          // A photo or scanned page can lack text. The viewer still shows the reference.
+          await highlightReference(page, viewport, canvas, promotedRef).catch(() => {});
+          signal.throwIfAborted();
+        }
         return await new Promise((resolve, reject) => canvas.toBlob(
           blob => blob ? resolve(blob) : reject(new Error('Imagem indisponível.')),
         ));

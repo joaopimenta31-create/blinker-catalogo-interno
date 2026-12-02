@@ -58,10 +58,10 @@ if (promotionKey) {
   decipher.setAuthTag(encrypted.subarray(12, 28));
   const pdf = Buffer.concat([decipher.update(encrypted.subarray(28)), decipher.final()]);
   fs.writeFileSync(path.join(promotionDir, file + '.pdf'), pdf);
-  themed = themed.replace(grid, `<template id="sx-tools-promotion">
-  <a class="catalog-card-button" href="/assets/promocoes/${file}.pdf" target="_blank" rel="noopener">
-    <img src="/assets/promocoes/${file}.webp" width="1200" height="500" alt="Promoções de ferramentas · Dezembro 2026. Abre o folheto PDF num novo separador.">
-  </a>
+  themed = themed.replace(grid, `<template id="sx-tools-promotion" data-leaflet="/assets/promocoes/${file}.pdf">
+  <button class="catalog-card-button" type="button">
+    <img src="/assets/promocoes/${file}.webp" width="1200" height="500" alt="Ver os produtos em promoção de ferramentas de dezembro de 2026">
+  </button>
 </template>$&`);
 }
 if (process.env.BLINKER_MONTHLY_PROMOTION_2026_12) {

@@ -98,14 +98,12 @@
   const more = control('rq-more', 'Mostrar mais');
   more.hidden = true;
   const productResults = make('div');
-  const leafletUrl = window.QUICK_DATA.monthlyPromotionLeaflet;
-  const leaflet = make('a', 'rq-leaflet', 'Abrir folheto original (PDF no Drive)');
+  const toolsLeafletUrl = document.getElementById('sx-tools-promotion')?.dataset.leaflet;
+  const monthlyLeafletUrl = window.QUICK_DATA.monthlyPromotionLeaflet;
+  const leaflet = make('a', 'rq-leaflet', 'Abrir folheto original (PDF)');
   leaflet.hidden = true;
-  if (leafletUrl) {
-    leaflet.href = leafletUrl;
-    leaflet.target = '_blank';
-    leaflet.rel = 'noopener noreferrer';
-  }
+  leaflet.target = '_blank';
+  leaflet.rel = 'noopener noreferrer';
   productResults.append(leaflet, notice, status, list, more);
   const questionHint = make('p', 'rq-status', 'Carrega na lupa ou em Enter para ver a resposta.');
   questionHint.hidden = true;
@@ -178,12 +176,14 @@
   const viewer = make('dialog', 'rq-viewer');
   viewer.setAttribute('aria-label', 'Imagem do produto ou catálogo');
   const toolbar = make('div', 'rq-viewer-toolbar');
+  const promotionReference = make('strong', 'rq-promotion-label rq-viewer-reference');
+  promotionReference.hidden = true;
   const close = control('', 'Fechar ✕');
   const zoom = control('', 'Ampliar');
   const message = make('p', 'rq-viewer-status');
   message.setAttribute('role', 'status');
   const frame = make('div', 'rq-viewer-frame');
-  toolbar.append(close, zoom);
+  toolbar.append(promotionReference, close, zoom);
   viewer.append(toolbar, message, frame);
   document.body.append(viewer);
 
@@ -195,6 +195,7 @@
     imageUrl = null;
     frame.replaceChildren();
     frame.classList.remove('rq-zoomed');
+    promotionReference.hidden = true;
     zoom.textContent = 'Ampliar';
     zoom.disabled = true;
   }
@@ -217,10 +218,14 @@
     return originalSources;
   }
 
-  async function openImage(path, description) {
+  async function openImage(path, description, promotedRef) {
     clearViewer();
     viewing = new AbortController();
     const { signal } = viewing;
+    if (promotedRef) {
+      promotionReference.textContent = 'Ref. ' + promotedRef + ' · Em promoção';
+      promotionReference.hidden = false;
+    }
     message.textContent = 'A carregar a imagem em alta resolução…';
     if (!viewer.open) viewer.showModal();
     const match = new URL(path, location.href).pathname.match(/\/catalogs\/([a-z0-9-]+)\/page-(\d+)\.webp$/);
@@ -240,7 +245,7 @@
           image.src = `catalogos-hd/${slug}/page-${index}.webp`;
         } else {
           const { renderPage } = await import(PDF_IMAGE_URL);
-          const blob = await renderPage(slug, source, number + (range?.[2] ?? 0), signal);
+          const blob = await renderPage(slug, source, number + (range?.[2] ?? 0), signal, promotedRef);
           if (signal.aborted) return;
           imageUrl = URL.createObjectURL(blob);
           image.src = imageUrl;
@@ -267,7 +272,7 @@
     return media[2] || 'catalogs/' + media[0] + '/page-' + String(media[1]).padStart(4, '0') + '.webp';
   }
 
-  function thumbnail(product) {
+  function thumbnail(product, promotedRef) {
     const ref = String(product[0]);
     const photo = photos[ref];
     const page = pageImage(ref);
@@ -287,7 +292,7 @@
     const full = page || (typeof photo === 'string' ? photo : null);
     if (full) {
       button.setAttribute('aria-label', 'Ver imagem de ' + product[1]);
-      button.onclick = () => openImage(full, product[1]);
+      button.onclick = () => openImage(full, product[1], promotedRef);
     } else {
       button.disabled = true;
       button.setAttribute('aria-label', 'Sem imagem');
@@ -365,7 +370,7 @@
     heading.append(link);
     const line = make('div', 'rq-refline');
     line.append(reference, copyButton(ref, reference));
-    item.append(thumbnail(product), heading, line, price);
+    item.append(thumbnail(product, offer ? ref : undefined), heading, line, price);
     const stated = tableLine(ref);
     if (stated) item.append(make('span', 'rq-table', stated));
     return item;
@@ -390,7 +395,10 @@
 
   function render() {
     const asked = input.value.trim();
-    leaflet.hidden = !leafletUrl || !QuickSearch.monthlyPromotionQuery(asked);
+    const leafletUrl = QuickSearch.monthlyPromotionQuery(asked) ? monthlyLeafletUrl
+      : QuickSearch.toolsPromotionQuery(asked) ? toolsLeafletUrl : undefined;
+    leaflet.hidden = !leafletUrl;
+    if (leafletUrl) leaflet.href = leafletUrl;
     const filtered = Boolean(family.value || catalog.value);
     const results = found
       ? QuickSearch.sortByPrice(QuickSearch.applyFacets(found.results, selected, described), sort.value, displayedPrice) : [];

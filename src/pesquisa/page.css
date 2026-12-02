@@ -65,7 +65,9 @@
 
 .rq-viewer{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:12px;border:0;background:#17212b}
 .rq-viewer[open]{display:flex;flex-direction:column;gap:12px}
-.rq-viewer-toolbar{display:flex;gap:8px;align-self:flex-end}
+.rq-viewer-toolbar{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px}
+.rq-viewer-reference{margin-inline-end:auto;background:#ffb171;color:#17212b;font-size:14px}
+.rq-viewer-reference[hidden]{display:none}
 .rq-viewer-toolbar button{padding-inline:12px}
 .rq-viewer-status{margin:0;color:#fff;text-align:center}
 .rq-viewer-status:empty{display:none}
