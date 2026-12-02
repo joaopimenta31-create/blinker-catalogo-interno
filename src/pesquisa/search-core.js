@@ -6,9 +6,18 @@
   const hourtecPattern = /\b1[\s-]*hou(?:r)?[\s-]*tec\b/i;
   const wahlenPattern = /\b(?:w[aäá]hllen|w[aäá]hlen|wh[aäá]len|w-hlen)\b/gi;
   const promotionWords = /\b(?:em\s+)?promoc(?:oes|ao)\b/;
+  const decemberWords = /^(?:de\s+)?dezembro(?:\s+2026)?$/;
 
   function promotionQuery(text) {
     return promotionWords.test(plain(text));
+  }
+
+  function promotionTerms(text) {
+    return plain(text).replace(promotionWords, ' ').trim().replace(/[.!?]+$/, '').trim();
+  }
+
+  function monthlyPromotionQuery(text) {
+    return promotionQuery(text) && decemberWords.test(promotionTerms(text));
   }
 
   function createSearch(engine, products, brands) {
@@ -125,8 +134,8 @@
       let branded = false;
       const onPromotion = promotionQuery(text);
       if (onPromotion) {
-        text = plain(text).replace(promotionWords, ' ').trim().replace(/[.!?]+$/, '').trim();
-        const monthly = /^(?:de\s+)?dezembro(?:\s+2026)?$/.test(text);
+        text = promotionTerms(text);
+        const monthly = decemberWords.test(text);
         const tools = /^(?:de\s+)?ferramentas$/.test(text);
         const campaigns = monthly ? [monthlyPromotions] : tools ? [promotions] : [monthlyPromotions, promotions];
         entries = entries.filter(entry => campaigns.some(campaign => Object.hasOwn(campaign, entry.p[0])));
@@ -373,7 +382,7 @@
     return [...products].sort((a, b) => order === 'low' ? price(a) - price(b) : price(b) - price(a));
   }
 
-  const api = { createSearch, facets, applyFacets, matchesFilters, sortByPrice, promotionQuery };
+  const api = { createSearch, facets, applyFacets, matchesFilters, sortByPrice, promotionQuery, monthlyPromotionQuery };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.QuickSearch = api;
 })(globalThis);

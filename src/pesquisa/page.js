@@ -98,7 +98,15 @@
   const more = control('rq-more', 'Mostrar mais');
   more.hidden = true;
   const productResults = make('div');
-  productResults.append(notice, status, list, more);
+  const leafletUrl = window.QUICK_DATA.monthlyPromotionLeaflet;
+  const leaflet = make('a', 'rq-leaflet', 'Abrir folheto original (PDF no Drive)');
+  leaflet.hidden = true;
+  if (leafletUrl) {
+    leaflet.href = leafletUrl;
+    leaflet.target = '_blank';
+    leaflet.rel = 'noopener noreferrer';
+  }
+  productResults.append(leaflet, notice, status, list, more);
   const questionHint = make('p', 'rq-status', 'Carrega na lupa ou em Enter para ver a resposta.');
   questionHint.hidden = true;
   const answerPanel = make('section', 'rq-chat');
@@ -375,6 +383,7 @@
 
   function render() {
     const asked = input.value.trim();
+    leaflet.hidden = !leafletUrl || !QuickSearch.monthlyPromotionQuery(asked);
     const filtered = Boolean(family.value || catalog.value);
     const results = found
       ? QuickSearch.sortByPrice(QuickSearch.applyFacets(found.results, selected, described), sort.value, displayedPrice) : [];

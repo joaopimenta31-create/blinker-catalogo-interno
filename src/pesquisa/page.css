@@ -33,6 +33,7 @@
 
 /* Results: rows on a phone, product cards on wider screens. */
 .rq-status{color:#515d67;font-size:14px}
+.rq-leaflet{display:inline-flex;min-height:44px;align-items:center;padding:0 12px;border:1px solid #ff6900;border-radius:10px;background:#fff0e5;color:#813400;font-weight:650}
 .rq-notice{margin:0 0 12px;padding:12px 14px;border:1px solid #ff6900;border-radius:12px;background:#fff4ee}
 .rq-results{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0;padding:0;list-style:none}
 .rq-results li{display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:12px;align-content:start;padding:12px;border:1px solid #e3e6ea;border-radius:14px;background:#fff}
