@@ -41,6 +41,28 @@ const logo = `<span class="brand-logo">
   </svg>
   <img src="assets/blinker-header-logo.jpg" width="915" height="346" alt="">
 </span>`;
-fs.writeFileSync(index, html.replace(wordmark, '$1' + logo + '$2') + '<link rel="stylesheet" href="tema/tema.css?v=' + hash(css) + '">'
+let themed = html.replace(wordmark, '$1' + logo + '$2');
+const promotionKey = process.env.BLINKER_TOOLS_PROMOTION_2026_12_KEY;
+if (process.env.VERCEL_ENV === 'production') {
+  assert(promotionKey, 'Chave do folheto de ferramentas em falta');
+}
+if (promotionKey) {
+  const file = 'ferramentas-dezembro-2026';
+  const promotionDir = path.join(output, 'assets', 'promocoes');
+  assert(fs.existsSync(path.join(promotionDir, file + '.webp')), 'Banner da promoção em falta');
+  // The GitHub repository is public. Decrypt the original only in the protected site build.
+  const encrypted = fs.readFileSync(path.join(root, 'recursos', 'promocoes', file + '.pdf.enc'));
+  const decipher = crypto.createDecipheriv('aes-256-gcm', Buffer.from(promotionKey, 'hex'), encrypted.subarray(0, 12));
+  decipher.setAuthTag(encrypted.subarray(12, 28));
+  const pdf = Buffer.concat([decipher.update(encrypted.subarray(28)), decipher.final()]);
+  fs.writeFileSync(path.join(promotionDir, file + '.pdf'), pdf);
+  const grid = /<div\b[^>]*\bid="catalogs"[^>]*>/;
+  assert(grid.test(themed), 'Grelha de catálogos em falta');
+  themed = themed.replace(grid, `$&
+  <a class="catalog-card-button" href="/assets/promocoes/${file}.pdf" target="_blank" rel="noopener">
+    <img src="/assets/promocoes/${file}.webp" width="1200" height="500" alt="Promoções de ferramentas · Dezembro 2026. Abre o folheto PDF num novo separador.">
+  </a>`);
+}
+fs.writeFileSync(index, themed + '<link rel="stylesheet" href="tema/tema.css?v=' + hash(css) + '">'
   + '<script src="tema/shell.js?v=' + hash(script) + '"></script>\n');
 console.log('Tema aplicado.');

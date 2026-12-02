@@ -53,6 +53,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 @media(min-width:1100px){#catalogs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #catalogs .panel{margin:0;padding:0;border:0;border-radius:0;background:transparent}
 #catalogs .catalog-card-button{display:block;width:100%;padding:0;border:0;border-radius:14px;background:transparent}
+#catalogs a.catalog-card-button{align-self:start}
 #catalogs img{display:block;width:100%;height:auto;aspect-ratio:12/5;border-radius:14px;background:var(--soft);object-fit:contain}
 #catalogs b:not(.sx-sr){display:block;margin-top:8px;font-size:15px;line-height:1.35}
 #catalogs .catalog-card-button:hover img{outline:3px solid var(--orange);outline-offset:2px}
