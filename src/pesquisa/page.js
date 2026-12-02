@@ -10,7 +10,11 @@
   const pageSize = 30;
   const euros = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
   const promotions = window.QUICK_DATA.promotions || {};
-  const displayedPrice = product => promotions[product[0]] ?? product[2];
+  const monthlyPromotions = window.QUICK_DATA.monthlyPromotions || {};
+  function displayedPrice(product) {
+    const monthly = monthlyPromotions[product[0]]?.prices[0][0];
+    return monthly ? monthly / 100 : promotions[product[0]] ?? product[2];
+  }
   let search, found, selected = [], openStep, shown = pageSize, timer;
   const catalogued = window.QUICK_DATA.sections;
   const sections = ref => (catalogued.refs[ref] || []).map(id => catalogued.titles[id]);
@@ -306,6 +310,25 @@
     return button;
   }
 
+  function promotionPrice(ref) {
+    const monthly = monthlyPromotions[ref];
+    const tools = promotions[ref];
+    if (!monthly && tools == null) return null;
+    const price = make('div', 'rq-price rq-price-promotion');
+    const first = monthly?.prices[0];
+    const amount = first ? first[0] / 100 : tools;
+    price.append(make('strong', 'rq-promotion-amount', amount ? euros.format(amount) : 'Oferta'));
+    if (amount) price.append(make('span', 'rq-promotion-label', 'Em promoção'));
+    if (first?.[1]) price.append(make('span', 'rq-promotion-condition', first[1]));
+    for (const [cents, condition] of monthly?.prices.slice(1) || []) {
+      price.append(make('span', 'rq-promotion-condition', euros.format(cents / 100) + ' · ' + condition));
+    }
+    if (first && tools != null && amount !== tools) {
+      price.append(make('span', 'rq-promotion-condition', euros.format(tools) + ' · Campanha de ferramentas'));
+    }
+    return price;
+  }
+
   function row(product) {
     const ref = String(product[0]);
     const item = make('li');
@@ -315,17 +338,16 @@
       event.preventDefault();
       input.blur();
       detail(product[0]);
+      if (monthlyPromotions[ref]) {
+        const heading = document.querySelector('#modal .dialog h3');
+        const contents = monthlyPromotions[ref].contents;
+        if (contents) heading?.after(promotionPrice(ref), make('p', '', contents));
+        else heading?.after(promotionPrice(ref));
+      }
     };
     const reference = make('span', 'rq-ref', ref);
-    const amount = displayedPrice(product);
-    const price = make('span', 'rq-price');
-    if (Object.hasOwn(promotions, ref)) {
-      price.classList.add('rq-price-promotion');
-      price.append(make('strong', 'rq-promotion-amount', euros.format(amount)), ' ',
-        make('span', 'rq-promotion-label', 'Em promoção'));
-    } else {
-      price.textContent = Number.isFinite(amount) ? euros.format(amount) + ' · PVP sem IVA' : 'Sob consulta';
-    }
+    const price = promotionPrice(ref) || make('span', 'rq-price',
+      Number.isFinite(product[2]) ? euros.format(product[2]) + ' · PVP sem IVA' : 'Sob consulta');
     const line = make('div', 'rq-refline');
     line.append(reference, copyButton(ref, reference));
     item.append(thumbnail(product), link, line, price);

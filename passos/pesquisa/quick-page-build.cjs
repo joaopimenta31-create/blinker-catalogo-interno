@@ -44,6 +44,23 @@ if (promotion) {
   brands.promotions = Object.fromEntries(promotionRows.map(([ref, cents]) => [ref, cents / 100]));
 }
 
+const monthlyRows = JSON.parse(process.env.BLINKER_MONTHLY_PROMOTION_2026_12 || '[]');
+const monthlyProducts = [];
+brands.monthlyPromotions = {};
+if (monthlyRows.length) {
+  assert.deepEqual([...new Set(monthlyRows.map(([, page]) => page))],
+    Array.from({ length: 26 }, (_, i) => i + 1), 'Páginas em falta na promoção mensal');
+}
+for (const [ref, , prices, name, contents] of monthlyRows) {
+  assert(/^\d{5,}$/.test(ref) && !Object.hasOwn(brands.monthlyPromotions, ref),
+    'Referência mensal inválida ou repetida: ' + ref);
+  assert(prices.length && prices.every(([cents, condition]) => Number.isSafeInteger(cents)
+    && (cents > 0 || (cents === 0 && condition && prices.length === 1)) && typeof condition === 'string'),
+  'Condição promocional inválida: ' + ref);
+  brands.monthlyPromotions[ref] = { prices, contents };
+  if (name) monthlyProducts.push([ref, name, null, '', 'Pack']);
+}
+
 const catalogRoot = path.join(output, 'catalogs');
 const catalogues = fs.readdirSync(catalogRoot).flatMap(slug => {
   const dir = path.join(catalogRoot, slug);
@@ -115,7 +132,9 @@ function emit(name, content) {
   fs.writeFileSync(path.join(target, name), content);
   return 'pesquisa/' + name + '?v=' + hash(content);
 }
-const dataUrl = emit('data.js', 'window.QUICK_DATA=' + JSON.stringify(brands) + ';\n');
+const dataUrl = emit('data.js', 'window.QUICK_DATA=' + JSON.stringify(brands) + ';\n'
+  + 'for (const row of ' + JSON.stringify(monthlyProducts) + ') {\n'
+  + '  if (!PRODUCTS.some(p => p[0] === row[0])) PRODUCTS.push(row);\n}\n');
 const coreUrl = emit('search-core.js', read(path.join(source, 'search-core.js')));
 const objectiveUrl = emit('objective-search.js', read(path.join(source, 'objective-search.js')));
 const chatUrl = emit('catalogue-chat.js', read(path.join(source, 'catalogue-chat.js')));
@@ -200,17 +219,27 @@ assert(crush.length && crush.every(p => /esmagamento/i.test(p[1])), 'Subfamília
 // Catalogue tables: every page cited exists and the transcribed references are real products.
 const known = new Set(vm.runInContext('PRODUCTS.map(p => p[0])', context));
 if (promotion) {
-  const promoted = search('promoções').results.map(product => product[0]);
+  const promoted = search('promoções de ferramentas').results.map(product => product[0]);
   assert.equal(promoted.length, promotionRows.length, 'Pesquisa de promoções incompleta');
   const matches = new Set(promoted);
-  assert.equal(search('em promoção').results.length, promoted.length, 'Pesquisa de promoção no singular incompleta');
+  const allPromotions = new Set([...promoted, ...Object.keys(brands.monthlyPromotions)]);
+  assert.equal(search('em promoção').results.length, allPromotions.size, 'Pesquisa de promoção no singular incompleta');
   const tapes = search('fita métrica em promoção').results.map(product => product[0]);
-  assert(tapes.includes('012023') && tapes.every(ref => matches.has(ref)), 'Filtro de promoção por produto incorreto');
+  assert(tapes.includes('012023') && tapes.every(ref => allPromotions.has(ref)), 'Filtro de promoção por produto incorreto');
   for (const [ref] of promotionRows) {
     assert(known.has(ref) && matches.has(ref) && search(ref).results.some(product => product[0] === ref),
       'Referência promocional em falta: ' + ref);
   }
   console.log('Promoção de ferramentas: ' + promoted.length + ' referências pesquisáveis.');
+}
+if (monthlyRows.length) {
+  const monthlyMatches = new Set(search('promoções de dezembro').results.map(product => product[0]));
+  assert.equal(monthlyMatches.size, monthlyRows.length, 'Pesquisa da promoção mensal incompleta');
+  for (const [ref] of monthlyRows) {
+    assert(known.has(ref) && monthlyMatches.has(ref) && search(ref).results.some(product => product[0] === ref),
+      'Referência da promoção mensal em falta: ' + ref);
+  }
+  console.log('Promoção mensal: ' + monthlyMatches.size + ' referências pesquisáveis.');
 }
 const transcribed = Object.keys(brands.catalogue.refs);
 const unknown = transcribed.filter(ref => !known.has(ref));

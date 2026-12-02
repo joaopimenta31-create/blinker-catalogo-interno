@@ -42,13 +42,15 @@ const logo = `<span class="brand-logo">
   <img src="assets/blinker-header-logo.jpg" width="915" height="346" alt="">
 </span>`;
 let themed = html.replace(wordmark, '$1' + logo + '$2');
+const grid = /<div\b[^>]*\bid="catalogs"[^>]*>/;
+assert(grid.test(themed), 'Grelha de catálogos em falta');
+const promotionDir = path.join(output, 'assets', 'promocoes');
 const promotionKey = process.env.BLINKER_TOOLS_PROMOTION_2026_12_KEY;
 if (process.env.VERCEL_ENV === 'production') {
   assert(promotionKey, 'Chave do folheto de ferramentas em falta');
 }
 if (promotionKey) {
   const file = 'ferramentas-dezembro-2026';
-  const promotionDir = path.join(output, 'assets', 'promocoes');
   assert(fs.existsSync(path.join(promotionDir, file + '.webp')), 'Banner da promoção em falta');
   // The GitHub repository is public. Decrypt the original only in the protected site build.
   const encrypted = fs.readFileSync(path.join(root, 'recursos', 'promocoes', file + '.pdf.enc'));
@@ -56,12 +58,19 @@ if (promotionKey) {
   decipher.setAuthTag(encrypted.subarray(12, 28));
   const pdf = Buffer.concat([decipher.update(encrypted.subarray(28)), decipher.final()]);
   fs.writeFileSync(path.join(promotionDir, file + '.pdf'), pdf);
-  const grid = /<div\b[^>]*\bid="catalogs"[^>]*>/;
-  assert(grid.test(themed), 'Grelha de catálogos em falta');
   themed = themed.replace(grid, `<template id="sx-tools-promotion">
   <a class="catalog-card-button" href="/assets/promocoes/${file}.pdf" target="_blank" rel="noopener">
     <img src="/assets/promocoes/${file}.webp" width="1200" height="500" alt="Promoções de ferramentas · Dezembro 2026. Abre o folheto PDF num novo separador.">
   </a>
+</template>$&`);
+}
+if (process.env.BLINKER_MONTHLY_PROMOTION_2026_12) {
+  const file = 'promocoes-dezembro-2026.webp';
+  assert(fs.existsSync(path.join(promotionDir, file)), 'Banner da promoção mensal em falta');
+  themed = themed.replace(grid, `<template id="sx-monthly-promotion">
+  <button class="catalog-card-button" type="button">
+    <img src="/assets/promocoes/${file}" width="1500" height="500" alt="Ver os produtos em promoção de dezembro de 2026">
+  </button>
 </template>$&`);
 }
 fs.writeFileSync(index, themed + '<link rel="stylesheet" href="tema/tema.css?v=' + hash(css) + '">'

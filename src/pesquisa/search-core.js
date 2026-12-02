@@ -17,6 +17,7 @@
     const wahlen = new Set(brands.wahlen);
     const machines = new Set(brands.wahlenMachines);
     const promotions = brands.promotions || {};
+    const monthlyPromotions = brands.monthlyPromotions || {};
     const references = new Set(index.map(entry => entry.ref));
     const isWahlen = entry => wahlen.has(String(entry.p[0])) || entry.name.search(wahlenPattern) >= 0;
 
@@ -124,9 +125,12 @@
       let branded = false;
       const onPromotion = promotionQuery(text);
       if (onPromotion) {
-        entries = entries.filter(entry => Object.hasOwn(promotions, entry.p[0]));
         text = plain(text).replace(promotionWords, ' ').trim().replace(/[.!?]+$/, '').trim();
-        if (/^(?:(?:de\s+)?ferramentas|produtos|artigos)$/.test(text)) text = '';
+        const monthly = /^(?:de\s+)?dezembro(?:\s+2026)?$/.test(text);
+        const tools = /^(?:de\s+)?ferramentas$/.test(text);
+        const campaigns = monthly ? [monthlyPromotions] : tools ? [promotions] : [monthlyPromotions, promotions];
+        entries = entries.filter(entry => campaigns.some(campaign => Object.hasOwn(campaign, entry.p[0])));
+        if (monthly || tools || /^(?:produtos|artigos)$/.test(text)) text = '';
       }
       if (hourtecPattern.test(text)) {
         branded = true;

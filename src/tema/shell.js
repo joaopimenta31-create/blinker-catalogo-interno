@@ -152,6 +152,16 @@
   // Catalogue home: the banners. Opening one replaces them with the reader.
   const promotion = document.getElementById('sx-tools-promotion');
   if (promotion) grid.prepend(promotion.content);
+  const monthlyPromotion = document.getElementById('sx-monthly-promotion');
+  if (monthlyPromotion) {
+    monthlyPromotion.content.querySelector('button').onclick = () => {
+      document.getElementById('clear-filters').click();
+      input.value = 'Promoções de dezembro';
+      input.form.requestSubmit();
+      window.scrollTo(0, 0);
+    };
+    grid.prepend(monthlyPromotion.content);
+  }
   grid.before(make('h1', 'sx-title', 'Catálogos'));
   const back = control('sx-back');
   back.append(icon('back'), make('span', '', 'Todos os catálogos'));
