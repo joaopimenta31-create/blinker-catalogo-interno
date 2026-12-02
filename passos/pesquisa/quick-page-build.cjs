@@ -50,12 +50,6 @@ brands.monthlyPromotions = {};
 if (monthlyRows.length) {
   assert.deepEqual([...new Set(monthlyRows.map(([, page]) => page))],
     Array.from({ length: 26 }, (_, i) => i + 1), 'Páginas em falta na promoção mensal');
-  const leaflet = process.env.BLINKER_MONTHLY_PROMOTION_2026_12_LEAFLET;
-  if (leaflet) {
-    assert(/^https:\/\/drive\.google\.com\/file\/d\/[\w-]+\/view$/.test(leaflet),
-      'Ligação inválida para o folheto mensal');
-    brands.monthlyPromotionLeaflet = leaflet;
-  }
 }
 for (const [ref, , prices, name, contents] of monthlyRows) {
   assert(/^\d{5,}$/.test(ref) && !Object.hasOwn(brands.monthlyPromotions, ref),

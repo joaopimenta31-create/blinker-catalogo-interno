@@ -104,7 +104,7 @@
   more.hidden = true;
   const productResults = make('div');
   const toolsLeafletUrl = document.getElementById('sx-tools-promotion')?.dataset.leaflet;
-  const monthlyLeafletUrl = window.QUICK_DATA.monthlyPromotionLeaflet;
+  const monthlyLeafletUrl = document.getElementById('sx-monthly-promotion')?.dataset.leaflet;
   const leaflet = make('a', 'rq-leaflet', 'Abrir folheto original (PDF)');
   leaflet.hidden = true;
   leaflet.target = '_blank';
