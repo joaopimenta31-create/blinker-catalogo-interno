@@ -28,6 +28,21 @@ const brands = {
   wahlen: [...wahlen.tariff, ...wahlen.catalog],
   wahlenMachines: wahlen.machines,
 };
+// Promotion prices come from the protected deployment's environment.
+const promotion = process.env.BLINKER_TOOLS_PROMOTION_2026_12_PRICES;
+if (process.env.VERCEL_ENV === 'production') {
+  assert(promotion, 'Preços da promoção de ferramentas em falta');
+}
+const promotionRows = promotion ? JSON.parse(promotion) : [];
+if (promotion) {
+  assert.equal(new Set(promotionRows.map(([ref]) => ref)).size, promotionRows.length, 'Referência promocional repetida');
+  assert.deepEqual([...new Set(promotionRows.map(([, , page]) => page))], Array.from({ length: 14 }, (_, i) => i + 1),
+    'Páginas em falta na promoção de ferramentas');
+  for (const [ref, cents] of promotionRows) {
+    assert(/^\d{5,}$/.test(ref) && Number.isSafeInteger(cents) && cents > 0, 'Preço promocional inválido: ' + ref);
+  }
+  brands.promotions = Object.fromEntries(promotionRows.map(([ref, cents]) => [ref, cents / 100]));
+}
 
 const catalogRoot = path.join(output, 'catalogs');
 const catalogues = fs.readdirSync(catalogRoot).flatMap(slug => {
@@ -184,6 +199,16 @@ const crush = vm.runInContext(`
 assert(crush.length && crush.every(p => /esmagamento/i.test(p[1])), 'Subfamília esmagamento incorreta');
 // Catalogue tables: every page cited exists and the transcribed references are real products.
 const known = new Set(vm.runInContext('PRODUCTS.map(p => p[0])', context));
+if (promotion) {
+  const promoted = search('promoções').results.map(product => product[0]);
+  assert.equal(promoted.length, promotionRows.length, 'Pesquisa de promoções incompleta');
+  const matches = new Set(promoted);
+  for (const [ref] of promotionRows) {
+    assert(known.has(ref) && matches.has(ref) && search(ref).results.some(product => product[0] === ref),
+      'Referência promocional em falta: ' + ref);
+  }
+  console.log('Promoção de ferramentas: ' + promoted.length + ' referências pesquisáveis.');
+}
 const transcribed = Object.keys(brands.catalogue.refs);
 const unknown = transcribed.filter(ref => !known.has(ref));
 // Printed in the catalogue but absent from the price list.

@@ -9,6 +9,8 @@
   const photos = typeof searchPhotos === 'undefined' ? {} : searchPhotos;
   const pageSize = 30;
   const euros = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
+  const promotions = window.QUICK_DATA.promotions || {};
+  const displayedPrice = product => promotions[product[0]] ?? product[2];
   let search, found, selected = [], openStep, shown = pageSize, timer;
   const catalogued = window.QUICK_DATA.sections;
   const sections = ref => (catalogued.refs[ref] || []).map(id => catalogued.titles[id]);
@@ -315,8 +317,9 @@
       detail(product[0]);
     };
     const reference = make('span', 'rq-ref', ref);
-    const priced = Number.isFinite(product[2]);
-    const price = make('span', 'rq-price', priced ? euros.format(product[2]) + ' · PVP sem IVA' : 'Sob consulta');
+    const amount = displayedPrice(product);
+    const priceLabel = Object.hasOwn(promotions, ref) ? 'Em promoção' : 'PVP sem IVA';
+    const price = make('span', 'rq-price', Number.isFinite(amount) ? euros.format(amount) + ' · ' + priceLabel : 'Sob consulta');
     const line = make('div', 'rq-refline');
     line.append(reference, copyButton(ref, reference));
     item.append(thumbnail(product), link, line, price);
@@ -346,7 +349,7 @@
     const asked = input.value.trim();
     const filtered = Boolean(family.value || catalog.value);
     const results = found
-      ? QuickSearch.sortByPrice(QuickSearch.applyFacets(found.results, selected, described), sort.value) : [];
+      ? QuickSearch.sortByPrice(QuickSearch.applyFacets(found.results, selected, described), sort.value, displayedPrice) : [];
 
     const messages = [];
     if (found?.ignored.length) messages.push('Sem resultados para tudo. A mostrar sem ' + quoted(found.ignored) + '.');
@@ -408,7 +411,7 @@
     clearTimeout(timer);
     const text = input.value.trim();
     clear.hidden = !input.value;
-    const asking = CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
+    const asking = !QuickSearch.promotionQuery(text) && CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
     const submitted = asking && text === submittedQuestion;
     if (submitted && search && text !== activeAnswer?.text) answerQuestion(text);
     const result = submitted && text === activeAnswer?.text ? activeAnswer : undefined;
@@ -430,7 +433,7 @@
 
   function submitSearch() {
     const text = input.value.trim();
-    const asking = CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
+    const asking = !QuickSearch.promotionQuery(text) && CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
     submittedQuestion = asking ? text : undefined;
     activeAnswer = undefined;
     showFilters(false);

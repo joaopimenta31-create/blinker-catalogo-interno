@@ -5,12 +5,18 @@
   // Same brand patterns as multi-search.cjs and wahlen-build.cjs.
   const hourtecPattern = /\b1[\s-]*hou(?:r)?[\s-]*tec\b/i;
   const wahlenPattern = /\b(?:w[aäá]hllen|w[aäá]hlen|wh[aäá]len|w-hlen)\b/gi;
+  const promotionWords = /\b(?:em\s+)?promoco(?:es|ao)\b/;
+
+  function promotionQuery(text) {
+    return promotionWords.test(plain(text));
+  }
 
   function createSearch(engine, products, brands) {
     const index = engine.createIndex(products, { products: {} });
     const hourtec = new Set(brands.hourtec);
     const wahlen = new Set(brands.wahlen);
     const machines = new Set(brands.wahlenMachines);
+    const promotions = brands.promotions || {};
     const references = new Set(index.map(entry => entry.ref));
     const isWahlen = entry => wahlen.has(String(entry.p[0])) || entry.name.search(wahlenPattern) >= 0;
 
@@ -116,6 +122,12 @@
       let text = String(input).normalize('NFC');
       let entries = accept ? index.filter(entry => accept(entry.p)) : index;
       let branded = false;
+      const onPromotion = promotionQuery(text);
+      if (onPromotion) {
+        entries = entries.filter(entry => Object.hasOwn(promotions, entry.p[0]));
+        text = plain(text).replace(promotionWords, ' ').trim();
+        if (/^(?:(?:de\s+)?ferramentas|produtos|artigos)$/.test(text)) text = '';
+      }
       if (hourtecPattern.test(text)) {
         branded = true;
         text = text.replace(hourtecPattern, ' ');
@@ -129,7 +141,7 @@
       }
       text = text.trim();
       if (!text) {
-        if (!branded && (!accept || String(input).trim())) return { results: [], ignored: [], corrected: [] };
+        if (!onPromotion && !branded && (!accept || String(input).trim())) return { results: [], ignored: [], corrected: [] };
         const list = entries.map(entry => entry.p);
         if (onlyWahlen) list.sort((a, b) => machines.has(String(b[0])) - machines.has(String(a[0])));
         return { results: list, ignored: [], corrected: [] };
@@ -350,14 +362,14 @@
     return !catalog || (familyEntry?.c || []).includes(catalog);
   }
 
-  function sortByPrice(products, order) {
+  function sortByPrice(products, order, prices = product => product[2]) {
     if (order !== 'low' && order !== 'high') return products;
     const none = order === 'low' ? Infinity : -Infinity;
-    const price = product => product[2] ?? none;
+    const price = product => prices(product) ?? none;
     return [...products].sort((a, b) => order === 'low' ? price(a) - price(b) : price(b) - price(a));
   }
 
-  const api = { createSearch, facets, applyFacets, matchesFilters, sortByPrice };
+  const api = { createSearch, facets, applyFacets, matchesFilters, sortByPrice, promotionQuery };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.QuickSearch = api;
 })(globalThis);
