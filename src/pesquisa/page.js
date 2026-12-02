@@ -318,8 +318,14 @@
     };
     const reference = make('span', 'rq-ref', ref);
     const amount = displayedPrice(product);
-    const priceLabel = Object.hasOwn(promotions, ref) ? 'Em promoção' : 'PVP sem IVA';
-    const price = make('span', 'rq-price', Number.isFinite(amount) ? euros.format(amount) + ' · ' + priceLabel : 'Sob consulta');
+    const price = make('span', 'rq-price');
+    if (Object.hasOwn(promotions, ref)) {
+      price.classList.add('rq-price-promotion');
+      price.append(make('strong', 'rq-promotion-amount', euros.format(amount)), ' ',
+        make('span', 'rq-promotion-label', 'Em promoção'));
+    } else {
+      price.textContent = Number.isFinite(amount) ? euros.format(amount) + ' · PVP sem IVA' : 'Sob consulta';
+    }
     const line = make('div', 'rq-refline');
     line.append(reference, copyButton(ref, reference));
     item.append(thumbnail(product), link, line, price);
