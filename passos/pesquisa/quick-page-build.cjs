@@ -203,6 +203,9 @@ if (promotion) {
   const promoted = search('promoções').results.map(product => product[0]);
   assert.equal(promoted.length, promotionRows.length, 'Pesquisa de promoções incompleta');
   const matches = new Set(promoted);
+  assert.equal(search('em promoção').results.length, promoted.length, 'Pesquisa de promoção no singular incompleta');
+  const tapes = search('fita métrica em promoção').results.map(product => product[0]);
+  assert(tapes.includes('012023') && tapes.every(ref => matches.has(ref)), 'Filtro de promoção por produto incorreto');
   for (const [ref] of promotionRows) {
     assert(known.has(ref) && matches.has(ref) && search(ref).results.some(product => product[0] === ref),
       'Referência promocional em falta: ' + ref);

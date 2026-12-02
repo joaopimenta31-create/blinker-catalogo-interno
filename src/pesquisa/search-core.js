@@ -5,7 +5,7 @@
   // Same brand patterns as multi-search.cjs and wahlen-build.cjs.
   const hourtecPattern = /\b1[\s-]*hou(?:r)?[\s-]*tec\b/i;
   const wahlenPattern = /\b(?:w[aäá]hllen|w[aäá]hlen|wh[aäá]len|w-hlen)\b/gi;
-  const promotionWords = /\b(?:em\s+)?promoco(?:es|ao)\b/;
+  const promotionWords = /\b(?:em\s+)?promoc(?:oes|ao)\b/;
 
   function promotionQuery(text) {
     return promotionWords.test(plain(text));
@@ -125,7 +125,7 @@
       const onPromotion = promotionQuery(text);
       if (onPromotion) {
         entries = entries.filter(entry => Object.hasOwn(promotions, entry.p[0]));
-        text = plain(text).replace(promotionWords, ' ').trim();
+        text = plain(text).replace(promotionWords, ' ').trim().replace(/[.!?]+$/, '').trim();
         if (/^(?:(?:de\s+)?ferramentas|produtos|artigos)$/.test(text)) text = '';
       }
       if (hourtecPattern.test(text)) {
