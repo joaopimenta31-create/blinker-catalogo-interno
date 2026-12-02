@@ -6,6 +6,8 @@
   const oldFilters = document.getElementById('product-filters');
   const selects = ['family', 'catalog', 'sort'].map(id => document.getElementById(id));
   const [family, catalog, sort] = selects;
+  const hourtec = new Set(window.QUICK_DATA.hourtec);
+  let catalogueScope;
   const photos = typeof searchPhotos === 'undefined' ? {} : searchPhotos;
   const pageSize = 30;
   const euros = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
@@ -87,7 +89,10 @@
   options.id = 'rq-options';
   options.setAttribute('role', 'group');
   options.hidden = true;
-  bar.append(form, voiceStatus, filters, chips, options);
+  const scopeLabel = make('p', 'rq-scope');
+  scopeLabel.id = 'rq-scope';
+  scopeLabel.hidden = true;
+  bar.append(form, scopeLabel, voiceStatus, filters, chips, options);
   const area = make('div', 'rq-area');
   const notice = make('p', 'rq-notice');
   notice.setAttribute('aria-live', 'polite');
@@ -123,9 +128,9 @@
     return source;
   }
 
-  async function answerQuestion(text) {
+  async function answerQuestion(text, accept, slug) {
     reply ??= CatalogueChat.createReply(BlinkSearch, PRODUCTS, search, ObjectiveSearch);
-    const answer = { ...reply(text, previous), text };
+    const answer = { ...reply(text, previous, accept), text };
     activeAnswer = answer;
     const response = make('div', 'rq-chat-message');
     const summary = make('p', '', answer.message);
@@ -133,7 +138,7 @@
     if (answer.usage) response.append(make('p', '', answer.usage));
     for (const product of answer.entries) {
       const evidence = answer.evidence?.get(String(product[0]));
-      if (!evidence) continue;
+      if (!evidence || (slug && evidence.slug !== slug)) continue;
       if (evidence.note) response.append(make('p', '', String(product[0]) + ' · ' + evidence.note));
       response.append(showSource(evidence));
     }
@@ -148,14 +153,14 @@
         chatCatalogue = undefined;
         throw error;
       });
-      const pages = ObjectiveSearch.catalogueMatches(await chatCatalogue, answer.terms);
+      const pages = ObjectiveSearch.catalogueMatches(await chatCatalogue, answer.terms, slug);
       if (!pages.length || activeAnswer !== answer || input.value.trim() !== text) return;
       if (answer.entries.length) {
         const refs = new Set(answer.entries.map(product => String(product[0])));
         response.append(...pages.filter(page => page.references.some(ref => refs.has(ref))).slice(0, 3).map(showSource));
         return;
       }
-      const related = CatalogueChat.productsFromPages(pages, PRODUCTS,
+      const related = CatalogueChat.productsFromPages(pages, accept ? PRODUCTS.filter(accept) : PRODUCTS,
         name => ObjectiveSearch.terms(BlinkSearch.normalize, name));
       if (related.entries.length) {
         Object.assign(answer, related);
@@ -395,7 +400,7 @@
 
   function render() {
     const asked = input.value.trim();
-    const leafletUrl = QuickSearch.monthlyPromotionQuery(asked) ? monthlyLeafletUrl
+    const leafletUrl = catalogueScope ? undefined : QuickSearch.monthlyPromotionQuery(asked) ? monthlyLeafletUrl
       : QuickSearch.toolsPromotionQuery(asked) ? toolsLeafletUrl : undefined;
     leaflet.hidden = !leafletUrl;
     if (leafletUrl) leaflet.href = leafletUrl;
@@ -465,7 +470,17 @@
     clear.hidden = !input.value;
     const asking = !QuickSearch.promotionQuery(text) && CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
     const submitted = asking && text === submittedQuestion;
-    if (submitted && search && text !== activeAnswer?.text) answerQuestion(text);
+    const { slug, id } = catalogueScope || {};
+    const inCatalogue = slug ? product => {
+      if (id == null) return slug === '1hourtec' && hourtec.has(String(product[0]));
+      return QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], { catalog: id });
+    } : undefined;
+    const filters = { family: family.value, catalog: catalog.value };
+    const accept = (inCatalogue && text) || filters.family || filters.catalog
+      ? product => (!inCatalogue || inCatalogue(product))
+        && QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], filters)
+      : undefined;
+    if (submitted && search && text !== activeAnswer?.text) answerQuestion(text, inCatalogue, slug);
     const result = submitted && text === activeAnswer?.text ? activeAnswer : undefined;
     answerPanel.hidden = !result;
     questionHint.hidden = !asking || submitted;
@@ -473,10 +488,6 @@
     chips.hidden = productResults.hidden;
     if (productResults.hidden) options.hidden = true;
     if (productResults.hidden || !search) return;
-    const values = { family: family.value, catalog: catalog.value };
-    const accept = values.family || values.catalog
-      ? product => QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], values)
-      : undefined;
     found = result
       ? { results: accept ? result.entries.filter(accept) : result.entries, ignored: [], corrected: [] }
       : search(input.value, accept);
@@ -611,6 +622,20 @@
     for (const field of selects) field.selectedIndex = 0;
     restart();
   };
+  document.addEventListener('rq-catalogue', event => {
+    if (!catalogueScope && !event.detail) return;
+    catalogueScope = event.detail;
+    finishVoice('', true);
+    input.value = '';
+    previous = submittedQuestion = activeAnswer = undefined;
+    for (const field of selects) field.selectedIndex = 0;
+    catalog.closest('label').hidden = Boolean(catalogueScope);
+    scopeLabel.hidden = !catalogueScope;
+    scopeLabel.textContent = catalogueScope ? 'A pesquisar em ' + catalogueScope.name : '';
+    if (catalogueScope) input.setAttribute('aria-describedby', scopeLabel.id);
+    else input.removeAttribute('aria-describedby');
+    restart();
+  });
   more.onclick = () => {
     shown += pageSize;
     render();

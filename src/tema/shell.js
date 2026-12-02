@@ -114,6 +114,19 @@
     'Roupa 2026–2027': 'roupa-2026-2027',
     '1HOURTEC': '1hourtec',
   };
+  const catalogueNames = new Map(Object.entries(banners).map(([name, slug]) => [slug, name]));
+  const legacyCatalogueNames = {
+    'industria-alimentar-ii': 'Indústria Alimentar I',
+    'limpa-para-brisas': 'Limpa-para-brisas',
+  };
+  function setCatalogueScope(slug) {
+    const name = catalogueNames.get(slug);
+    const index = FAMILY_DATA.catalogs.indexOf(legacyCatalogueNames[slug] || name);
+    document.dispatchEvent(new CustomEvent('rq-catalogue', {
+      detail: name ? { slug, name, id: index < 0 ? undefined : String(index) } : undefined,
+    }));
+  }
+
   // A catalogue with only its cover opens that cover full screen.
   const viewer = make('dialog', 'rq-viewer');
   const closeViewer = control('', 'Fechar');
@@ -141,6 +154,7 @@
     if (card.querySelector('button')) continue;
     const open = control('catalog-card-button');
     open.onclick = () => {
+      setCatalogueScope(file);
       cover.src = original;
       cover.alt = 'Capa de ' + name.textContent;
       viewer.showModal();
@@ -157,6 +171,7 @@
     const promotion = document.getElementById(id);
     if (!promotion) continue;
     promotion.content.querySelector('button').onclick = () => {
+      setCatalogueScope();
       document.getElementById('clear-filters').click();
       input.value = query;
       input.form.requestSubmit();
@@ -262,14 +277,18 @@
   window.openCatalogPage = (slug, page) => {
     reading = true;
     closeFilters();
+    setCatalogueScope(slug);
     const done = originalOpen(slug, page);
     sync();
     return done;
   };
+  const catalogueSelect = document.getElementById('catalog-select');
+  catalogueSelect.addEventListener('change', () => setCatalogueScope(catalogueSelect.value));
   function home() {
     reading = false;
     closeFilters();
     closeModal();
+    setCatalogueScope();
     input.value = '';
     // Empties the filters and runs the empty search, which reports back below.
     document.getElementById('clear-filters').click();
@@ -280,16 +299,13 @@
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     home();
   };
-  back.onclick = () => {
-    reading = false;
-    sync();
-    window.scrollTo(0, 0);
-  };
+  back.onclick = goHome;
   // A query or a filter shows the results; emptying both returns to the covers.
   document.addEventListener('rq-change', event => {
     if (event.detail.active) show('prod');
     else if (!prod.classList.contains('hide')) show('cats');
   });
+  if (reading) setCatalogueScope('1hourtec');
   if (!input.value && !prod.classList.contains('hide')) show('cats');
   sync();
 })();

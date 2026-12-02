@@ -23,7 +23,7 @@
     const search = objective.createSearch(normalize, products);
     const byReference = new Map(products.map(product => [String(product[0]), product]));
 
-    return function reply(question, previous) {
+    return function reply(question, previous, accept) {
       const text = normalize(question).replace(/[.!?]+$/, '')
         .replace(/^(?:ola|bom dia|boa tarde)[,! ]+/, '').trim();
       const subject = text.replace(/^(?:(?:qual (?:e )?o preco d[oa]|quanto custa|mostra|para que serve|como (?:se )?(?:usa|utiliza|aplica))\s+)/, '')
@@ -32,7 +32,7 @@
       const reference = subject.match(/^\d{4,}$/)?.[0];
       if (reference) {
         const product = byReference.get(reference);
-        return product
+        return product && (!accept || accept(product))
           ? { message: 'Encontrei esta referência no catálogo.', entries: [product], evidence: new Map() }
           : { message: 'Não encontrei essa referência no catálogo.', entries: [] };
       }
@@ -57,11 +57,11 @@
       const method = washMethod.exec(query)?.[1];
       const followUp = method && vehicle.test(previous?.query ?? '');
       const lookup = followUp ? 'lavar carro ' + method : query;
-      const result = search(lookup);
+      const result = search(lookup, accept);
       const terms = objective.terms(normalize, lookup);
       const nameQuery = objective.terms(normalize, query).join(' ');
       const looksLikeProduct = !isQuestion(normalize, query);
-      const named = !result.results.length && looksLikeProduct && nameQuery ? quickSearch(nameQuery) : null;
+      const named = !result.results.length && looksLikeProduct && nameQuery ? quickSearch(nameQuery, accept) : null;
       const matched = result.results.length ? result.results : named && !named.ignored.length ? named.results : [];
       const confirmed = result.evidence.size > 0;
       const entries = confirmed || /\b(?:etiquetas?|rotulos?)\b/.test(lookup)
