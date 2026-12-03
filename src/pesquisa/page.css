@@ -54,8 +54,10 @@
 .rq-name{color:#17212b;font-weight:600;line-height:1.35;text-decoration:none;overflow-wrap:anywhere}
 .rq-name:hover{text-decoration:underline;text-underline-offset:3px}
 .rq-refline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+.rq-ref-actions{display:flex;align-items:center;gap:4px;flex:none}
+.rq-area .rq-favorite,.favorites-dialog .rq-favorite{min-width:44px;padding:0 6px;font-size:20px}
 .rq-ref{font:700 22px/1.2 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;user-select:all}
-.rq-area .rq-copy{flex:none;min-width:104px;border:0;border-radius:999px;background:#ff6900;font-weight:650}
+.rq-area .rq-copy{flex:none;min-width:68px;padding-inline:8px;border:0;border-radius:999px;background:#ff6900;font-weight:650}
 .rq-price{color:#515d67;font-size:13px}
 .rq-price-promotion{grid-column:2;min-width:0;margin-top:5px;padding:8px 10px;border-inline-start:3px solid #ff6900;border-radius:6px;background:#fff0e5;color:#813400}
 .rq-promotion-header,.rq-promotion-value{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px}
@@ -98,6 +100,9 @@ p.rq-promotion-condition{margin:5px 0 0}
 .rq-bar form{gap:8px}
 .rq-bar input[type=search]{padding:0 8px}
 .rq-bar .rq-filters-button{width:52px;padding:0;font-size:0;background:#fff url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2317212b%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M4%207h16M7%2012h10M10%2017h4%22%2F%3E%3C%2Fsvg%3E") center/24px no-repeat}
+}
+@media(max-width:380px){
+.rq-results .rq-refline{flex-wrap:wrap}
 }
 
 

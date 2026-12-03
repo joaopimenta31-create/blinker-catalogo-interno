@@ -41,6 +41,7 @@
   const paths = {
     catalogs: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
     search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 20 20',
+    cabula: 'M6 4h12v16l-6-4-6 4z',
     more: 'M4 7h16M4 12h16M4 17h16',
     back: 'M15 5l-7 7 7 7',
   };
@@ -82,6 +83,8 @@
     window.scrollTo(0, 0);
     input.focus();
   });
+  item('cabula', 'Cábula', () => whenReady(() => window.BlinkerCabula.open()))
+    .setAttribute('aria-haspopup', 'dialog');
   const moreItem = item('more', 'Mais', () => whenReady(() => menu.showModal()));
   moreItem.setAttribute('aria-haspopup', 'dialog');
   header.append(nav);

@@ -1,110 +1,275 @@
 (() => {
-  const key = 'blinker-favoritos-v1';
-  const products = new Map(PRODUCTS.map(p => [p[0],p]));
-  let favorites = new Set();
-  let persistent = true;
-  const recentKey = 'blinker-recentes-v1';
+  const keys = {
+    favorites: 'blinker-favoritos-v1',
+    recent: 'blinker-recentes-v1',
+    groups: 'blinker-grupos-favoritos-v1',
+    families: 'blinker-familias-fixadas-v1',
+  };
   const recentLimit = 20;
-  let recent = [];
-  let recentPersistent = true;
+  const defaultGroup = 'Geral';
+  const products = new Map(PRODUCTS.map(product => [String(product[0]), product]));
+  const saved = {};
+  let persistent = true;
   let view = 'favorites';
-  function readRecent() {
-    if (!recentPersistent) return;
+  let search;
+
+  function read(name) {
+    if (!persistent) return;
     try {
-      const saved = JSON.parse(localStorage.getItem(recentKey) || '[]');
-      recent = Array.isArray(saved) ? [...new Set(saved.filter(ref => products.has(ref)))].slice(0,recentLimit) : [];
-    } catch { recentPersistent = false; }
+      const value = JSON.parse(localStorage.getItem(keys[name]) ?? '[]');
+      saved[name] = Array.isArray(value) ? value : [];
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) persistent = false;
+    }
   }
-  function remember(ref) {
-    if (!products.has(ref)) return;
-    readRecent();
-    recent = [ref,...recent.filter(value => value !== ref)].slice(0,recentLimit);
-    try { localStorage.setItem(recentKey,JSON.stringify(recent)); }
-    catch { recentPersistent = false; }
-  }
-  readRecent();
-  function read() {
+
+  function write(name, value) {
+    saved[name] = value;
+    if (!persistent) return;
     try {
-      const saved = JSON.parse(localStorage.getItem(key) || '[]');
-      if (Array.isArray(saved)) favorites = new Set(saved.filter(ref => products.has(ref)));
-    } catch { persistent = false; }
+      localStorage.setItem(keys[name], JSON.stringify(value));
+    } catch {
+      persistent = false;
+    }
   }
-  read();
-  function button(text) {
-    const node = document.createElement('button');
-    node.type = 'button';
-    node.textContent = text;
+
+  for (const name of Object.keys(keys)) {
+    saved[name] = [];
+    read(name);
+  }
+
+  function make(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
     return node;
   }
-  const launch = button('');
-  document.querySelector('main > nav').append(launch);
-  const dialog = document.createElement('dialog');
-  dialog.className = 'favorites-dialog';
-  dialog.setAttribute('aria-label','Favoritos e recentes');
-  const title = document.createElement('h2');
-  title.textContent = 'Favoritos e recentes';
-  const close = button('Fechar');
-  close.onclick = () => dialog.close();
-  const message = document.createElement('p');
-  const list = document.createElement('ul');
-  const switcher = document.createElement('div');
-  switcher.className = 'saved-views';
-  const savedTab = button('Favoritos');
-  const recentTab = button('Recentes');
-  savedTab.onclick = () => { view = 'favorites'; refresh(); };
-  recentTab.onclick = () => { view = 'recent'; readRecent(); refresh(); };
-  switcher.append(savedTab,recentTab);
-  dialog.append(title,close,switcher,message,list);
-  document.body.append(dialog);
-  function refresh() {
-    launch.textContent = 'Favoritos (' + favorites.size + ')';
-    for (const control of document.querySelectorAll('[data-favorite-ref]')) {
-      const active = favorites.has(control.dataset.favoriteRef);
-      control.textContent = active ? '★ Nos favoritos' : '☆ Guardar nos favoritos';
-      control.setAttribute('aria-pressed',String(active));
-    }
-    if (!dialog.open) return;
-    message.textContent = !persistent ? 'O navegador só permite guardar a seleção nesta sessão.' : favorites.size ? 'Guardados neste navegador.' : 'Abre uma ficha e toca em «Guardar nos favoritos».';
-    const showRecent = view === 'recent';
-    savedTab.setAttribute('aria-pressed',String(!showRecent));
-    recentTab.setAttribute('aria-pressed',String(showRecent));
-    if (showRecent) message.textContent = !recent.length ? 'As fichas que abrires aparecem aqui.' : recentPersistent ? 'Últimas fichas abertas neste navegador.' : 'Últimas fichas abertas nesta sessão.';
-    list.replaceChildren();
-    for (const ref of (showRecent ? recent : favorites)) {
-      const item = document.createElement('li');
-      const link = button(products.get(ref)[1] + ' · ' + ref);
-      link.onclick = () => { dialog.close(); detail(ref); };
-      const remove = button('Retirar');
-      remove.setAttribute('aria-label','Retirar dos favoritos · ' + ref);
-      remove.onclick = () => toggle(ref);
-      item.append(link);
-      if (!showRecent) item.append(remove);
-      list.append(item);
-    }
+
+  function button(text, action, className) {
+    const node = make('button', text, className);
+    node.type = 'button';
+    node.onclick = action;
+    return node;
   }
+
+  const dialog = make('dialog', '', 'favorites-dialog');
+  dialog.setAttribute('aria-labelledby', 'cabula-title');
+  const header = make('div', '', 'cabula-header');
+  const title = make('h2', 'Cábula');
+  title.id = 'cabula-title';
+  const close = button('Fechar', () => dialog.close());
+  close.autofocus = true;
+  header.append(title, close);
+  const switcher = make('div', '', 'saved-views');
+  switcher.setAttribute('role', 'group');
+  switcher.setAttribute('aria-label', 'Secções da cábula');
+  const tabs = new Map([
+    ['favorites', 'Favoritos'],
+    ['recent', 'Recentes'],
+    ['families', 'Famílias'],
+  ].map(([name, label]) => [name, button(label, () => {
+    view = name;
+    refresh();
+  })]));
+  switcher.append(...tabs.values());
+  const message = make('p', '', 'cabula-message');
+  message.setAttribute('role', 'status');
+  const content = make('div');
+  dialog.append(header, switcher, message, content);
+  document.body.append(dialog);
+
+  function updateButton(control) {
+    const active = saved.favorites.includes(control.dataset.favoriteRef);
+    control.setAttribute('aria-pressed', String(active));
+    const star = active ? '★' : '☆';
+    control.textContent = control.classList.contains('rq-favorite') ? star : star + ' Favoritos';
+  }
+
+  function favoriteButton(ref, compact = false) {
+    ref = String(ref);
+    const control = button('', () => toggle(ref), compact ? 'rq-favorite' : '');
+    control.dataset.favoriteRef = ref;
+    control.setAttribute('aria-label', 'Favoritos · ' + ref);
+    control.title = 'Favoritos';
+    updateButton(control);
+    return control;
+  }
+
   function toggle(ref) {
-    if (persistent) read();
-    if (favorites.has(ref)) favorites.delete(ref);
-    else favorites.add(ref);
-    try { localStorage.setItem(key,JSON.stringify([...favorites])); }
-    catch { persistent = false; }
+    read('favorites');
+    read('groups');
+    const favorites = saved.favorites;
+    if (favorites.includes(ref)) {
+      write('favorites', favorites.filter(value => value !== ref));
+      write('groups', saved.groups.filter(entry => Array.isArray(entry) && entry[0] !== ref));
+    } else {
+      write('favorites', [...favorites, ref]);
+    }
     refresh();
   }
+
+  function groupEditor(ref, group) {
+    const editor = make('details', '', 'cabula-group-editor');
+    const summary = make('summary', 'Mudar de grupo');
+    summary.dataset.groupRef = ref;
+    const form = make('form', '', 'cabula-group');
+    const label = make('label', 'Grupo');
+    const field = make('input');
+    field.value = group;
+    field.maxLength = 40;
+    field.setAttribute('aria-label', 'Grupo do favorito ' + ref);
+    label.append(field);
+    const save = make('button', 'Guardar grupo');
+    save.type = 'submit';
+    form.onsubmit = event => {
+      event.preventDefault();
+      read('groups');
+      const name = field.value.trim().replace(/\s+/g, ' ') || defaultGroup;
+      const groups = saved.groups.filter(entry => Array.isArray(entry) && entry[0] !== ref);
+      write('groups', [...groups, [ref, name]]);
+      refresh();
+      content.querySelector('[data-group-ref="' + CSS.escape(ref) + '"]')?.focus();
+    };
+    form.append(label, save);
+    editor.append(summary, form);
+    return editor;
+  }
+
+  function productItem(ref, group) {
+    const product = products.get(ref);
+    const item = make('li', '', 'cabula-product');
+    const name = button(product[1], () => {
+      dialog.close();
+      search.openProduct(product);
+    }, 'cabula-name rq-name');
+    const reference = make('span', ref, 'rq-ref');
+    const meta = make('div', '', 'cabula-product-info');
+    const actions = make('div', '', 'cabula-product-actions');
+    const star = favoriteButton(ref, true);
+    if (group !== undefined) star.addEventListener('click', () => tabs.get(view).focus());
+    actions.append(reference, search.copyButton(ref, reference), star);
+    meta.append(name, actions);
+    item.append(search.thumbnail(product), meta);
+    if (group !== undefined) item.append(groupEditor(ref, group));
+    return item;
+  }
+
+  function showProducts() {
+    const recent = view === 'recent';
+    const refs = [...new Set(saved[view])].filter(ref => products.has(ref));
+    if (!refs.length) return recent
+      ? 'As fichas que abrires aparecem aqui.'
+      : 'Toca na estrela junto de um produto para o guardar.';
+
+    const groups = new Map();
+    const groupsByRef = new Map(saved.groups.filter(entry => Array.isArray(entry)
+      && typeof entry[0] === 'string' && typeof entry[1] === 'string'));
+    for (const ref of refs) {
+      const group = recent ? undefined : groupsByRef.get(ref) || defaultGroup;
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(ref);
+    }
+    for (const [group, refsInGroup] of groups) {
+      if (group !== undefined) content.append(make('h3', group));
+      const list = make('ul');
+      list.append(...refsInGroup.map(ref => productItem(ref, group)));
+      content.append(list);
+    }
+  }
+
+  function showFamilies() {
+    const picker = make('select');
+    picker.setAttribute('aria-label', 'Escolher família');
+    picker.append(new Option('Escolher família', ''));
+    const families = search.families();
+    const list = make('ul');
+    for (const [id, label] of families) {
+      if (!saved.families.includes(id)) {
+        picker.append(new Option(label, id));
+        continue;
+      }
+      const item = make('li', '', 'cabula-family');
+      const open = button(label, () => {
+        dialog.close();
+        search.openFamily(id);
+      }, 'cabula-name');
+      const remove = button('Retirar', () => {
+        read('families');
+        write('families', saved.families.filter(value => value !== id));
+        refresh();
+        content.querySelector('select').focus();
+      });
+      remove.setAttribute('aria-label', 'Retirar família ' + label);
+      item.append(open, remove);
+      list.append(item);
+    }
+    const pin = button('Fixar', () => {
+      read('families');
+      write('families', [...new Set([...saved.families, picker.value])]);
+      refresh();
+      content.querySelector('select').focus();
+    });
+    pin.disabled = true;
+    picker.onchange = () => { pin.disabled = !picker.value; };
+    const controls = make('div', '', 'cabula-family-picker');
+    controls.append(picker, pin);
+    content.append(controls, list);
+  }
+
+  function refresh() {
+    document.querySelectorAll('[data-favorite-ref]').forEach(updateButton);
+    if (!dialog.open) return;
+    for (const [name, tab] of tabs) tab.setAttribute('aria-pressed', String(view === name));
+    content.replaceChildren();
+    const hint = view === 'families' ? showFamilies() : showProducts();
+    message.textContent = [persistent ? '' : 'As alterações ficam guardadas durante esta sessão.', hint]
+      .filter(Boolean).join(' ');
+    message.hidden = !message.textContent;
+  }
+
+  function remember(ref) {
+    if (!products.has(ref)) return;
+    read('recent');
+    write('recent', [ref, ...saved.recent.filter(value => value !== ref)].slice(0, recentLimit));
+  }
+
   function addControl(ref) {
     if (!products.has(ref)) return;
     const heading = document.querySelector('#modal .dialog h3');
     if (!heading || heading.parentElement.querySelector('[data-favorite-ref]')) return;
-    const control = button('');
-    control.dataset.favoriteRef = ref;
-    control.onclick = () => toggle(ref);
-    heading.after(control);
-    refresh();
+    heading.after(favoriteButton(ref));
   }
+
   const previousDetail = detail;
-  detail = function(ref) { previousDetail(ref); remember(ref); addControl(ref); };
+  detail = function (ref) {
+    previousDetail(ref);
+    remember(String(ref));
+    addControl(String(ref));
+  };
   const initial = location.hash.match(/^#ficha\/([A-Za-z0-9_-]+)$/);
-  if (initial) { remember(initial[1]); addControl(initial[1]); }
-  launch.onclick = () => { if (persistent) read(); dialog.showModal(); refresh(); };
-  window.addEventListener('storage',event => { if (event.key === recentKey || event.key === null) { readRecent(); refresh(); } if (event.key === key || event.key === null) { read(); refresh(); } });
-  refresh();
+  if (initial) {
+    remember(initial[1]);
+    addControl(initial[1]);
+  }
+
+  window.BlinkerCabula = {
+    connect(controls) {
+      search = controls;
+      // The search data can add promotion-only references after this script starts.
+      for (const product of PRODUCTS) products.set(String(product[0]), product);
+    },
+    favoriteButton,
+    open() {
+      if (!search) return;
+      for (const name of Object.keys(keys)) read(name);
+      dialog.showModal();
+      refresh();
+    },
+  };
+  window.addEventListener('storage', event => {
+    const names = Object.keys(keys).filter(name => keys[name] === event.key || event.key === null);
+    if (!names.length) return;
+    for (const name of names) read(name);
+    refresh();
+  });
 })();

@@ -1,6 +1,34 @@
-.favorites-dialog{box-sizing:border-box;width:min(94vw,620px);max-height:86dvh;border:0;border-radius:14px;padding:18px;color:#17212b}
-.favorites-dialog::backdrop{background:#17212bb3}.favorites-dialog h2{display:inline-block;margin:0 18px 0 0}
-.favorites-dialog ul{padding:0;margin:0;list-style:none}.favorites-dialog li{display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid #ddd}
-.favorites-dialog li button:first-child{flex:1;text-align:left;font-weight:600}.favorites-dialog button{background:white}
-[data-favorite-ref][aria-pressed=true]{background:#fff0e5;border-color:#cb5400;color:#813400}
-.saved-views{display:flex;gap:6px;margin:12px 0}.saved-views [aria-pressed=true]{background:#17212b;color:white}
+.favorites-dialog {
+  box-sizing: border-box;
+  width: min(94vw, 620px);
+  max-height: 86dvh;
+  border: 0;
+  padding: 16px;
+  color: #17212b;
+}
+.favorites-dialog::backdrop { background: #17212bb3; }
+.cabula-header, .saved-views, .cabula-product-actions, .cabula-family-picker, .cabula-family,
+.cabula-group { display: flex; align-items: center; gap: 8px; }
+.cabula-header { justify-content: space-between; }
+.cabula-header h2 { margin: 0; }
+.saved-views { margin: 12px 0; }
+.saved-views button { flex: 1; padding-inline: 5px; }
+.cabula-message { color: #515d67; font-size: 14px; }
+.favorites-dialog h3 { margin: 14px 0 4px; overflow-wrap: anywhere; }
+.favorites-dialog ul { padding: 0; margin: 0; list-style: none; }
+.cabula-product, .cabula-family { padding: 8px 0; border-top: 1px solid #e3e6ea; }
+.cabula-product { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 4px 8px; }
+.cabula-product-info { min-width: 0; }
+.cabula-name { padding: 4px 0; text-align: left; font-weight: 650; overflow-wrap: anywhere; }
+.favorites-dialog button.cabula-name { border: 0; background: transparent; }
+.cabula-product .rq-thumb { width: 48px; height: 48px; padding: 0; overflow: hidden; background: #f3f5f7; }
+.cabula-product .rq-sprite { display: block; }
+.cabula-product-actions { flex-wrap: wrap; }
+.cabula-product-actions .rq-ref { flex: 1; font-size: 18px; }
+.cabula-group-editor { grid-column: 2; }
+.cabula-group-editor summary { padding-block: 10px; cursor: pointer; color: #515d67; font-size: 13px; }
+.cabula-group { align-items: end; flex-wrap: wrap; }
+.cabula-group label { display: grid; min-width: 100px; flex: 1; gap: 4px; font-size: 13px; }
+.cabula-group input, .cabula-family-picker select { box-sizing: border-box; width: 100%; margin: 0; }
+.cabula-family-picker { margin-bottom: 8px; }
+.cabula-family-picker select, .cabula-family .cabula-name { flex: 1; min-width: 0; }

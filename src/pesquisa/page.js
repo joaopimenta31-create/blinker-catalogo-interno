@@ -421,6 +421,13 @@
     return price;
   }
 
+  function openProduct(product) {
+    input.blur();
+    detail(product[0]);
+    const offer = promotionPrice(String(product[0]), true);
+    if (offer) document.querySelector('#modal .dialog h3')?.after(offer);
+  }
+
   function row(product) {
     const ref = String(product[0]);
     const item = make('li');
@@ -428,10 +435,7 @@
     link.href = '#ficha/' + encodeURIComponent(ref);
     link.onclick = event => {
       event.preventDefault();
-      input.blur();
-      detail(product[0]);
-      const offer = promotionPrice(ref, true);
-      if (offer) document.querySelector('#modal .dialog h3')?.after(offer);
+      openProduct(product);
     };
     const reference = make('span', 'rq-ref', ref);
     const offer = promotionPrice(ref);
@@ -444,7 +448,9 @@
     }
     heading.append(link);
     const line = make('div', 'rq-refline');
-    line.append(reference, copyButton(ref, reference));
+    const actions = make('div', 'rq-ref-actions');
+    actions.append(copyButton(ref, reference), window.BlinkerCabula.favoriteButton(ref, true));
+    line.append(reference, actions);
     item.append(thumbnail(product, offer ? ref : undefined), heading, line, price);
     const stated = tableLine(ref);
     if (stated) item.append(make('span', 'rq-table', stated));
@@ -724,6 +730,44 @@
   close.onclick = () => viewer.close();
   viewer.addEventListener('click', event => { if (event.target === viewer) viewer.close(); });
 
+  let familyShortcuts;
+  function referenceFamilies() {
+    if (familyShortcuts) return familyShortcuts;
+    const prefixes = new Map();
+    for (const [ref] of PRODUCTS) {
+      const code = String(ref).match(/^\d{3}/)?.[0];
+      if (!code) continue;
+      if (!prefixes.has(code)) prefixes.set(code, new Map());
+      const counts = prefixes.get(code);
+      for (const id of FAMILY_DATA.products[ref]?.f || []) {
+        if (/^\d{2}$/.test(id)) counts.set(id, (counts.get(id) || 0) + 1);
+      }
+    }
+    familyShortcuts = [...prefixes.keys()].sort().map(code => {
+      const [leading, next] = [...prefixes.get(code)].sort((a, b) => b[1] - a[1]);
+      const label = leading && leading[1] > (next?.[1] || 0) ? FAMILY_DATA.labels[leading[0]] : '';
+      return [code, label ? code + ' · ' + label : code];
+    });
+    return familyShortcuts;
+  }
+
+  window.BlinkerCabula.connect({
+    thumbnail,
+    copyButton,
+    openProduct,
+    families: referenceFamilies,
+    openFamily(code) {
+      finishVoice('', true);
+      input.value = code;
+      previous = submittedQuestion = activeAnswer = undefined;
+      for (const field of selects) field.selectedIndex = 0;
+      catalogueScope = undefined;
+      updateScope();
+      showFilters(false);
+      restart();
+      window.scrollTo(0, 0);
+    },
+  });
   document.dispatchEvent(new Event('rq-ready'));
 
   // Let the page paint before building the index, which takes a moment on a phone.
