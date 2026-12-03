@@ -64,7 +64,9 @@
   if (signature) strip.append(signature);
   header.before(strip);
 
-  const nav = make('nav', 'sx-nav');
+  // The legacy scripts populate main's nav before those entries move into "Mais".
+  const nav = make('div', 'sx-nav');
+  nav.setAttribute('role', 'navigation');
   nav.setAttribute('aria-label', 'Principal');
   function item(name, label, action) {
     const button = control('sx-item sx-' + name);
