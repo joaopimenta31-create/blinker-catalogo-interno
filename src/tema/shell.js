@@ -351,4 +351,5 @@
   if (reading) setCatalogueScope('1hourtec');
   if (!input.value && !prod.classList.contains('hide')) show('cats');
   sync();
+  document.documentElement.removeAttribute('data-sx-starting');
 })();
