@@ -8,7 +8,7 @@
   const selects = ['family', 'catalog', 'sort'].map(id => document.getElementById(id));
   const [family, catalog, sort] = selects;
   const hourtec = new Set(window.QUICK_DATA.hourtec);
-  let catalogueContext, catalogueScope;
+  let catalogueContext, catalogueScope, referenceFamily;
   const photos = typeof searchPhotos === 'undefined' ? {} : searchPhotos;
   const pageSize = 30;
   const euros = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
@@ -80,6 +80,7 @@
   const bar = document.querySelector('.rq-bar');
   const form = bar.querySelector('form');
   const input = document.getElementById('rq-q');
+  const searchPlaceholder = input.placeholder;
   const clear = bar.querySelector('.rq-clear');
   const filtersButton = bar.querySelector('.rq-filters-button');
   const microphone = bar.querySelector('.rq-microphone');
@@ -93,6 +94,13 @@
   const chips = make('div', 'rq-chips');
   chips.setAttribute('role', 'group');
   chips.setAttribute('aria-label', 'Refinar resultados');
+  const familyLock = control('rq-chip');
+  familyLock.setAttribute('aria-pressed', 'true');
+  familyLock.onclick = () => {
+    setReferenceFamily();
+    restart();
+    input.focus();
+  };
   const options = make('div', 'rq-options');
   options.id = 'rq-options';
   options.setAttribute('role', 'group');
@@ -474,12 +482,33 @@
   const quoted = words => words.map(word => '"' + word + '"').join(' e ');
   const activeSelects = () => selects.filter(field => field.value !== field.options[0].value);
 
+  function setReferenceFamily(code) {
+    referenceFamily = code;
+    previous = submittedQuestion = activeAnswer = undefined;
+    input.placeholder = code ? 'Pesquisar na família ' + code : searchPlaceholder;
+    if (!code) return;
+    familyLock.textContent = 'Família ' + code + ' ✕';
+    familyLock.setAttribute('aria-label', 'Remover filtro da família ' + code);
+  }
+
+  function availableFamilyCode(text) {
+    return !referenceFamily && /^\d{3}$/.test(text) && referenceFamilies().has(text);
+  }
+
+  function lockFamily(code) {
+    setReferenceFamily(code);
+    input.value = '';
+    showFilters(false);
+    restart();
+    input.focus();
+  }
+
   function render() {
     const asked = input.value.trim();
     const leafletUrl = leafletUrls[activeCampaign()];
     leaflet.hidden = !leafletUrl;
     if (leafletUrl) leaflet.href = leafletUrl;
-    const filtered = Boolean(activeCampaign() || family.value || catalog.value);
+    const filtered = Boolean(activeCampaign() || referenceFamily || family.value || catalog.value);
     const results = found
       ? QuickSearch.sortByPrice(QuickSearch.applyFacets(found.results, selected, described), sort.value, displayedPrice) : [];
 
@@ -502,8 +531,10 @@
     }
 
     const active = activeSelects();
-    filtersButton.textContent = active.length ? 'Filtros (' + active.length + ')' : 'Filtros';
+    const filterCount = active.length + Number(Boolean(referenceFamily));
+    filtersButton.textContent = filterCount ? 'Filtros (' + filterCount + ')' : 'Filtros';
     chips.replaceChildren(
+      ...(referenceFamily ? [familyLock] : []),
       ...active.map(field => {
         const label = field.selectedOptions[0].textContent.replace(/ \(\d+\)$/, '');
         return chip(label + ' ✕', true, () => {
@@ -514,6 +545,11 @@
       ...selected.map(choice => chip(choice.label + ' ✕', true,
         () => refine(selected.filter(other => other !== choice)))),
     );
+    if (availableFamilyCode(asked)) {
+      const fix = control('rq-chip', 'Fixar família ' + asked);
+      fix.onclick = () => lockFamily(asked);
+      chips.prepend(fix);
+    }
     // One button per step that can still divide the results; it opens that step's options.
     const steps = QuickSearch.facets(results, described);
     for (const step of steps) {
@@ -551,17 +587,23 @@
       return QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], { catalog: id });
     } : undefined;
     const filters = { family: family.value, catalog: catalog.value };
-    const accept = campaign || (inCatalogue && text) || filters.family || filters.catalog
+    const accept = campaign || (inCatalogue && text) || referenceFamily || filters.family || filters.catalog
       ? product => (!inCatalogue || inCatalogue(product))
+        && (!referenceFamily || String(product[0]).startsWith(referenceFamily))
         && QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], filters)
       : undefined;
-    if (submitted && search && text !== activeAnswer?.text) answerQuestion(text, inCatalogue, slug);
+    if (submitted && search && text !== activeAnswer?.text) {
+      answerQuestion(text, referenceFamily ? accept : inCatalogue, slug);
+    }
     const result = submitted && text === activeAnswer?.text ? activeAnswer : undefined;
     answerPanel.hidden = !result;
     questionHint.hidden = !asking || submitted;
     productResults.hidden = asking && !result;
-    chips.hidden = productResults.hidden;
-    if (productResults.hidden) options.hidden = true;
+    chips.hidden = productResults.hidden && !referenceFamily;
+    if (productResults.hidden) {
+      chips.replaceChildren(...(referenceFamily ? [familyLock] : []));
+      options.hidden = true;
+    }
     if (productResults.hidden || !search) return;
     found = result
       ? { results: accept ? result.entries.filter(accept) : result.entries, ignored: [], corrected: [] }
@@ -571,6 +613,7 @@
 
   function submitSearch() {
     const text = input.value.trim();
+    if (availableFamilyCode(text)) return lockFamily(text);
     const asking = !QuickSearch.promotionQuery(text) && CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
     submittedQuestion = asking ? text : undefined;
     activeAnswer = undefined;
@@ -589,7 +632,8 @@
     run();
     if (!search) render();
     // The page frame switches between the catalogue covers and the results.
-    const active = Boolean(catalogueContext?.campaign || input.value.trim() || family.value || catalog.value);
+    const active = Boolean(catalogueContext?.campaign || input.value.trim()
+      || referenceFamily || family.value || catalog.value);
     document.dispatchEvent(new CustomEvent('rq-change', { detail: { active } }));
   }
 
@@ -694,6 +738,7 @@
   // These replace the older handlers, which ran the older search.
   for (const field of selects) field.onchange = restart;
   document.getElementById('clear-filters').onclick = () => {
+    if (referenceFamily) setReferenceFamily();
     for (const field of selects) field.selectedIndex = 0;
     restart();
   };
@@ -718,7 +763,7 @@
     catalogueContext = catalogueScope = event.detail;
     finishVoice('', true);
     input.value = '';
-    previous = submittedQuestion = activeAnswer = undefined;
+    setReferenceFamily();
     for (const field of selects) field.selectedIndex = 0;
     updateScope();
     restart();
@@ -743,11 +788,11 @@
         if (/^\d{2}$/.test(id)) counts.set(id, (counts.get(id) || 0) + 1);
       }
     }
-    familyShortcuts = [...prefixes.keys()].sort().map(code => {
+    familyShortcuts = new Map([...prefixes.keys()].sort().map(code => {
       const [leading, next] = [...prefixes.get(code)].sort((a, b) => b[1] - a[1]);
       const label = leading && leading[1] > (next?.[1] || 0) ? FAMILY_DATA.labels[leading[0]] : '';
       return [code, label ? code + ' · ' + label : code];
-    });
+    }));
     return familyShortcuts;
   }
 
@@ -758,14 +803,11 @@
     families: referenceFamilies,
     openFamily(code) {
       finishVoice('', true);
-      input.value = code;
-      previous = submittedQuestion = activeAnswer = undefined;
       for (const field of selects) field.selectedIndex = 0;
       catalogueScope = undefined;
       updateScope();
-      showFilters(false);
-      restart();
       window.scrollTo(0, 0);
+      lockFamily(code);
     },
   });
   document.dispatchEvent(new Event('rq-ready'));
