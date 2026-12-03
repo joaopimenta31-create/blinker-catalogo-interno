@@ -8,7 +8,7 @@
   const selects = ['family', 'catalog', 'sort'].map(id => document.getElementById(id));
   const [family, catalog, sort] = selects;
   const hourtec = new Set(window.QUICK_DATA.hourtec);
-  let catalogueScope;
+  let catalogueContext, catalogueScope;
   const photos = typeof searchPhotos === 'undefined' ? {} : searchPhotos;
   const pageSize = 30;
   const euros = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
@@ -24,12 +24,26 @@
     if (QuickSearch.volumePromotionQuery(query)) return 'volume';
   }
 
+  const campaignTitles = {
+    monthly: 'Promoções de dezembro',
+    tools: 'Promoções de ferramentas',
+    volume: 'Promoções de Volume',
+  };
+  const campaignOrder = ['monthly', 'tools', 'volume'];
+
+  function offerFor(campaign, ref) {
+    if (campaign !== 'tools') return campaigns[campaign][ref];
+    const price = promotions[ref];
+    if (price != null) return { prices: [[Math.round(price * 100), '']] };
+  }
+
   function displayedPrice(product) {
-    const ref = product[0];
-    const campaign = activeCampaign();
-    const cents = (campaign === 'volume' ? volumePromotions[ref] : monthlyPromotions[ref])?.prices[0][0];
-    if (campaign !== 'tools' && cents != null) return cents / 100;
-    return promotions[ref] ?? (volumePromotions[ref] ? volumePromotions[ref].prices[0][0] / 100 : product[2]);
+    const active = activeCampaign();
+    for (const campaign of active ? [active] : campaignOrder) {
+      const offer = offerFor(campaign, product[0]);
+      if (offer) return offer.prices[0][0] / 100;
+    }
+    return product[2];
   }
   let search, found, selected = [], openStep, shown = pageSize, timer;
   const catalogued = window.QUICK_DATA.sections;
@@ -83,10 +97,14 @@
   options.id = 'rq-options';
   options.setAttribute('role', 'group');
   options.hidden = true;
-  const scopeLabel = make('p', 'rq-scope');
+  const scope = make('div', 'rq-scope');
+  scope.hidden = true;
+  const scopeLabel = make('span');
   scopeLabel.id = 'rq-scope';
-  scopeLabel.hidden = true;
-  bar.append(form, scopeLabel, voiceStatus, filters, chips, options);
+  scopeLabel.setAttribute('role', 'status');
+  const scopeButton = control('rq-scope-button');
+  scope.append(scopeLabel, scopeButton);
+  bar.append(form, scope, voiceStatus, filters, chips, options);
   const area = make('div', 'rq-area');
   const notice = make('p', 'rq-notice');
   notice.setAttribute('aria-live', 'polite');
@@ -362,27 +380,43 @@
     return button;
   }
 
-  function promotionPrice(ref, showBadge = true) {
-    const campaign = activeCampaign();
-    const volume = volumePromotions[ref];
-    const tools = !campaign || campaign === 'tools' ? promotions[ref] : undefined;
-    const monthly = !campaign || campaign === 'monthly' ? monthlyPromotions[ref] : undefined;
-    const selected = campaign === 'volume' || (!campaign && !monthly && tools == null) ? volume : monthly;
-    if (!selected && tools == null) return null;
+  function promotionPrice(ref, inSheet = false) {
+    const active = activeCampaign();
+    const offers = [];
+    for (const campaign of active ? [active] : campaignOrder) {
+      const offer = offerFor(campaign, ref);
+      if (offer) offers.push({ campaign, ...offer });
+    }
+    if (!offers.length) return null;
+
     const price = make('div', 'rq-price rq-price-promotion');
-    const first = selected?.prices[0];
-    const amount = first ? first[0] / 100 : tools;
-    if (showBadge) price.append(make('span', 'rq-promotion-label', 'Em promoção'));
-    price.append(make('strong', 'rq-promotion-amount', amount ? euros.format(amount) : 'Oferta'));
-    if (first?.[1]) price.append(make('span', 'rq-promotion-condition', first[1]));
-    for (const [cents, condition] of selected?.prices.slice(1) || []) {
-      price.append(make('span', 'rq-promotion-condition', euros.format(cents / 100) + ' · ' + condition));
-    }
-    if (first && tools != null && amount !== tools) {
-      price.append(make('span', 'rq-promotion-condition', euros.format(tools) + ' · Campanha de ferramentas'));
-    }
-    if (selected === volume && volume?.contents) {
-      price.append(make('span', 'rq-promotion-condition', volume.contents));
+    const header = make('div', 'rq-promotion-header');
+    if (inSheet) header.append(make('span', 'rq-promotion-label', 'Em promoção'));
+    header.append(make('span', 'rq-promotion-tax', 'IVA não indicado no folheto'));
+    price.append(header);
+
+    for (const { campaign, prices, contents, pack } of offers) {
+      const group = make('div', 'rq-promotion-group');
+      if (offers.length > 1) group.append(make('strong', 'rq-promotion-campaign', campaignTitles[campaign]));
+      const tiers = make('ul', 'rq-promotion-tiers');
+      for (const [cents, condition, unit] of prices) {
+        const tier = make('li', 'rq-promotion-tier');
+        const amount = make('div', 'rq-promotion-value');
+        amount.append(make('strong', 'rq-promotion-amount', cents ? euros.format(cents / 100) : 'Oferta'));
+        if (cents && (campaign === 'volume' || unit === 'unit')) {
+          amount.append(make('span', 'rq-promotion-basis', 'por unidade'));
+        } else if (cents && (pack || unit === 'pack')) {
+          amount.append(make('span', 'rq-promotion-basis', 'por pack'));
+        }
+        tier.append(amount);
+        if (condition) tier.append(make('span', 'rq-promotion-condition', condition));
+        tiers.append(tier);
+      }
+      group.append(tiers);
+      if (contents && (campaign === 'volume' || inSheet)) {
+        group.append(make('p', 'rq-promotion-condition', contents));
+      }
+      price.append(group);
     }
     return price;
   }
@@ -396,17 +430,11 @@
       event.preventDefault();
       input.blur();
       detail(product[0]);
-      const campaign = activeCampaign();
-      const offer = promotionPrice(ref);
-      if (offer && (campaign || monthlyPromotions[ref] || volumePromotions[ref])) {
-        const heading = document.querySelector('#modal .dialog h3');
-        const contents = (!campaign || campaign === 'monthly') && monthlyPromotions[ref]?.contents;
-        if (contents) heading?.after(offer, make('p', '', contents));
-        else heading?.after(offer);
-      }
+      const offer = promotionPrice(ref, true);
+      if (offer) document.querySelector('#modal .dialog h3')?.after(offer);
     };
     const reference = make('span', 'rq-ref', ref);
-    const offer = promotionPrice(ref, false);
+    const offer = promotionPrice(ref);
     const price = offer || make('span', 'rq-price',
       Number.isFinite(product[2]) ? euros.format(product[2]) + ' · PVP sem IVA' : 'Sob consulta');
     const heading = make('div', 'rq-result-heading');
@@ -555,7 +583,7 @@
     run();
     if (!search) render();
     // The page frame switches between the catalogue covers and the results.
-    const active = Boolean(catalogueScope?.campaign || input.value.trim() || family.value || catalog.value);
+    const active = Boolean(catalogueContext?.campaign || input.value.trim() || family.value || catalog.value);
     document.dispatchEvent(new CustomEvent('rq-change', { detail: { active } }));
   }
 
@@ -663,18 +691,30 @@
     for (const field of selects) field.selectedIndex = 0;
     restart();
   };
+  function updateScope() {
+    scope.hidden = !catalogueContext;
+    catalog.closest('label').hidden = Boolean(catalogueScope);
+    scopeLabel.textContent = catalogueScope ? 'A pesquisar em ' + catalogueScope.name : 'A pesquisar em todos os produtos';
+    scopeButton.textContent = catalogueScope ? 'Pesquisar em todos os produtos' : 'Pesquisar neste catálogo';
+    if (catalogueContext) input.setAttribute('aria-describedby', scopeLabel.id);
+    else input.removeAttribute('aria-describedby');
+  }
+  scopeButton.onclick = () => {
+    finishVoice('', true);
+    catalogueScope = catalogueScope ? undefined : catalogueContext;
+    catalog.selectedIndex = 0;
+    previous = activeAnswer = undefined;
+    updateScope();
+    restart();
+  };
   document.addEventListener('rq-catalogue', event => {
-    if (!catalogueScope && !event.detail) return;
-    catalogueScope = event.detail;
+    if (!catalogueContext && !event.detail) return;
+    catalogueContext = catalogueScope = event.detail;
     finishVoice('', true);
     input.value = '';
     previous = submittedQuestion = activeAnswer = undefined;
     for (const field of selects) field.selectedIndex = 0;
-    catalog.closest('label').hidden = Boolean(catalogueScope);
-    scopeLabel.hidden = !catalogueScope;
-    scopeLabel.textContent = catalogueScope ? 'A pesquisar em ' + catalogueScope.name : '';
-    if (catalogueScope) input.setAttribute('aria-describedby', scopeLabel.id);
-    else input.removeAttribute('aria-describedby');
+    updateScope();
     restart();
   });
   more.onclick = () => {

@@ -46,18 +46,33 @@ if (promotion) {
 
 const monthlyRows = JSON.parse(process.env.BLINKER_MONTHLY_PROMOTION_2026_12 || '[]');
 const monthlyProducts = [];
+// Quantities and unit/pack labels checked against O-021126-A-VI NOVEMBRO.
+// The published amounts and original condition text remain in the campaign data.
+const monthlyQuantities = JSON.parse(read(path.join(references, 'promocao-dezembro-quantidades.json')));
+const monthlyTerms = new Map(monthlyQuantities.flatMap(([page, refs, quantities, units]) =>
+  refs.split(' ').map(ref => [ref, { page, quantities, units }])));
 brands.monthlyPromotions = {};
 if (monthlyRows.length) {
   assert.deepEqual([...new Set(monthlyRows.map(([, page]) => page))],
     Array.from({ length: 26 }, (_, i) => i + 1), 'Páginas em falta na promoção mensal');
 }
-for (const [ref, , prices, name, contents] of monthlyRows) {
+for (const [ref, page, prices, name, contents] of monthlyRows) {
   assert(/^\d{5,}$/.test(ref) && !Object.hasOwn(brands.monthlyPromotions, ref),
     'Referência mensal inválida ou repetida: ' + ref);
   assert(prices.length && prices.every(([cents, condition]) => Number.isSafeInteger(cents)
     && (cents > 0 || (cents === 0 && condition && prices.length === 1)) && typeof condition === 'string'),
   'Condição promocional inválida: ' + ref);
-  brands.monthlyPromotions[ref] = { prices, contents };
+  const printed = monthlyTerms.get(ref);
+  const tiers = printed?.page === page && printed.quantities.length === prices.length
+    ? prices.map(([cents, condition], index) => {
+      const quantity = printed.quantities[index];
+      const unit = printed.units?.[index] ?? 'unit';
+      const size = quantity + (quantity === 1 ? ' unidade' : ' unidades');
+      return [cents, condition || (unit === 'pack' ? 'Pack de ' + size : 'Compra de ' + size), unit];
+    })
+    : prices;
+  const pack = /^pack\b/i.test(name || '') || (page === 14 && ref === '7001250');
+  brands.monthlyPromotions[ref] = { prices: tiers, contents, pack };
   if (name) monthlyProducts.push([ref, name, null, '', 'Pack']);
 }
 
