@@ -37,7 +37,7 @@
     return node;
   }
   const launch = button('');
-  document.querySelector('nav').append(launch);
+  document.querySelector('main > nav').append(launch);
   const dialog = document.createElement('dialog');
   dialog.className = 'favorites-dialog';
   dialog.setAttribute('aria-label','Favoritos e recentes');

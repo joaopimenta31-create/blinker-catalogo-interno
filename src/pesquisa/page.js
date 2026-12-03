@@ -2,6 +2,7 @@
    Product text is only ever written with textContent. */
 (() => {
   'use strict';
+  if (!window.BlinkerCatalogueDataReady) return;
   const main = document.querySelector('main');
   const oldFilters = document.getElementById('product-filters');
   const selects = ['family', 'catalog', 'sort'].map(id => document.getElementById(id));
@@ -62,34 +63,14 @@
     return node;
   }
 
-  const bar = make('div', 'rq-bar');
-  const form = make('form');
-  form.setAttribute('role', 'search');
-  const input = make('input');
-  input.id = 'rq-q';
-  input.type = 'search';
-  input.placeholder = 'Produto, referência ou pergunta';
-  input.setAttribute('aria-label', 'Pesquisar produtos ou colocar uma pergunta');
-  input.setAttribute('enterkeyhint', 'search');
-  input.autocomplete = 'off';
-  input.spellcheck = false;
-  const clear = control('rq-clear', '✕');
-  clear.setAttribute('aria-label', 'Limpar pesquisa');
-  clear.hidden = true;
-  const filtersButton = control('rq-filters-button', 'Filtros');
-  filtersButton.setAttribute('aria-expanded', 'false');
-  const submit = make('button', 'rq-submit');
-  submit.type = 'submit';
-  submit.setAttribute('aria-label', 'Pesquisar');
-  const microphone = control('rq-microphone');
-  microphone.setAttribute('aria-label', 'Pesquisa por voz');
-  microphone.setAttribute('aria-pressed', 'false');
-  microphone.title = 'Pesquisa por voz';
+  const bar = document.querySelector('.rq-bar');
+  const form = bar.querySelector('form');
+  const input = document.getElementById('rq-q');
+  const clear = bar.querySelector('.rq-clear');
+  const filtersButton = bar.querySelector('.rq-filters-button');
+  const microphone = bar.querySelector('.rq-microphone');
   const voiceStatus = make('p', 'rq-voice-status');
   voiceStatus.setAttribute('role', 'status');
-  const pill = make('div', 'rq-pill');
-  pill.append(input, clear, microphone, submit);
-  form.append(pill, filtersButton);
   const filters = make('div', 'rq-filters');
   filters.id = 'rq-filters';
   filters.hidden = true;
@@ -171,7 +152,7 @@
   answerPanel.hidden = true;
   area.append(productResults, questionHint, answerPanel);
   // Results sit directly under the box, above the buttons of the other sections.
-  main.prepend(bar, area);
+  main.prepend(area);
 
   let reply, previous, chatCatalogue, submittedQuestion, activeAnswer;
 
@@ -702,6 +683,8 @@
   };
   close.onclick = () => viewer.close();
   viewer.addEventListener('click', event => { if (event.target === viewer) viewer.close(); });
+
+  document.dispatchEvent(new Event('rq-ready'));
 
   // Let the page paint before building the index, which takes a moment on a phone.
   requestAnimationFrame(() => setTimeout(() => {

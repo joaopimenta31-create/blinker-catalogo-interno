@@ -5,13 +5,27 @@
   const header = document.querySelector('header');
   const main = document.querySelector('main');
   const bar = document.querySelector('.rq-bar');
-  const area = document.querySelector('.rq-area');
   const prod = document.getElementById('prod');
   const cats = document.getElementById('cats');
   const grid = document.getElementById('catalogs');
   const library = document.getElementById('catalog-library');
   const input = document.getElementById('rq-q');
-  if (!header || !main || !bar || !area || !prod || !cats || !grid || !library || !input) return;
+  const startup = document.getElementById('sx-startup-status');
+  const form = bar.querySelector('form');
+  let ready = false, pending, area, promotionBack;
+  function whenReady(action) {
+    if (ready) return action();
+    pending = action;
+    startup.hidden = false;
+  }
+  function queueSearch(event) {
+    event.preventDefault();
+    whenReady(() => form.requestSubmit());
+  }
+  form.addEventListener('submit', queueSearch);
+  for (const button of bar.querySelectorAll('.rq-filters-button, .rq-microphone')) {
+    button.onclick = () => whenReady(() => button.click());
+  }
 
   function make(tag, className, text) {
     const node = document.createElement(tag);
@@ -59,16 +73,16 @@
     nav.append(button);
     return button;
   }
-  const catalogsItem = item('catalogs', 'Catálogos', home);
+  const catalogsItem = item('catalogs', 'Catálogos', () => whenReady(home));
+  catalogsItem.setAttribute('aria-current', 'page');
+  header.querySelector('.brand-home').onclick = () => whenReady(() => goHome());
   item('search', 'Pesquisar', () => {
     window.scrollTo(0, 0);
     input.focus();
   });
-  const moreItem = item('more', 'Mais', () => menu.showModal());
+  const moreItem = item('more', 'Mais', () => whenReady(() => menu.showModal()));
   moreItem.setAttribute('aria-haspopup', 'dialog');
   header.append(nav);
-  // The search sits under the header and stays at the top while the page scrolls.
-  header.after(bar);
 
   // Everything that is not a catalogue or the search goes into "Mais".
   const menu = make('dialog', 'sx-menu');
@@ -81,14 +95,16 @@
   head.append(title, close);
   const list = make('div', 'sx-menu-list');
   const oldNav = main.querySelector(':scope>nav');
-  const replaced = ['Produtos', 'Catálogos visuais', '1HOURTEC'];
-  const proposal = [...document.querySelectorAll('button')]
-    .find(button => /^Proposta \(\d+\)$/.test(button.textContent));
-  if (proposal) list.append(proposal);
-  for (const entry of [...(oldNav?.children || [])]) {
-    if (!replaced.includes(entry.textContent.trim())) list.append(entry);
+  oldNav.hidden = true;
+  function populateMenu() {
+    const replaced = ['Produtos', 'Catálogos visuais', '1HOURTEC'];
+    const proposal = [...document.querySelectorAll('button')]
+      .find(button => /^Proposta \(\d+\)$/.test(button.textContent));
+    if (proposal) list.append(proposal);
+    for (const entry of [...oldNav.children]) {
+      if (!replaced.includes(entry.textContent.trim())) list.append(entry);
+    }
   }
-  if (oldNav) oldNav.hidden = true;
   menu.append(head, list);
   document.body.append(menu);
   menu.addEventListener('click', event => {
@@ -140,27 +156,19 @@
     const image = card.querySelector('img');
     const file = name && banners[name.textContent.trim()];
     if (!file || !image) continue;
-    const original = image.getAttribute('src');
+    const original = image.dataset.cover;
     image.onerror = () => {
       image.onerror = null;
       image.src = original;
       name.classList.remove('sx-sr');
     };
-    image.width = 1200;
-    image.height = 500;
-    image.alt = '';
-    image.src = 'assets/banners-catalogos/' + file + '.webp';
-    name.classList.add('sx-sr');
-    if (card.querySelector('button')) continue;
-    const open = control('catalog-card-button');
-    open.onclick = () => {
+    card.querySelector('button').onclick = () => whenReady(() => {
+      if (file !== 'industria-alimentar-ii') return window.openCatalogPage(file, 1);
       setCatalogueScope(file);
       cover.src = original;
       cover.alt = 'Capa de ' + name.textContent;
       viewer.showModal();
-    };
-    open.append(image, name);
-    card.prepend(open);
+    });
   }
 
   // Catalogue home: the banners. Opening one replaces them with the reader.
@@ -175,22 +183,16 @@
     if (!promotion) continue;
     const button = promotion.content.querySelector('button');
     promotionBanners.set(campaign, { button, name });
-    button.onclick = () => {
+    button.onclick = () => whenReady(() => {
       history.pushState({ ...history.state, blinkerPromotion: campaign }, '');
       openPromotion(campaign);
-    };
+    });
     grid.prepend(promotion.content);
   }
   grid.before(make('h1', 'sx-title', 'Catálogos'));
   const back = control('sx-back');
   back.append(icon('back'), make('span', '', 'Todos os catálogos'));
   library.prepend(back);
-  const promotionBack = control('sx-back');
-  promotionBack.append(icon('back'), make('span', '', 'Voltar aos catálogos'));
-  promotionBack.hidden = true;
-  promotionBack.onclick = home;
-  area.prepend(promotionBack);
-  area.prepend(make('h1', 'sx-sr', 'Resultados da pesquisa'));
   // Keep catalogue controls below the search bar and thumbnails after the page.
   const fields = [...library.querySelectorAll(':scope>.catalog-search-fields,:scope>.catalog-filters')];
   const page = document.getElementById('catalog-reader');
@@ -288,29 +290,6 @@
     window.scrollTo(0, 0);
     promotionBack.focus({ preventScroll: true });
   }
-  const originalShow = show;
-  show = function (id) {
-    originalShow(id);
-    sync();
-  };
-  const originalOpen = window.openCatalogPage;
-  window.openCatalogPage = (slug, page) => {
-    if (activePromotion) {
-      activePromotion = undefined;
-      promotionBack.hidden = true;
-      const state = { ...history.state };
-      delete state.blinkerPromotion;
-      history.replaceState(state, '');
-    }
-    reading = true;
-    closeFilters();
-    setCatalogueScope(slug);
-    const done = originalOpen(slug, page);
-    sync();
-    return done;
-  };
-  const catalogueSelect = document.getElementById('catalog-select');
-  catalogueSelect.addEventListener('change', () => setCatalogueScope(catalogueSelect.value));
   function home() {
     if (activePromotion && history.state?.blinkerPromotion) {
       history.back();
@@ -326,30 +305,75 @@
     show('cats');
     window.scrollTo(0, 0);
   }
-  goHome = () => {
-    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
-    home();
-  };
-  back.onclick = goHome;
-  // A query or a filter shows the results; emptying both returns to the covers.
-  document.addEventListener('rq-change', event => {
-    if (event.detail.active) show('prod');
-    else if (!prod.classList.contains('hide')) show('cats');
-  });
-  window.addEventListener('popstate', event => {
-    const campaign = event.state?.blinkerPromotion;
-    if (campaign) openPromotion(campaign);
-    else if (activePromotion) {
-      const banner = promotionBanners.get(activePromotion);
-      activePromotion = undefined;
-      promotionBack.hidden = true;
+  document.addEventListener('rq-ready', () => {
+    area = document.querySelector('.rq-area');
+    promotionBack = control('sx-back');
+    promotionBack.append(icon('back'), make('span', '', 'Voltar aos catálogos'));
+    promotionBack.hidden = true;
+    promotionBack.onclick = home;
+    area.prepend(make('h1', 'sx-sr', 'Resultados da pesquisa'), promotionBack);
+    populateMenu();
+    form.removeEventListener('submit', queueSearch);
+    const originalShow = show;
+    show = function (id) {
+      originalShow(id);
+      sync();
+    };
+    const originalOpen = window.openCatalogPage;
+    window.openCatalogPage = (slug, page) => {
+      if (activePromotion) {
+        activePromotion = undefined;
+        promotionBack.hidden = true;
+        const state = { ...history.state };
+        delete state.blinkerPromotion;
+        history.replaceState(state, '');
+      }
+      reading = true;
+      closeFilters();
+      setCatalogueScope(slug);
+      const done = originalOpen(slug, page);
+      sync();
+      return done;
+    };
+    const catalogueSelect = document.getElementById('catalog-select');
+    catalogueSelect.addEventListener('change', () => setCatalogueScope(catalogueSelect.value));
+    goHome = () => {
+      if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
       home();
-      banner.button.focus({ preventScroll: true });
-    }
-  });
-  if (history.state?.blinkerPromotion) openPromotion(history.state.blinkerPromotion);
-  if (reading) setCatalogueScope('1hourtec');
-  if (!input.value && !prod.classList.contains('hide')) show('cats');
-  sync();
+    };
+    back.onclick = goHome;
+    // A query or a filter shows the results; emptying both returns to the covers.
+    document.addEventListener('rq-change', event => {
+      if (event.detail.active) show('prod');
+      else if (!prod.classList.contains('hide')) show('cats');
+    });
+    window.addEventListener('popstate', event => {
+      const campaign = event.state?.blinkerPromotion;
+      if (campaign) openPromotion(campaign);
+      else if (activePromotion) {
+        const banner = promotionBanners.get(activePromotion);
+        activePromotion = undefined;
+        promotionBack.hidden = true;
+        home();
+        banner.button.focus({ preventScroll: true });
+      }
+    });
+    if (history.state?.blinkerPromotion) openPromotion(history.state.blinkerPromotion);
+    if (reading) setCatalogueScope('1hourtec');
+    if (!input.value && !prod.classList.contains('hide')) show('cats');
+    sync();
+    ready = true;
+    startup.hidden = true;
+    pending?.();
+    pending = undefined;
+  }, { once: true });
+  document.addEventListener('DOMContentLoaded', () => {
+    if (ready) return;
+    startup.replaceChildren('Não foi possível carregar os dados do catálogo. ');
+    const retry = make('a', '', 'Tentar novamente');
+    retry.href = '';
+    startup.append(retry);
+    startup.hidden = false;
+  }, { once: true });
   document.documentElement.removeAttribute('data-sx-starting');
 })();

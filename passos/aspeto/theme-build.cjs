@@ -85,30 +85,10 @@ if (volumeLeaflet) {
   </button>
 </template>${match}`);
 }
-const themeUrl = 'tema/tema.css?v=' + hash(css);
-const shellUrl = 'tema/shell.js?v=' + hash(script);
-const rootTag = /<html\b[^>]*>/i;
-const titleEnd = /<\/title\s*>/i;
-assert(rootTag.test(themed) && titleEnd.test(themed), 'Cabeçalho HTML em falta');
-// The base page can paint while the scripts are still downloading. Keep it
-// hidden until the shell has assembled and synchronized the catalogue view.
-themed = themed.replace(rootTag, tag => tag.replace(/>$/, ' data-sx-starting>'));
-themed = themed.replace(titleEnd, tag => tag + `
-<style>
-  html[data-sx-starting] { background: #fff; overflow: hidden; }
-  html[data-sx-starting] body { visibility: hidden; }
-  #sx-startup-error { display: none; }
-  html[data-sx-starting] #sx-startup-error {
-    display: block; visibility: visible; position: fixed; inset: 0;
-    margin: 0; padding: 2rem 1rem; background: #fff; color: #17212b;
-  }
-</style>
-<link rel="preload" as="style" href="${themeUrl}">
-<link rel="preload" as="script" href="${shellUrl}">
-`);
-fs.writeFileSync(index, themed + `
-<link rel="stylesheet" href="${themeUrl}">
-<script src="${shellUrl}"></script>
-<p id="sx-startup-error" role="alert">Não foi possível abrir o catálogo. <a href="">Tentar novamente</a></p>
-`);
+const prepareStartup = require('./startup-build.cjs');
+const files = {
+  theme: 'tema/tema.css?v=' + hash(css),
+  shell: 'tema/shell.js?v=' + hash(script),
+};
+fs.writeFileSync(index, prepareStartup(themed, output, files, script, hash));
 console.log('Tema aplicado.');
