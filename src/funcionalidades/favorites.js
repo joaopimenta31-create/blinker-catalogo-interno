@@ -55,14 +55,14 @@
   const dialog = make('dialog', '', 'favorites-dialog');
   dialog.setAttribute('aria-labelledby', 'cabula-title');
   const header = make('div', '', 'cabula-header');
-  const title = make('h2', 'Cábula');
+  const title = make('h2', 'Acesso rápido');
   title.id = 'cabula-title';
   const close = button('Fechar', () => dialog.close());
   close.autofocus = true;
   header.append(title, close);
   const switcher = make('div', '', 'saved-views');
   switcher.setAttribute('role', 'group');
-  switcher.setAttribute('aria-label', 'Secções da cábula');
+  switcher.setAttribute('aria-label', 'Secções do acesso rápido');
   const tabs = new Map([
     ['favorites', 'Favoritos'],
     ['recent', 'Recentes'],

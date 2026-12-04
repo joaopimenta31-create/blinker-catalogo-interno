@@ -83,7 +83,7 @@
     window.scrollTo(0, 0);
     input.focus();
   });
-  item('cabula', 'Cábula', () => whenReady(() => window.BlinkerCabula.open()))
+  item('cabula', 'Acesso rápido', () => whenReady(() => window.BlinkerCabula.open()))
     .setAttribute('aria-haspopup', 'dialog');
   const moreItem = item('more', 'Mais', () => whenReady(() => menu.showModal()));
   moreItem.setAttribute('aria-haspopup', 'dialog');
