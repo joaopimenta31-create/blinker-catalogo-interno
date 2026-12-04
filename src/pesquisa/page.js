@@ -319,8 +319,20 @@
   const message = make('p', 'rq-viewer-status');
   message.setAttribute('role', 'status');
   const frame = make('div', 'rq-viewer-frame');
-  toolbar.append(promotionReference, close, zoom);
-  viewer.append(toolbar, message, frame);
+  const cataloguePrices = window.BlinkerCataloguePrices;
+  const pvp = control('', cataloguePrices.label);
+  pvp.hidden = true;
+  pvp.setAttribute('aria-controls', 'rq-viewer-prices');
+  pvp.setAttribute('aria-expanded', 'false');
+  const pricePanel = make('div', 'rq-viewer-prices');
+  pricePanel.id = 'rq-viewer-prices';
+  pricePanel.hidden = true;
+  pvp.onclick = () => {
+    pricePanel.hidden = !pricePanel.hidden;
+    pvp.setAttribute('aria-expanded', String(!pricePanel.hidden));
+  };
+  toolbar.append(promotionReference, pvp, close, zoom);
+  viewer.append(toolbar, message, pricePanel, frame);
   document.body.append(viewer);
 
   let viewing, imageUrl, originalSources;
@@ -332,6 +344,10 @@
     frame.replaceChildren();
     frame.classList.remove('rq-zoomed');
     promotionReference.hidden = true;
+    pvp.hidden = true;
+    pvp.setAttribute('aria-expanded', 'false');
+    pricePanel.hidden = true;
+    pricePanel.replaceChildren();
     zoom.textContent = 'Ampliar';
     zoom.disabled = true;
   }
@@ -362,6 +378,11 @@
       promotionReference.textContent = 'Ref. ' + promotedRef + ' · Em promoção';
       promotionReference.hidden = false;
     }
+    const table = cataloguePrices.tableFor(path);
+    if (table) {
+      pricePanel.append(table);
+      pvp.hidden = false;
+    }
     message.textContent = 'A carregar a imagem em alta resolução…';
     if (!viewer.open) viewer.showModal();
     const match = new URL(path, location.href).pathname.match(/\/catalogs\/([a-z0-9-]+)\/page-(\d+)\.webp$/);
@@ -374,10 +395,8 @@
         const number = Number(index);
         const range = source?.ranges?.find(([start, end]) => number >= start && number <= end);
         if (!source) {
-          if (!signal.aborted) message.textContent = 'A página em alta resolução não está disponível.';
-          return;
-        }
-        if (source.ranges && !range) {
+          image.src = path;
+        } else if (source.ranges && !range) {
           image.src = `catalogos-hd/${slug}/page-${index}.webp`;
         } else {
           const { renderPage } = await import(PDF_IMAGE_URL);
@@ -391,16 +410,18 @@
       }
       await image.decode();
       if (signal.aborted) return;
-      const labels = sparcoLabels(path);
+      const sparco = sparcoLabels(path);
+      const labels = sparco || await cataloguePrices.labels(path, image.naturalWidth, image.naturalHeight);
+      if (signal.aborted) return;
       if (labels) {
-        const sheet = make('div', 'rq-sparco-sheet');
+        const sheet = make('div', sparco ? 'rq-sparco-sheet' : 'rq-catalogue-sheet');
         sheet.append(image, labels);
         frame.replaceChildren(sheet);
       } else {
         frame.replaceChildren(image);
       }
       zoom.disabled = false;
-      message.textContent = labels ? sparcoPriceLabel : '';
+      message.textContent = labels ? cataloguePrices.label : '';
     } catch (error) {
       if (signal.aborted) return;
       console.warn('Erro ao abrir imagem do catálogo:', error);
@@ -466,7 +487,7 @@
     return button;
   }
 
-  function promotionPrice(ref, inSheet = false) {
+  function promotionPrice(ref, normalPrice, inSheet = false) {
     const active = activeCampaign();
     const offers = [];
     for (const campaign of active ? [active] : campaignOrder) {
@@ -480,6 +501,8 @@
     if (inSheet) header.append(make('span', 'rq-promotion-label', 'Em promoção'));
     header.append(make('span', 'rq-promotion-tax', 'IVA não indicado no folheto'));
     price.append(header);
+    price.append(make('p', 'rq-promotion-list-price',
+      Number.isFinite(normalPrice) ? 'PVP sem IVA · ' + euros.format(normalPrice) : 'PVP sob consulta'));
 
     for (const { campaign, prices, contents, pack } of offers) {
       const group = make('div', 'rq-promotion-group');
@@ -510,7 +533,7 @@
   function openProduct(product) {
     input.blur();
     detail(product[0]);
-    const offer = promotionPrice(String(product[0]), true);
+    const offer = promotionPrice(String(product[0]), product[2], true);
     if (offer) document.querySelector('#modal .dialog h3')?.after(offer);
   }
 
@@ -542,7 +565,7 @@
       openProduct(product);
     };
     const reference = make('span', 'rq-ref', ref);
-    const offer = promotionPrice(ref);
+    const offer = promotionPrice(ref, product[2]);
     const price = offer || make('span', 'rq-price',
       Number.isFinite(product[2]) ? euros.format(product[2]) + ' · PVP sem IVA' : 'Sob consulta');
     const heading = make('div', 'rq-result-heading');

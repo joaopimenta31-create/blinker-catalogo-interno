@@ -228,6 +228,9 @@ fs.copyFileSync(path.join(pdfPackage, 'LICENSE'), path.join(pdfTarget, 'LICENSE'
 fs.cpSync(path.join(root, 'recursos', 'catalogos-hd'), path.join(output, 'catalogos-hd'), { recursive: true });
 const pdfImageUrl = emit('pdf-image.mjs', read(path.join(source, 'pdf-image.mjs')));
 const imageSourcesUrl = emit('image-sources.json', read(path.join(references, 'catalogos-originais.json')));
+const cataloguePrices = require('../catalogos/catalogue-price-build.cjs')();
+const cataloguePricesUrl = emit('catalogue-prices.js', read(path.join(source, 'catalogue-prices.js'))
+  .replace('CATALOGUE_PRICE_ASSETS', JSON.stringify(cataloguePrices)));
 const pageUrl = emit('page.js', read(path.join(source, 'page.js'))
   .replace('import(PDF_IMAGE_URL)', 'import(' + JSON.stringify('./' + pdfImageUrl.split('/').pop()) + ')')
   .replace('IMAGE_SOURCES_URL', JSON.stringify(imageSourcesUrl))
@@ -235,8 +238,8 @@ const pageUrl = emit('page.js', read(path.join(source, 'page.js'))
 const cssUrl = emit('page.css', read(path.join(source, 'page.css')));
 
 const tag = url => '<script src="' + url + '"></script>';
-const addition = '<link rel="stylesheet" href="' + cssUrl + '">' + [dataUrl, coreUrl, objectiveUrl, chatUrl, pageUrl].map(tag).join('');
-fs.writeFileSync(index, html + '\n' + addition + '\n');
+const addition = '<link rel="stylesheet" href="' + cssUrl + '">' + [dataUrl, coreUrl, objectiveUrl, chatUrl, cataloguePricesUrl, pageUrl].map(tag).join('');
+fs.appendFileSync(index, '\n' + addition + '\n');
 
 // Exercise the search against the data the main page loads.
 const context = vm.createContext({ window: {} });
