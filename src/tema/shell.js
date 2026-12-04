@@ -121,6 +121,7 @@
   const banners = {
     'Auto Geral': 'auto-geral',
     'Auto Pequeno Material': 'auto-pequeno-material',
+    'Veículos Industriais': 'veiculos-industriais',
     'Calçado Sparco': 'calcado-sparco',
     'Car Wash': 'car-wash',
     'Especial Hotéis': 'especial-hoteis',

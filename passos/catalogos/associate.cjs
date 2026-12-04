@@ -25,6 +25,20 @@ for(const [slug,page,refs,terms] of evidence){
   if(!matches.has(ref))matches.set(ref,{slug,page,catalogTitle:catalog.title});
  }
 }
+// Printed, tariff-matched references from the industrial catalogue pages.
+const industrialSlug = 'veiculos-industriais';
+const industrialFolder = path.join('public/catalogs', industrialSlug);
+const industrialIndex = path.join(industrialFolder, 'index.json');
+if (fs.existsSync(industrialIndex)) {
+  const catalogue = read(industrialIndex);
+  for (const file of catalogue.page_files) {
+    for (const { page, references } of read(path.join(industrialFolder, file))) {
+      for (const ref of references) {
+        if (!matches.has(ref)) matches.set(ref, { slug: industrialSlug, page, catalogTitle: catalogue.title });
+      }
+    }
+  }
+}
 const valid=s=>s && /^[a-z0-9-]+$/.test(s.slug) && Number(s.page)>0 && !/promo|tarif|descont|preço/i.test(s.slug+' '+s.catalogTitle) && fs.existsSync('public/catalogs/'+s.slug+'/page-'+String(s.page).padStart(4,'0')+'.webp');
 const buckets=new Map();
 function bucket(key){

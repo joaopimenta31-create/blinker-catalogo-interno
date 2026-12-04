@@ -28,7 +28,7 @@ const startupStyles = `<style>
 const escapeHtml = text => text.replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
-function buildCatalogCards(html, shell, industrialCatalogueUrl) {
+function buildCatalogCards(html, shell, output) {
   const legacyGrid = /const names=\[([^\]]+)\];\$\('catalogs'\)\.innerHTML=names\.map\(.*?\)\.join\(''\);/;
   const legacyBrand = /const brandCard=document\.createElement\('div'\);\s*brandCard\.className='panel';\s*brandCard\.innerHTML='[^\n]+?src="([^"]+)"[^\n]+?';\s*brandCard\.firstChild\.onclick=[^\n]+;\s*document\.getElementById\('catalogs'\)\.appendChild\(brandCard\);/;
   const names = html.match(legacyGrid);
@@ -39,6 +39,18 @@ function buildCatalogCards(html, shell, industrialCatalogueUrl) {
     .map(([, name, slug]) => [name, slug]));
   const covers = catalogueNames.map((name, i) => [name, 'assets/catalogo_' + String(i).padStart(2, '0') + '.webp']);
   covers.push(['1HOURTEC', brand[1]]);
+  const industrialSlug = 'veiculos-industriais';
+  const industrialIndex = path.join(output, 'catalogs', industrialSlug, 'index.json');
+  if (fs.existsSync(industrialIndex)) {
+    const { title } = JSON.parse(fs.readFileSync(industrialIndex, 'utf8'));
+    const auto = covers.findIndex(([name]) => banners.get(name) === 'auto-pequeno-material');
+    covers.splice(auto + 1, 0, [title, 'catalogs/' + industrialSlug + '/page-0001.webp']);
+    const option = /(<option value="auto-pequeno-material">[^<]*<\/option>)/;
+    assert(option.test(html), 'Opção Auto Pequeno Material em falta');
+    html = html.replace(option, '$1<option value="' + industrialSlug + '">' + escapeHtml(title) + '</option>');
+  } else {
+    banners.delete('Veículos Industriais');
+  }
   assert.equal(covers.length, banners.size, 'Número de catálogos e banners diferente');
   const cards = covers.map(([name, cover]) => {
     const slug = banners.get(name);
@@ -48,20 +60,6 @@ function buildCatalogCards(html, shell, industrialCatalogueUrl) {
         loading="lazy" decoding="async" width="1200" height="500" alt=""><b class="sx-sr">${escapeHtml(name)}</b>
     </button></div>`;
   });
-  if (industrialCatalogueUrl) {
-    assert(/^https:\/\/drive\.google\.com\/file\/d\/[\w-]+\/view$/.test(industrialCatalogueUrl),
-      'Ligação inválida para o catálogo de Veículos Industriais');
-    assert(fs.existsSync(path.join(__dirname, '../../recursos/assets/banners-catalogos/veiculos-industriais.webp')),
-      'Banner de Veículos Industriais em falta');
-    const card = `<a class="catalog-card-button" href="${industrialCatalogueUrl}" target="_blank" rel="noopener noreferrer"
-      aria-label="Abrir o catálogo de Veículos Industriais no Google Drive">
-      <img src="assets/banners-catalogos/veiculos-industriais.webp"
-        loading="lazy" decoding="async" width="1200" height="500" alt="Veículos Industriais">
-    </a>`;
-    const auto = covers.findIndex(([name]) => banners.get(name) === 'auto-pequeno-material');
-    assert(auto >= 0, 'Catálogo Auto Pequeno Material em falta');
-    cards.splice(auto + 1, 0, card);
-  }
   const fullGrid = /(<div\b[^>]*\bid="catalogs"[^>]*>)<\/div>/;
   assert(fullGrid.test(html), 'Grelha de catálogos em falta');
   return html.replace(legacyGrid, '').replace(legacyBrand, '').replace(fullGrid, (_, open) => open + cards.join('\n') + '</div>');
@@ -111,7 +109,7 @@ function deferRuntime(html, output, hash) {
 }
 
 module.exports = function prepareStartup(html, output, files, shell, hash) {
-  html = buildCatalogCards(html, shell, process.env.BLINKER_INDUSTRIAL_CATALOGUE_URL);
+  html = buildCatalogCards(html, shell, output);
   // The reader waits for a catalogue to be opened. The old comparison page
   // still handles its deep links, after selecting the current home view.
   const eagerReader = /\$\('catalog-select'\)\.onchange=loadCatalog;loadCatalog\(\);\s*for\(const \[card,slug\] of [^\n]+\n/;

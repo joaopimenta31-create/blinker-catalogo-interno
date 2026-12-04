@@ -207,6 +207,24 @@ const context = vm.createContext({ window: {} });
 const dataScripts = [...html.matchAll(
   /<script src="((?:products|families|data\/(?:products|families)-[\w-]+|search-engine)\.js)(?:\?[^"]*)?"/g,
 )].map(m => m[1]);
+const industrial = catalogues.find(({ slug }) => slug === 'veiculos-industriais');
+if (industrial) {
+  const members = [...new Set(industrial.pages.flatMap(({ references }) => references))];
+  const familiesFile = dataScripts.findLast(file => /(?:^|\/)families(?:-[\w-]+)?\.js$/.test(file));
+  assert(familiesFile && members.length, 'Produtos de Veículos Industriais em falta');
+  // Use the same catalogue memberships for the reader scope and product filters.
+  const membership = JSON.stringify([industrial.meta.title, members]);
+  fs.appendFileSync(path.join(output, familiesFile), `
+;{
+  const [name, refs] = ${membership};
+  const item = String(FAMILY_DATA.catalogs.push(name) - 1);
+  for (const ref of refs) {
+    const entry = FAMILY_DATA.products[ref] ??= { f: [], c: [] };
+    entry.c.push(item);
+  }
+}
+`);
+}
 for (const file of [...dataScripts, 'pesquisa/data.js', 'pesquisa/search-core.js', 'pesquisa/objective-search.js', 'pesquisa/catalogue-chat.js']) {
   vm.runInContext(read(path.join(output, file)), context);
 }
