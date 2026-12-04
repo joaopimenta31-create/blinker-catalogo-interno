@@ -59,6 +59,9 @@ function patchReader() {
     rows: selected.reference_method === 'rejected_misattribution' ? [] :
       [...new Set(selected.references)].map(ref => prices.get(ref) || [ref]),
   };
+  if (/^(auto|manutencao)-pequeno-material$/.test(detail.slug) && selected.reference_method !== 'rejected_misattribution') {
+    Object.assign(detail, window.BlinkerCataloguePrices.smallMaterialPrices(selected, prices));
+  }
   document.dispatchEvent(new CustomEvent('blinker-catalogue-prices', {detail}));`;
   reader = reader.slice(0, reader.indexOf(start)) + pagePrices
     + reader.slice(reader.indexOf(end) + end.length);

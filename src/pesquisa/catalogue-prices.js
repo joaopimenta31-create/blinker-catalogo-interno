@@ -58,23 +58,96 @@
     return overlay;
   }
 
+  // The drawings on sheets 042-01 to 042-03 share the listed sizes across four families.
+  const hexagonSizes = {
+    '042-01 R1': '410 416 420 425 430 510 512 516 520 525 530 540 550 610 616 620 625 630 635 640 645 650 660 670 680 6100',
+    '042-02 R1': '816 820 825 830 835 840 850 860 870 880 1016 1020 1025 1030 1040 1045 1050 1060 1070 1080 1090 10100 10110 10120 1225',
+    '042-03 R1': '1220 1225 1230 1240 1250 1260 1270 1280 1290 12100 12120 1420 1430 1440 1450 1460 1470 1480 14100 14120 14140 1620 1630 1640 1650 1660 1670 1680 16100 16120 16140 16150',
+  };
+  function smallMaterialPrices(page, tariff) {
+    const families = [...new Set([...page.text.matchAll(/\bfam(?:[íi]lia|iglia|\.)\s*(\d{3})(?!\d)/gi)]
+      .map(([, family]) => family))].sort();
+    const known = new Set(page.references);
+    const sheetCode = page.text.match(/^042-0[123] R1(?=\s|$)/)?.[0];
+    const hexagonFamilies = '056 065 165 365';
+    if (sheetCode && families.join(' ') === hexagonFamilies && hexagonSizes[sheetCode]) {
+      for (const family of families) {
+        for (const size of hexagonSizes[sheetCode].split(' ')) {
+          const ref = family + size;
+          if (tariff.has(ref)) known.add(ref);
+        }
+      }
+    }
+    // These Italian sheets print the complete code followed by the screw dimensions.
+    if (page.title === 'AGGRAPPAGGIO UNIVERSALE MOLAS UNIVERSAIS') {
+      for (const [, ref] of page.text.matchAll(/^[ \t]*(\d{7,9})[ \t]+\d+(?:[,.]\d+)?[ \t]*[xX×]/gm)) {
+        known.add(ref);
+      }
+    }
+
+    const rows = [...known].map(ref => tariff.get(ref) || [ref]);
+    const candidates = [...new Set(page.reference_candidates || [])]
+      .filter(ref => !known.has(ref)).map(ref => tariff.get(ref)).filter(row => row?.[2]);
+    const familyRows = [];
+    if (!rows.some(row => row[2]) && !candidates.length) {
+      for (const row of tariff.values()) {
+        if (row[2] && families.includes(row[0].slice(0, 3))) familyRows.push(row);
+      }
+    }
+    return { rows, candidates, familyRows, families, smallMaterial: true };
+  }
+
+  const jump = document.createElement('a');
+  jump.href = '#catalog-price-table';
+  jump.className = 'rq-catalogue-price-jump';
+  jump.textContent = 'Ver PVP desta página';
+  jump.hidden = true;
+  document.getElementById('catalog-zoom').before(jump);
+  table.tabIndex = -1;
+  jump.addEventListener('click', event => {
+    event.preventDefault();
+    table.focus({ preventScroll: true });
+    table.scrollIntoView({ block: 'start' });
+  });
+
   function paintTable(page) {
-    const rows = page.rows.map(([ref, description, price, , pack]) =>
-      [ref, price ? price + ' €' : 'Sob consulta', description || '—', pack || '—']);
+    function formatRows(rows) {
+      return (rows || []).map(([ref, description, price, , pack]) =>
+        [ref, price ? price + ' €' : 'Sob consulta', description || '—', pack || '—']);
+    }
+    function appendGroup(rendered, title, rows) {
+      if (!rows.length) return;
+      if (title) {
+        const heading = document.createElement('tr');
+        heading.className = 'rq-catalogue-price-group';
+        const cell = document.createElement('td');
+        cell.colSpan = 4;
+        cell.textContent = title;
+        heading.append(cell);
+        rendered.push(heading);
+      }
+      for (const values of rows) {
+        const row = document.createElement('tr');
+        for (const value of values) row.insertCell().textContent = value;
+        row.cells[1].className = 'rq-catalogue-pvp';
+        rendered.push(row);
+      }
+    }
+    const rows = formatRows(page.rows);
     const models = page.slug === 'calcado-sparco' ? window.QUICK_DATA.sparcoPrices.pages[page.number] : undefined;
     for (const [code, , , prices] of models || []) rows.push([code, prices.join(' / '), '—', '—']);
-    const rendered = rows.map(([ref, price, description, pack]) => {
-      const row = document.createElement('tr');
-      for (const value of [ref, price, description, pack]) {
-        const cell = row.insertCell();
-        cell.textContent = value;
-      }
-      row.cells[1].className = 'rq-catalogue-pvp';
-      return row;
-    });
+    const rendered = [];
+    appendGroup(rendered, '', rows);
+    appendGroup(rendered, 'Família + sufixo · confirma a variante na página', formatRows(page.candidates));
+    if (page.familyRows?.length) {
+      appendGroup(rendered, 'PVP da tarifa por família · ' + page.families.join(', ') +
+        ' · confirma a medida e o acabamento', formatRows(page.familyRows));
+    }
     body.replaceChildren(...rendered);
-    table.hidden = rows.length === 0;
-    note.textContent = rows.length && page.ocr ? 'Confirma as referências na imagem do catálogo.' : '';
+    table.hidden = rendered.length === 0;
+    jump.hidden = table.hidden || !page.smallMaterial;
+    jump.textContent = page.familyRows?.length ? 'Ver PVP por família' : 'Ver PVP desta página';
+    note.textContent = rendered.length && page.ocr ? 'Confirma as referências na imagem do catálogo.' : '';
   }
 
   const image = document.getElementById('catalog-image');
@@ -104,5 +177,5 @@
     paintLabels();
   });
 
-  window.BlinkerCataloguePrices = { labels, tableFor, label };
+  window.BlinkerCataloguePrices = { labels, tableFor, label, smallMaterialPrices };
 })();
