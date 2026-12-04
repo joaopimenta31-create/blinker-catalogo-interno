@@ -81,6 +81,7 @@
   const form = bar.querySelector('form');
   const input = document.getElementById('rq-q');
   const searchPlaceholder = input.placeholder;
+  const searchLabel = input.getAttribute('aria-label');
   const clear = bar.querySelector('.rq-clear');
   const filtersButton = bar.querySelector('.rq-filters-button');
   const microphone = bar.querySelector('.rq-microphone');
@@ -94,8 +95,9 @@
   const chips = make('div', 'rq-chips');
   chips.setAttribute('role', 'group');
   chips.setAttribute('aria-label', 'Refinar resultados');
-  const familyLock = control('rq-chip');
-  familyLock.setAttribute('aria-pressed', 'true');
+  const familyLock = control('rq-family-prefix');
+  familyLock.hidden = true;
+  input.before(familyLock);
   familyLock.onclick = () => {
     setReferenceFamily();
     restart();
@@ -485,10 +487,14 @@
   function setReferenceFamily(code) {
     referenceFamily = code;
     previous = submittedQuestion = activeAnswer = undefined;
-    input.placeholder = code ? 'Pesquisar na família ' + code : searchPlaceholder;
-    if (!code) return;
-    familyLock.textContent = 'Família ' + code + ' ✕';
-    familyLock.setAttribute('aria-label', 'Remover filtro da família ' + code);
+    input.placeholder = code ? 'Completar referência' : searchPlaceholder;
+    input.setAttribute('aria-label', code ? 'Pesquisar por referência ou nome na família ' + code : searchLabel);
+    familyLock.hidden = !code;
+    familyLock.textContent = code || '';
+    if (code) {
+      familyLock.title = 'Remover filtro da família ' + code;
+      familyLock.setAttribute('aria-label', familyLock.title);
+    }
   }
 
   function availableFamilyCode(text) {
@@ -534,7 +540,6 @@
     const filterCount = active.length + Number(Boolean(referenceFamily));
     filtersButton.textContent = filterCount ? 'Filtros (' + filterCount + ')' : 'Filtros';
     chips.replaceChildren(
-      ...(referenceFamily ? [familyLock] : []),
       ...active.map(field => {
         const label = field.selectedOptions[0].textContent.replace(/ \(\d+\)$/, '');
         return chip(label + ' ✕', true, () => {
@@ -599,16 +604,26 @@
     answerPanel.hidden = !result;
     questionHint.hidden = !asking || submitted;
     productResults.hidden = asking && !result;
-    chips.hidden = productResults.hidden && !referenceFamily;
+    chips.hidden = productResults.hidden;
     if (productResults.hidden) {
-      chips.replaceChildren(...(referenceFamily ? [familyLock] : []));
       options.hidden = true;
     }
     if (productResults.hidden || !search) return;
     found = result
       ? { results: accept ? result.entries.filter(accept) : result.entries, ignored: [], corrected: [] }
-      : search(input.value, accept);
+      : searchProducts(text, accept);
     render();
+  }
+
+  function searchProducts(text, accept) {
+    if (!referenceFamily || !/^\d[\d\s]*$/.test(text)) return search(text, accept);
+
+    const digits = BlinkSearch.compactReference(text);
+    const lookup = reference => search(reference, product => accept(product)
+      && BlinkSearch.compactReference(product[0]).startsWith(reference));
+    const combined = lookup(referenceFamily + digits);
+    if (combined.results.length || !digits.startsWith(referenceFamily) || digits === referenceFamily) return combined;
+    return lookup(digits);
   }
 
   function submitSearch() {
@@ -647,7 +662,7 @@
     const words = transcript.toLocaleLowerCase('pt-PT').replace(/[.!?]+$/, '').split(/\s+/);
     const digits = words.map(word => /^\d+$/.test(word) ? word : spokenDigits.get(word));
     const reference = digits.join('');
-    return digits.every(Boolean) && reference.length >= 5 ? reference : transcript;
+    return digits.every(Boolean) && (referenceFamily || reference.length >= 5) ? reference : transcript;
   }
 
   let listening, voiceTimer;
