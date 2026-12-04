@@ -110,10 +110,42 @@
     table.scrollIntoView({ block: 'start' });
   });
 
+  const currency = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' });
+  const units = new Intl.NumberFormat('pt-PT');
+  function packagingPrices(price, pack) {
+    if (!/^\d+(?:,\d+)?$/.test(price || '')) return 'Sob consulta';
+    if (!/^[1-9]\d*(?:\/[1-9]\d*)*$/.test(pack || '')) return 'Embalagem sob consulta';
+
+    const [whole, fraction = ''] = price.split(',');
+    const scale = 10n ** BigInt(fraction.length);
+    const unitPrice = BigInt(whole + fraction);
+    const quantities = [...new Set(pack.split('/').map(Number))].sort((a, b) => a - b);
+    const list = document.createElement('ul');
+    list.className = 'rq-catalogue-pack-prices';
+    quantities.forEach((quantity, index) => {
+      // Preserve the tariff precision and round only the total for the ordered quantity.
+      const totalCents = (unitPrice * BigInt(quantity) * 100n + scale / 2n) / scale;
+      const option = document.createElement('li');
+      const count = document.createElement('span');
+      count.textContent = units.format(quantity) + ' un.' + (index === 0 && quantities.length > 1 ? ' (mín.)' : '');
+      const amount = document.createElement('strong');
+      amount.textContent = currency.format(Number(totalCents) / 100);
+      option.append(count, amount);
+      list.append(option);
+    });
+    return list;
+  }
+
   function paintTable(page) {
+    const byPackaging = Boolean(page.smallMaterial);
+    table.querySelector('thead th:last-child').hidden = byPackaging;
     function formatRows(rows) {
-      return (rows || []).map(([ref, description, price, , pack]) =>
-        [ref, price ? price + ' €' : 'Sob consulta', description || '—', pack || '—']);
+      return (rows || []).map(([ref, description, price, , pack]) => {
+        const amount = byPackaging ? packagingPrices(price, pack) : price ? price + ' €' : 'Sob consulta';
+        const cells = [ref, amount, description || '—'];
+        if (!byPackaging) cells.push(pack || '—');
+        return cells;
+      });
     }
     function appendGroup(rendered, title, rows) {
       if (!rows.length) return;
@@ -121,14 +153,14 @@
         const heading = document.createElement('tr');
         heading.className = 'rq-catalogue-price-group';
         const cell = document.createElement('td');
-        cell.colSpan = 4;
+        cell.colSpan = byPackaging ? 3 : 4;
         cell.textContent = title;
         heading.append(cell);
         rendered.push(heading);
       }
       for (const values of rows) {
         const row = document.createElement('tr');
-        for (const value of values) row.insertCell().textContent = value;
+        for (const value of values) row.insertCell().append(value);
         row.cells[1].className = 'rq-catalogue-pvp';
         rendered.push(row);
       }
