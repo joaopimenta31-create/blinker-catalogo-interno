@@ -28,7 +28,7 @@ const startupStyles = `<style>
 const escapeHtml = text => text.replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
-function buildCatalogCards(html, shell) {
+function buildCatalogCards(html, shell, industrialCatalogueUrl) {
   const legacyGrid = /const names=\[([^\]]+)\];\$\('catalogs'\)\.innerHTML=names\.map\(.*?\)\.join\(''\);/;
   const legacyBrand = /const brandCard=document\.createElement\('div'\);\s*brandCard\.className='panel';\s*brandCard\.innerHTML='[^\n]+?src="([^"]+)"[^\n]+?';\s*brandCard\.firstChild\.onclick=[^\n]+;\s*document\.getElementById\('catalogs'\)\.appendChild\(brandCard\);/;
   const names = html.match(legacyGrid);
@@ -47,10 +47,24 @@ function buildCatalogCards(html, shell) {
       <img src="assets/banners-catalogos/${slug}.webp" data-cover="${escapeHtml(cover)}"
         loading="lazy" decoding="async" width="1200" height="500" alt=""><b class="sx-sr">${escapeHtml(name)}</b>
     </button></div>`;
-  }).join('\n');
+  });
+  if (industrialCatalogueUrl) {
+    assert(/^https:\/\/drive\.google\.com\/file\/d\/[\w-]+\/view$/.test(industrialCatalogueUrl),
+      'Ligação inválida para o catálogo de Veículos Industriais');
+    assert(fs.existsSync(path.join(__dirname, '../../recursos/assets/banners-catalogos/veiculos-industriais.webp')),
+      'Banner de Veículos Industriais em falta');
+    const card = `<a class="catalog-card-button" href="${industrialCatalogueUrl}" target="_blank" rel="noopener noreferrer"
+      aria-label="Abrir o catálogo de Veículos Industriais no Google Drive">
+      <img src="assets/banners-catalogos/veiculos-industriais.webp"
+        loading="lazy" decoding="async" width="1200" height="500" alt="Veículos Industriais">
+    </a>`;
+    const auto = covers.findIndex(([name]) => banners.get(name) === 'auto-pequeno-material');
+    assert(auto >= 0, 'Catálogo Auto Pequeno Material em falta');
+    cards.splice(auto + 1, 0, card);
+  }
   const fullGrid = /(<div\b[^>]*\bid="catalogs"[^>]*>)<\/div>/;
   assert(fullGrid.test(html), 'Grelha de catálogos em falta');
-  return html.replace(legacyGrid, '').replace(legacyBrand, '').replace(fullGrid, (_, open) => open + cards + '</div>');
+  return html.replace(legacyGrid, '').replace(legacyBrand, '').replace(fullGrid, (_, open) => open + cards.join('\n') + '</div>');
 }
 
 function patchScript(html, output, hash, name, marker, replacement) {
@@ -97,7 +111,7 @@ function deferRuntime(html, output, hash) {
 }
 
 module.exports = function prepareStartup(html, output, files, shell, hash) {
-  html = buildCatalogCards(html, shell);
+  html = buildCatalogCards(html, shell, process.env.BLINKER_INDUSTRIAL_CATALOGUE_URL);
   // The reader waits for a catalogue to be opened. The old comparison page
   // still handles its deep links, after selecting the current home view.
   const eagerReader = /\$\('catalog-select'\)\.onchange=loadCatalog;loadCatalog\(\);\s*for\(const \[card,slug\] of [^\n]+\n/;
