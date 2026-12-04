@@ -195,6 +195,8 @@
     });
     grid.prepend(promotion.content);
   }
+  const assortmentPromotion = document.getElementById('sx-assortment-promotion');
+  if (assortmentPromotion) grid.prepend(assortmentPromotion.content);
   grid.before(make('h1', 'sx-title', 'Catálogos'));
   const back = control('sx-back');
   back.append(icon('back'), make('span', '', 'Todos os catálogos'));

@@ -45,11 +45,11 @@ let themed = html.replace(wordmark, '$1' + logo + '$2');
 const grid = /<div\b[^>]*\bid="catalogs"[^>]*>/;
 assert(grid.test(themed), 'Grelha de catálogos em falta');
 const promotionDir = path.join(output, 'assets', 'promocoes');
-function promotionLeaflet(url) {
+function promotionLeaflet(url, attribute = 'data-leaflet') {
   if (!url) return '';
   assert(/^https:\/\/drive\.google\.com\/file\/d\/[\w-]+\/view$/.test(url),
     'Ligação inválida para o folheto de promoção');
-  return ` data-leaflet="${url}"`;
+  return ` ${attribute}="${url}"`;
 }
 
 const toolsLeaflet = promotionLeaflet(process.env.BLINKER_TOOLS_PROMOTION_2026_12_LEAFLET);
@@ -83,6 +83,17 @@ if (volumeLeaflet) {
   <button class="catalog-card-button" type="button">
     <img src="/assets/promocoes/${file}" width="1200" height="500" alt="Ver os produtos das Promoções de Volume">
   </button>
+</template>${match}`);
+}
+const assortmentLeaflet = promotionLeaflet(process.env.BLINKER_ASSORTMENT_PROMOTION_LEAFLET, 'href');
+if (assortmentLeaflet) {
+  const file = 'sortidos-em-promocao.webp';
+  assert(fs.existsSync(path.join(promotionDir, file)), 'Banner dos sortidos em promoção em falta');
+  themed = themed.replace(grid, match => `<template id="sx-assortment-promotion">
+  <a class="catalog-card-button"${assortmentLeaflet} target="_blank" rel="noopener noreferrer"
+     aria-label="Sortidos em promoção — abrir PDF no Google Drive">
+    <img src="/assets/promocoes/${file}" width="1200" height="500" alt="Sortidos em promoção">
+  </a>
 </template>${match}`);
 }
 const prepareStartup = require('./startup-build.cjs');
