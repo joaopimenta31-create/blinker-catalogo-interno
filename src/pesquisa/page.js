@@ -48,6 +48,7 @@
   let search, found, selected = [], openStep, shown = pageSize, timer;
   const catalogued = window.QUICK_DATA.sections;
   const sections = ref => (catalogued.refs[ref] || []).map(id => catalogued.titles[id]);
+  const catalogueSources = window.QUICK_DATA.catalogueSources;
   const tabled = window.QUICK_DATA.catalogue;
   function catalogEntry(ref) {
     if (!Object.hasOwn(tabled.refs, ref)) return undefined;
@@ -438,6 +439,24 @@
     if (offer) document.querySelector('#modal .dialog h3')?.after(offer);
   }
 
+  function productSources(ref) {
+    const sources = make('div', 'rq-product-sources');
+    for (const [id, page] of catalogueSources.refs[ref] || []) {
+      const [slug, name] = catalogueSources.names[id];
+      sources.append(showSource({ slug, name, page }));
+    }
+    for (const campaign of campaignOrder) {
+      const url = leafletUrls[campaign];
+      if (!url || !Object.hasOwn(campaigns[campaign], ref)) continue;
+      const link = make('a', 'rq-chat-source', campaignTitles[campaign] + ' · PDF');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      sources.append(link);
+    }
+    return sources;
+  }
+
   function row(product) {
     const ref = String(product[0]);
     const item = make('li');
@@ -464,6 +483,8 @@
     item.append(thumbnail(product, offer ? ref : undefined), heading, line, price);
     const stated = tableLine(ref);
     if (stated) item.append(make('span', 'rq-table', stated));
+    const sources = productSources(ref);
+    if (sources.hasChildNodes()) item.append(sources);
     return item;
   }
 

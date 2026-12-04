@@ -97,6 +97,21 @@ const catalogues = fs.readdirSync(catalogRoot).flatMap(slug => {
   return [{ slug, meta, pages }];
 });
 
+// Keep the first documented page for each reference in each catalogue.
+const catalogueNames = [];
+const cataloguePagesByRef = Object.create(null);
+for (const { slug, meta, pages } of catalogues) {
+  const catalogueId = catalogueNames.push([slug, meta.title]) - 1;
+  for (const { page, references = [], reference_method: method } of pages) {
+    if (method === 'rejected_misattribution') continue;
+    for (const ref of new Set(references)) {
+      const entries = cataloguePagesByRef[ref] ??= [];
+      if (entries.at(-1)?.[0] !== catalogueId) entries.push([catalogueId, page]);
+    }
+  }
+}
+brands.catalogueSources = { names: catalogueNames, refs: cataloguePagesByRef };
+
 const industrial = catalogues.find(({ slug }) => slug === 'veiculos-industriais');
 const industrialHeadings = new Map();
 for (const { title, references = [] } of industrial?.pages || []) {
@@ -258,7 +273,11 @@ for (const text of ['parafuso inox m8 20', 'limpa travões spray', 'silicome', '
   assert(search(text).results.length, 'Pesquisa sem resultados: ' + text);
 }
 assert.equal(search('04519').results[0][0], '04519');
+assert.equal(search('016412').results.filter(([ref]) => ref === '016412').length, 1);
+const unionPages = new Map(cataloguePagesByRef['016412'].map(([id, page]) => [catalogueNames[id][0], page]));
+assert.equal(unionPages.get('auto-geral'), 1673, 'Página da referência 016412 em Auto Geral em falta');
 if (industrial) {
+  assert.equal(unionPages.get('veiculos-industriais'), 17, 'Página da referência 016412 em Veículos Industriais em falta');
   const refs = new Set(search('veículos industriais').results.map(([ref]) => ref));
   assert([...industrialHeadings.keys()].every(ref => refs.has(ref)), 'Referências industriais em falta na pesquisa geral');
   assert(search('ligação entre trator e semirreboque').results.some(([ref]) => ref === '016590'),

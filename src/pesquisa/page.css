@@ -75,6 +75,9 @@
 .rq-promotion-basis,.rq-promotion-condition{font-size:12px}
 p.rq-promotion-condition{margin:5px 0 0}
 .rq-table{grid-column:2;margin-top:4px;color:#515d67;font-size:13px;overflow-wrap:anywhere}
+.rq-product-sources{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:8px}
+.rq-product-sources .rq-chat-source{display:inline-flex;align-items:center;min-height:44px;padding:4px 10px;border:1px solid #efc7ad;border-radius:10px;background:#fff0e5;color:#813400;font:inherit;font-size:13px;text-align:left;text-decoration:none}
+.rq-product-sources .rq-chat-source:hover{text-decoration:underline}
 .rq-area .rq-more{display:block;width:100%;max-width:320px;margin:20px auto 0;border-color:#7d8791;border-radius:999px;font-weight:650}
 @media(min-width:700px){.rq-results{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}}
 @media(min-width:960px){
