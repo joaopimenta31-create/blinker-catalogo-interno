@@ -31,7 +31,7 @@
   }
 
   function createSearch(engine, products, brands) {
-    const index = engine.createIndex(products, { products: {} });
+    const index = engine.createIndex(products, { products: {} }, brands.catalogueKeywords);
     const hourtec = new Set(brands.hourtec);
     const wahlen = new Set(brands.wahlen);
     const machines = new Set(brands.wahlenMachines);

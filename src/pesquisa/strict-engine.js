@@ -50,7 +50,7 @@ function tokens(value){
 }
 let joinedForms=new Map();
 let rawVocabulary=new Set(),canonicalVocabulary=new Set(),references=new Set(),prefixes=new Set();
-function createIndex(products,familyData){
+function createIndex(products,familyData,catalogueKeywords){
  rawVocabulary=new Set();canonicalVocabulary=new Set();references=new Set();prefixes=new Set();
  joinedForms=new Map();
  const indexed=products.map(p=>{
@@ -72,7 +72,13 @@ function createIndex(products,familyData){
   for(const word of words)canonicalVocabulary.add(word);
   const significant=words.filter(w=>!stop.has(w));
   const dimensions=new Set();for(let i=0;i+2<raw.length;i++)if(/^(?:m)?\d+(?:[.]\d+)?$/.test(raw[i])&&raw[i+1]==='x'&&/^\d+(?:[.]\d+)?$/.test(raw[i+2]))dimensions.add(raw[i]+'x'+raw[i+2]);
-  return {p,ref,name:normalize(p[1]),spelling:' '+raw.join(' ')+' ',words,dimensions,rawWords:new Set(raw.map(singular)),wordSet:new Set(words),sequence:' '+significant.join(' ')+' ',first:significant[0],families:familyData.products[p[0]]?.f||[],catalogs:familyData.products[p[0]]?.c||[]};
+  let catalogueWords;
+  if(catalogueKeywords?.[p[0]]){
+   const keywords=tokens(catalogueKeywords[p[0]]).filter(word=>/^[a-z]+$/.test(word)&&!stop.has(word));
+   catalogueWords=new Set(keywords.map(canonical));
+   for(const word of keywords){rawVocabulary.add(word);canonicalVocabulary.add(canonical(word))}
+  }
+  return {p,ref,name:normalize(p[1]),spelling:' '+raw.join(' ')+' ',words,dimensions,rawWords:new Set(raw.map(singular)),wordSet:new Set(words),catalogueWords,sequence:' '+significant.join(' ')+' ',first:significant[0],families:familyData.products[p[0]]?.f||[],catalogs:familyData.products[p[0]]?.c||[]};
  });
  for(const group of groups)for(const word of group)rawVocabulary.add(word);
  return indexed;
@@ -130,7 +136,7 @@ function rank(entry,query){
  if(query.empty)return 1;
  if(query.code){if(entry.ref===query.compact)return 1000000;if(entry.ref.startsWith(query.compact))return 500000-Math.min(entry.ref.length,100);return 0}
  if(!query.units.length)return 0;
- let score=0;
+ let score=0,usedCatalogue=false;
  for(const unit of query.units){
   let found=0;
   if(unit.dimension){const [left,right]=unit.dimension;if(entry.dimensions.has(left+'x'+right)||!left.startsWith('m')&&entry.dimensions.has('m'+left+'x'+right))found=150}
@@ -141,6 +147,7 @@ function rank(entry,query){
    if(!found && unit.prefix && entry.words.some(w=>w.startsWith(unit.prefix))) found=55;
    if(!found && unit.prefix) for (const word of entry.rawWords) if(word.startsWith(unit.prefix)){found=50;break;}
    if(unit.raw.length>=3 && /\d/.test(unit.raw) && entry.ref.startsWith(unit.raw))found=Math.max(found,120);
+   if(!found && entry.catalogueWords?.has(unit.key)){found=25;usedCatalogue=true;}
   }
   // Every meaningful term is required. Never hide an unmatched qualifier.
   if(!found)return 0;score+=found;
@@ -149,7 +156,8 @@ function rank(entry,query){
  if(entry.sequence.includes(' '+sequence+' '))score+=80;
  if(entry.first===query.units[0].key)score+=80;
  if(entry.name===query.whole)score+=600;
- return score;
+ // A match in a catalogue heading ranks below a match in the product name.
+ return usedCatalogue?score/(score+1):score;
 }
 root.BlinkSearch={canonical,tokens,createIndex,prepareQuery,rank,normalize,normalizeSpelling,compactReference};
 })(globalThis);

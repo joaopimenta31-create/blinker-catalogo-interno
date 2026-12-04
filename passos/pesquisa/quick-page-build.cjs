@@ -97,6 +97,20 @@ const catalogues = fs.readdirSync(catalogRoot).flatMap(slug => {
   return [{ slug, meta, pages }];
 });
 
+const industrial = catalogues.find(({ slug }) => slug === 'veiculos-industriais');
+const industrialHeadings = new Map();
+for (const { title, references = [] } of industrial?.pages || []) {
+  for (const ref of references) {
+    if (!industrialHeadings.has(ref)) industrialHeadings.set(ref, new Set());
+    if (title) industrialHeadings.get(ref).add(title);
+  }
+}
+if (industrial) {
+  const catalogueTerms = industrial.meta.title + ' veículos pesados camião camiões camión camiones';
+  brands.catalogueKeywords = Object.fromEntries([...industrialHeadings].map(([ref, headings]) =>
+    [ref, [catalogueTerms, ...headings].join(' ')]));
+}
+
 // Catalogue sections of each reference, from every catalogue's table of contents below its top level.
 function catalogueSections() {
   const titles = [], refs = {};
@@ -207,9 +221,8 @@ const context = vm.createContext({ window: {} });
 const dataScripts = [...html.matchAll(
   /<script src="((?:products|families|data\/(?:products|families)-[\w-]+|search-engine)\.js)(?:\?[^"]*)?"/g,
 )].map(m => m[1]);
-const industrial = catalogues.find(({ slug }) => slug === 'veiculos-industriais');
 if (industrial) {
-  const members = [...new Set(industrial.pages.flatMap(({ references }) => references))];
+  const members = [...industrialHeadings.keys()];
   const familiesFile = dataScripts.findLast(file => /(?:^|\/)families(?:-[\w-]+)?\.js$/.test(file));
   assert(familiesFile && members.length, 'Produtos de Veículos Industriais em falta');
   // Use the same catalogue memberships for the reader scope and product filters.
@@ -245,6 +258,12 @@ for (const text of ['parafuso inox m8 20', 'limpa travões spray', 'silicome', '
   assert(search(text).results.length, 'Pesquisa sem resultados: ' + text);
 }
 assert.equal(search('04519').results[0][0], '04519');
+if (industrial) {
+  const refs = new Set(search('veículos industriais').results.map(([ref]) => ref));
+  assert([...industrialHeadings.keys()].every(ref => refs.has(ref)), 'Referências industriais em falta na pesquisa geral');
+  assert(search('ligação entre trator e semirreboque').results.some(([ref]) => ref === '016590'),
+    'Pesquisa pela secção de ligação entre trator e semirreboque sem a referência esperada');
+}
 const paste = search('copper paste');
 assert(paste.results.some(p => p[0] === '04519') && !paste.ignored.length, 'copper paste não encontra 04519');
 const family = vm.runInContext(`
