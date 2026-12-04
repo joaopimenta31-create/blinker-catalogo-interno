@@ -97,6 +97,13 @@ const catalogues = fs.readdirSync(catalogRoot).flatMap(slug => {
   return [{ slug, meta, pages }];
 });
 
+const sparco = catalogues.find(({ slug }) => slug === 'calcado-sparco');
+brands.sparcoPrices = require('../catalogos/sparco-prices.cjs')(
+  JSON.parse(read(path.join(references, 'sparco-modelos.json'))),
+  sparco.meta,
+  JSON.parse(read(path.join(output, 'data', 'prices-2026-11-11.json'))),
+);
+
 // Keep the first documented page for each reference in each catalogue.
 const catalogueNames = [];
 const cataloguePagesByRef = Object.create(null);

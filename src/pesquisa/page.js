@@ -241,6 +241,74 @@
     }
   }
 
+  const sparco = window.QUICK_DATA.sparcoPrices;
+  const sparcoPriceLabel = 'Preços de tabela sem IVA';
+  function sparcoLabels(path) {
+    if (!path) return null;
+    const match = new URL(path, location.href).pathname.match(/\/catalogs\/calcado-sparco\/page-(\d+)\.webp$/);
+    if (!match) return null;
+    const models = sparco.pages[Number(match[1])];
+    if (!models) return null;
+
+    function svg(tag, attributes, text = '') {
+      const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+      element.textContent = text;
+      return element;
+    }
+    const overlay = svg('svg', {
+      viewBox: `0 0 ${sparco.width} ${sparco.height}`,
+      class: 'rq-sparco-labels',
+      'aria-label': sparcoPriceLabel,
+    });
+    for (const [code, right, center, prices] of models) {
+      // The white field in the source ends just after the printed code.
+      const left = right - 145;
+      const label = svg('g', {});
+      label.append(
+        svg('title', {}, code + ' · ' + prices.join(' / ')),
+        svg('rect', { x: left, y: center - 15, width: 147, height: 30, fill: '#fff' }),
+        svg('text', { x: left + 2, y: center, 'dominant-baseline': 'central', fill: '#00356d',
+          'font-size': 11.5, textLength: 69, lengthAdjust: 'spacingAndGlyphs' }, code),
+      );
+      const lineHeight = 9;
+      prices.forEach((price, index) => {
+        label.append(svg('text', {
+          x: right, y: center + (index - (prices.length - 1) / 2) * lineHeight,
+          'text-anchor': 'end', 'dominant-baseline': 'central',
+          'font-size': prices.length === 1 ? 12 : 8.5,
+          ...(price.includes('Sob consulta') ? { textLength: 68, lengthAdjust: 'spacingAndGlyphs' } : {}),
+          fill: '#813400',
+        }, price));
+      });
+      overlay.append(label);
+    }
+    return overlay;
+  }
+
+  const catalogueImage = document.getElementById('catalog-image');
+  const catalogueImageLink = document.getElementById('catalog-zoom');
+  const sparcoNote = make('p', 'rq-sparco-note', sparcoPriceLabel);
+  sparcoNote.hidden = true;
+  catalogueImageLink.before(sparcoNote);
+  const sparcoSheet = make('span', 'rq-sparco-sheet');
+  function updateSparcoLabels() {
+    const labels = sparcoLabels(catalogueImage.getAttribute('src'));
+    sparcoNote.hidden = !labels;
+    if (labels) {
+      if (!sparcoSheet.isConnected) {
+        catalogueImage.before(sparcoSheet);
+        sparcoSheet.append(catalogueImage);
+      }
+      sparcoSheet.replaceChildren(catalogueImage, labels);
+    } else if (sparcoSheet.isConnected) {
+      sparcoSheet.replaceWith(catalogueImage);
+    }
+  }
+  new MutationObserver(updateSparcoLabels).observe(catalogueImage, {
+    attributes: true, attributeFilter: ['src'],
+  });
+
   const viewer = make('dialog', 'rq-viewer');
   viewer.setAttribute('aria-label', 'Imagem do produto ou catálogo');
   const toolbar = make('div', 'rq-viewer-toolbar');
@@ -323,9 +391,16 @@
       }
       await image.decode();
       if (signal.aborted) return;
-      frame.replaceChildren(image);
+      const labels = sparcoLabels(path);
+      if (labels) {
+        const sheet = make('div', 'rq-sparco-sheet');
+        sheet.append(image, labels);
+        frame.replaceChildren(sheet);
+      } else {
+        frame.replaceChildren(image);
+      }
       zoom.disabled = false;
-      message.textContent = '';
+      message.textContent = labels ? sparcoPriceLabel : '';
     } catch (error) {
       if (signal.aborted) return;
       console.warn('Erro ao abrir imagem do catálogo:', error);
