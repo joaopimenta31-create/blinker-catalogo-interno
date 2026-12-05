@@ -120,7 +120,7 @@
   const units = new Intl.NumberFormat('pt-PT');
   function packagingPrices(price, pack) {
     price = String(price ?? '').trim();
-    pack = String(pack ?? '').trim().replace(/\s*\/\s*/g, '/') || '1';
+    pack = String(pack ?? '').trim().replace(/\s*\/\s*/g, '/');
     if (!/^\d+(?:,\d+)?$/.test(price || '')) return 'Sob consulta';
     if (!/^[1-9]\d*(?:\/[1-9]\d*)*$/.test(pack || '')) return 'Embalagem sob consulta';
 
@@ -146,14 +146,9 @@
   }
 
   function paintTable(page) {
-    const byPackaging = true;
-    table.querySelector('thead th:last-child').hidden = byPackaging;
     function formatRows(rows) {
       return (rows || []).map(([ref, description, price, , pack]) => {
-        const amount = byPackaging ? packagingPrices(price, pack) : price ? price + ' €' : 'Sob consulta';
-        const cells = [ref, amount, description || '—'];
-        if (!byPackaging) cells.push(pack || '—');
-        return cells;
+        return [ref, packagingPrices(price, pack), description || '—'];
       });
     }
     function appendGroup(rendered, title, rows) {
@@ -162,7 +157,7 @@
         const heading = document.createElement('tr');
         heading.className = 'rq-catalogue-price-group';
         const cell = document.createElement('td');
-        cell.colSpan = byPackaging ? 3 : 4;
+        cell.colSpan = 3;
         cell.textContent = title;
         heading.append(cell);
         rendered.push(heading);

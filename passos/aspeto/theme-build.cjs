@@ -85,11 +85,12 @@ if (volumeLeaflet) {
   </button>
 </template>${match}`);
 }
-const assortmentLeaflet = promotionLeaflet(process.env.BLINKER_ASSORTMENT_PROMOTION_LEAFLET, 'href');
+const assortmentUrl = process.env.BLINKER_ASSORTMENT_PROMOTION_LEAFLET;
+const assortmentLeaflet = promotionLeaflet(assortmentUrl, 'href');
 if (assortmentLeaflet) {
   const file = 'sortidos-em-promocao.webp';
   assert(fs.existsSync(path.join(promotionDir, file)), 'Banner dos sortidos em promoção em falta');
-  themed = themed.replace(grid, match => `<template id="sx-assortment-promotion">
+  themed = themed.replace(grid, match => `<template id="sx-sortidos-promotion"${promotionLeaflet(assortmentUrl)}>
   <a class="catalog-card-button"${assortmentLeaflet} target="_blank" rel="noopener noreferrer"
      aria-label="Sortidos em promoção — abrir PDF no Google Drive">
     <img src="/assets/promocoes/${file}" width="1200" height="500" alt="Sortidos em promoção">

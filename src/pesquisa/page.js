@@ -560,10 +560,15 @@
   }
   function applyTariff(node, ref) {
     tariffRows().then(rows => {
-      if (!rows || !node.isConnected) return;
-      const row = rows.get(String(ref));
-      if (!row) return;
-      node.replaceChildren(window.BlinkerCataloguePrices.packagingPrices(row[2], row[4]));
+      if (!node.isConnected) return;
+      const row = rows?.get(String(ref));
+      if (!row) {
+        node.textContent = rows ? 'Sob consulta' : 'Embalagem sob consulta';
+        return;
+      }
+      const prices = cataloguePrices.packagingPrices(row[2], row[4]);
+      node.replaceChildren(prices);
+      if (typeof prices !== 'string') node.prepend(make('span', 'rq-promotion-list-price', cataloguePrices.label));
     });
   }
 
@@ -611,8 +616,7 @@
     };
     const reference = make('span', 'rq-ref', ref);
     const offer = promotionPrice(ref, product[2]);
-    const price = offer || make('span', 'rq-price',
-      Number.isFinite(product[2]) ? euros.format(product[2]) + ' · PVP sem IVA' : 'Sob consulta');
+    const price = offer || make('div', 'rq-price', 'A consultar PVP por embalagem…');
     if (!offer) applyTariff(price, ref);
     const heading = make('div', 'rq-result-heading');
     if (offer) {

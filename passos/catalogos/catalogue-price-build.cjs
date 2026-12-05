@@ -69,7 +69,7 @@ function patchReader() {
 
   const index = fs.readFileSync(indexFile, 'utf8');
   const original = '<th scope="col">Referência</th><th scope="col">Descrição</th><th scope="col">Preço</th><th scope="col">Embalagem</th></tr></thead><tbody id="catalog-prices">';
-  const columns = '<th scope="col">Referência</th><th scope="col">PVP sem IVA</th><th scope="col">Descrição</th><th scope="col">Embalagem</th></tr></thead><tbody id="catalog-prices">';
+  const columns = '<th scope="col">Referência</th><th scope="col">PVP sem IVA</th><th scope="col">Descrição</th></tr></thead><tbody id="catalog-prices">';
   assert(index.includes(original), 'Colunas da tabela de PVP em falta');
   fs.writeFileSync(indexFile, index.replace(original, columns)
     .replace(/catalog\.js\?v=[a-f0-9]+/, 'catalog.js?v=' + digest(reader)));
