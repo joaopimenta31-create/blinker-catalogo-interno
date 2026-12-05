@@ -548,11 +548,35 @@
     return price;
   }
 
+  let tariffPromise;
+  function tariffRows() {
+    return tariffPromise ||= fetch('/data/prices-2026-11-11.json', {credentials: 'same-origin'})
+      .then(response => { if (!response.ok) throw new Error('Tarifa indisponível'); return response.json(); })
+      .then(data => new Map(data.rows.map(row => [String(row[0]), row])))
+      .catch(() => { tariffPromise = undefined; return null; });
+  }
+  function applyTariff(node, ref) {
+    tariffRows().then(rows => {
+      if (!rows || !node.isConnected) return;
+      const row = rows.get(String(ref));
+      if (!row) return;
+      node.replaceChildren(window.BlinkerCataloguePrices.packagingPrices(row[2], row[4]));
+    });
+  }
+
   function openProduct(product) {
     input.blur();
     detail(product[0]);
     const offer = promotionPrice(String(product[0]), product[2], true);
     if (offer) document.querySelector('#modal .dialog h3')?.after(offer);
+    else {
+      const heading = document.querySelector('#modal .dialog h3');
+      if (heading) {
+        const amount = make('div', 'rq-price', 'PVP por embalagem · a consultar tarifa…');
+        heading.after(amount);
+        applyTariff(amount, product[0]);
+      }
+    }
   }
 
   function productSources(ref) {
@@ -586,6 +610,7 @@
     const offer = promotionPrice(ref, product[2]);
     const price = offer || make('span', 'rq-price',
       Number.isFinite(product[2]) ? euros.format(product[2]) + ' · PVP sem IVA' : 'Sob consulta');
+    if (!offer) applyTariff(price, ref);
     const heading = make('div', 'rq-result-heading');
     if (offer) {
       item.classList.add('rq-result-promotion');
