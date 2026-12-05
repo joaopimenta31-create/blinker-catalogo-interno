@@ -87,6 +87,10 @@ for (const [ref, { prices, contents }] of Object.entries(brands.volumePromotions
     && (contents == null || typeof contents === 'string'), 'Condição de volume inválida: ' + ref);
 }
 
+brands.sortidosPromotions = JSON.parse(process.env.BLINKER_SORTIDOS_PROMOTION_PRICES || '{}');
+for (const [ref, offer] of Object.entries(brands.sortidosPromotions)) {
+  assert(/^\d{5,}$/.test(ref) && offer.prices.length === 1 && Number.isSafeInteger(offer.prices[0][0]) && offer.prices[0][0] > 0, 'Preço de sortido inválido: ' + ref);
+}
 const catalogRoot = path.join(output, 'catalogs');
 const catalogues = fs.readdirSync(catalogRoot).flatMap(slug => {
   const dir = path.join(catalogRoot, slug);
@@ -336,7 +340,7 @@ if (promotion) {
   const promoted = search('promoções de ferramentas').results.map(product => product[0]);
   assert.equal(promoted.length, promotionRows.length, 'Pesquisa de promoções incompleta');
   const matches = new Set(promoted);
-  const allPromotions = new Set([...promoted, ...Object.keys(brands.monthlyPromotions), ...volumeRefs]);
+  const allPromotions = new Set([...promoted, ...Object.keys(brands.monthlyPromotions), ...volumeRefs, ...Object.keys(brands.sortidosPromotions)]);
   assert.equal(search('em promoção').results.length, allPromotions.size, 'Pesquisa de promoção no singular incompleta');
   const tapes = search('fita métrica em promoção').results.map(product => product[0]);
   assert(tapes.includes('012023') && tapes.every(ref => allPromotions.has(ref)), 'Filtro de promoção por produto incorreto');
