@@ -18,6 +18,7 @@ function unpack(archive){
 for (const archive of fs.readdirSync('dados/arquivos').filter(n => /^package-\d+\.tgz$/.test(n)).sort()) {
   unpack(fs.readFileSync(path.join('dados/arquivos', archive)));
 }
+require('./food-industry-references.cjs')(output);
 const industrialUrl = process.env.BLINKER_INDUSTRIAL_CATALOGUE_URL;
 const industrialKey = process.env.BLINKER_INDUSTRIAL_CATALOGUE_KEY;
 if (industrialUrl || industrialKey) {

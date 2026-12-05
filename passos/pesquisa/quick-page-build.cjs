@@ -264,19 +264,21 @@ const context = vm.createContext({ window: {} });
 const dataScripts = [...html.matchAll(
   /<script src="((?:products|families|data\/(?:products|families)-[\w-]+|search-engine)\.js)(?:\?[^"]*)?"/g,
 )].map(m => m[1]);
-if (industrial) {
-  const members = [...industrialHeadings.keys()];
+const memberships = catalogues
+  .filter(({ slug }) => slug === 'veiculos-industriais' || slug === 'industria-alimentar')
+  .map(({ meta, pages }) => [meta.title, [...new Set(pages.flatMap(page =>
+    page.reference_method === 'rejected_misattribution' ? [] : page.references || []))]]);
+if (memberships.length) {
   const familiesFile = dataScripts.findLast(file => /(?:^|\/)families(?:-[\w-]+)?\.js$/.test(file));
-  assert(familiesFile && members.length, 'Produtos de Veículos Industriais em falta');
+  assert(familiesFile && memberships.every(([, refs]) => refs.length), 'Associações de catálogo em falta');
   // Use the same catalogue memberships for the reader scope and product filters.
-  const membership = JSON.stringify([industrial.meta.title, members]);
   fs.appendFileSync(path.join(output, familiesFile), `
-;{
-  const [name, refs] = ${membership};
-  const item = String(FAMILY_DATA.catalogs.push(name) - 1);
+;for (const [name, refs] of ${JSON.stringify(memberships)}) {
+  const existing = FAMILY_DATA.catalogs.indexOf(name);
+  const item = String(existing < 0 ? FAMILY_DATA.catalogs.push(name) - 1 : existing);
   for (const ref of refs) {
     const entry = FAMILY_DATA.products[ref] ??= { f: [], c: [] };
-    entry.c.push(item);
+    if (!entry.c.includes(item)) entry.c.push(item);
   }
 }
 `);
