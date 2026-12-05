@@ -700,13 +700,19 @@
     window.closeModal();
   }, true);
   new MutationObserver(() => {
-    if (activeProduct === undefined || productModal.getClientRects().length) return;
-    // The original catalogue can also dismiss the product from its own controls.
-    if (referenceFromHash(location.hash) === activeProduct) clearProductLocation();
+    if (productModal.querySelector('.dialog')?.getClientRects().length) return;
+    const ref = referenceFromHash(location.hash);
+    if (activeProduct === undefined && !ref) return;
+    // The original reader may empty the modal without changing its attributes.
+    if (ref) clearProductLocation();
     activeProduct = undefined;
     closingProduct = false;
     restoreProductSearch();
-  }).observe(productModal, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+  }).observe(productModal, {
+    childList: true,
+    attributes: true,
+    attributeFilter: ['class', 'style', 'hidden'],
+  });
 
   window.addEventListener('popstate', followProductLink);
   window.addEventListener('hashchange', followProductLink);
