@@ -15,21 +15,23 @@
   const promotions = window.QUICK_DATA.promotions || {};
   const monthlyPromotions = window.QUICK_DATA.monthlyPromotions || {};
   const volumePromotions = window.QUICK_DATA.volumePromotions || {};
-  const campaigns = { tools: promotions, monthly: monthlyPromotions, volume: volumePromotions };
+  const campaigns = { tools: promotions, monthly: monthlyPromotions, volume: volumePromotions, sortidos: window.QUICK_DATA.sortidosPromotions || {} };
   function activeCampaign() {
     if (catalogueScope) return catalogueScope.campaign;
     const query = input.value;
     if (QuickSearch.monthlyPromotionQuery(query)) return 'monthly';
     if (QuickSearch.toolsPromotionQuery(query)) return 'tools';
     if (QuickSearch.volumePromotionQuery(query)) return 'volume';
+    if (/sortidos/i.test(query) && /promo/i.test(query)) return 'sortidos';
   }
 
   const campaignTitles = {
     monthly: 'Promoções de dezembro',
     tools: 'Promoções de ferramentas',
     volume: 'Promoções de Volume',
+    sortidos: 'Sortidos em promoção',
   };
-  const campaignOrder = ['monthly', 'tools', 'volume'];
+  const campaignOrder = ['monthly', 'tools', 'volume', 'sortidos'];
 
   function offerFor(campaign, ref) {
     if (campaign !== 'tools') return campaigns[campaign][ref];
