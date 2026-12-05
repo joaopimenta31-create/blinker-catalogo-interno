@@ -425,7 +425,25 @@
     } catch (error) {
       if (signal.aborted) return;
       console.warn('Erro ao abrir imagem do catálogo:', error);
-      message.textContent = 'Não foi possível carregar a imagem. Fecha e tenta novamente.';
+      try {
+        const fallback = make('img');
+        fallback.alt = description;
+        fallback.src = path;
+        await fallback.decode();
+        if (signal.aborted) return;
+        const sparco = sparcoLabels(path);
+        const labels = sparco || await cataloguePrices.labels(path, fallback.naturalWidth, fallback.naturalHeight).catch(() => null);
+        if (signal.aborted) return;
+        if (labels) {
+          const sheet = make('div', sparco ? 'rq-sparco-sheet' : 'rq-catalogue-sheet');
+          sheet.append(fallback, labels);
+          frame.replaceChildren(sheet);
+        } else frame.replaceChildren(fallback);
+        zoom.disabled = false;
+        message.textContent = 'Imagem normal · alta resolução indisponível.';
+      } catch {
+        if (!signal.aborted) message.textContent = 'Não foi possível carregar a imagem. Fecha e tenta novamente.';
+      }
     }
   }
   window.openBlinkerImage = openImage;
