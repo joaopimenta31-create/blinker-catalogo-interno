@@ -47,8 +47,14 @@
     for (const [ref, price, x, y, size] of positions) {
       const text = document.createElementNS(overlay.namespaceURI, 'text');
       const tip = document.createElementNS(overlay.namespaceURI, 'title');
-      tip.textContent = ref + ' · ' + price + ' €';
-      text.append(tip, document.createTextNode(price + ' €'));
+      const tariffRow = page.rows?.find(row => String(row[0]) === String(ref));
+      const pack = tariffRow ? String(tariffRow[4] ?? '').trim().replace(/\s*\/\s*/g, '/') || '1' : null;
+      const amounts = pack === null ? null : packagingPrices(tariffRow[2], pack);
+      const formatted = amounts && typeof amounts !== 'string'
+        ? [...amounts.children].map(option => option.textContent).join(' / ')
+        : null;
+      tip.textContent = ref + ' · ' + (formatted || price + ' € · PVP unitário');
+      text.append(tip, document.createTextNode(formatted || price + ' € / un.'));
       text.setAttribute('x', x);
       text.setAttribute('y', y * pageHeight / 10000);
       text.setAttribute('font-size', size);
