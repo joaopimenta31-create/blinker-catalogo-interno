@@ -603,20 +603,93 @@
     });
   }
 
-  function openProduct(product) {
-    input.blur();
-    detail(product[0]);
-    const offer = promotionPrice(String(product[0]), true);
-    if (offer) document.querySelector('#modal .dialog h3')?.after(offer);
-    else {
-      const heading = document.querySelector('#modal .dialog h3');
-      if (heading) {
-        const amount = make('div', 'rq-price', 'PVP por embalagem · a consultar tarifa…');
-        heading.after(amount);
-        applyTariff(amount, product[0]);
-      }
+  const productHashPrefix = '#ficha/';
+  const closeLegacyProduct = closeModal;
+  let activeProduct, returnToResults, productLinkNotice, closingProduct;
+
+  function referenceFromHash(hash) {
+    if (!hash.startsWith(productHashPrefix)) return undefined;
+    try {
+      return decodeURIComponent(hash.slice(productHashPrefix.length));
+    } catch {
+      return '';
     }
   }
+
+  function showProduct(product) {
+    input.blur();
+    detail(product[0]);
+    const heading = document.querySelector('#modal .dialog h3');
+    if (!heading) return;
+    const offer = promotionPrice(String(product[0]), true);
+    if (offer) heading.after(offer);
+    else {
+      const amount = make('div', 'rq-price', 'PVP por embalagem · a consultar tarifa…');
+      heading.after(amount);
+      applyTariff(amount, product[0]);
+    }
+    document.querySelector('#modal .dialog button')?.focus({ preventScroll: true });
+  }
+
+  function followProductLink() {
+    const ref = referenceFromHash(location.hash);
+    if (ref === activeProduct && ref !== undefined) return;
+    productLinkNotice?.remove();
+    productLinkNotice = undefined;
+    if (ref === undefined) {
+      if (activeProduct === undefined) return;
+      activeProduct = undefined;
+      closingProduct = false;
+      closeLegacyProduct();
+      if (returnToResults) {
+        const { trigger, x, y } = returnToResults;
+        if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+        else input.focus({ preventScroll: true });
+        window.scrollTo(x, y);
+      }
+      return;
+    }
+
+    const product = PRODUCTS.find(row => String(row[0]) === ref);
+    if (product) {
+      activeProduct = ref;
+      showProduct(product);
+      return;
+    }
+    if (activeProduct !== undefined) closeLegacyProduct();
+    activeProduct = undefined;
+    productLinkNotice = make('p', 'rq-notice', 'A referência desta ligação não foi encontrada.');
+    productLinkNotice.setAttribute('role', 'status');
+    bar.after(productLinkNotice);
+  }
+
+  function openProduct(product, trigger = document.activeElement) {
+    const ref = String(product[0]);
+    if (ref === activeProduct) return;
+    returnToResults = { trigger, x: window.scrollX, y: window.scrollY };
+    history.pushState({ ...history.state, blinkerProduct: true }, '', productHashPrefix + encodeURIComponent(ref));
+    followProductLink();
+  }
+
+  window.closeModal = (...args) => {
+    if (activeProduct === undefined) return closeLegacyProduct(...args);
+    if (closingProduct) return;
+    if (history.state?.blinkerProduct) {
+      closingProduct = true;
+      history.back();
+    } else {
+      history.replaceState(history.state, '', location.pathname + location.search);
+      followProductLink();
+    }
+  };
+  window.addEventListener('popstate', followProductLink);
+  window.addEventListener('hashchange', followProductLink);
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || activeProduct === undefined || viewer.open || leafletDialog.open) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    window.closeModal();
+  }, true);
 
   function productSources(ref) {
     const sources = make('div', 'rq-product-sources');
@@ -640,10 +713,11 @@
     const ref = String(product[0]);
     const item = make('li');
     const link = make('a', 'rq-name', product[1]);
-    link.href = '#ficha/' + encodeURIComponent(ref);
+    link.href = productHashPrefix + encodeURIComponent(ref);
     link.onclick = event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
-      openProduct(product);
+      openProduct(product, link);
     };
     const reference = make('span', 'rq-ref', ref);
     const offer = promotionPrice(ref);
@@ -1038,5 +1112,6 @@
   requestAnimationFrame(() => setTimeout(() => {
     search = QuickSearch.createSearch(BlinkSearch, PRODUCTS, window.QUICK_DATA);
     restart();
+    followProductLink();
   }, 0));
 })();
