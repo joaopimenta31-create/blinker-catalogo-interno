@@ -631,6 +631,20 @@
     document.querySelector('#modal .dialog button')?.focus({ preventScroll: true });
   }
 
+  function restoreProductSearch() {
+    if (!returnToResults) return;
+    const { trigger, x, y } = returnToResults;
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    else input.focus({ preventScroll: true });
+    window.scrollTo(x, y);
+  }
+
+  function clearProductLocation() {
+    const state = { ...history.state };
+    delete state.blinkerProduct;
+    history.replaceState(state, '', location.pathname + location.search);
+  }
+
   function followProductLink() {
     const ref = referenceFromHash(location.hash);
     if (ref === activeProduct && ref !== undefined) return;
@@ -641,12 +655,7 @@
       activeProduct = undefined;
       closingProduct = false;
       closeLegacyProduct();
-      if (returnToResults) {
-        const { trigger, x, y } = returnToResults;
-        if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-        else input.focus({ preventScroll: true });
-        window.scrollTo(x, y);
-      }
+      restoreProductSearch();
       return;
     }
 
@@ -678,10 +687,27 @@
       closingProduct = true;
       history.back();
     } else {
-      history.replaceState(history.state, '', location.pathname + location.search);
+      clearProductLocation();
       followProductLink();
     }
   };
+  const productModal = document.getElementById('modal');
+  productModal.addEventListener('click', event => {
+    if (activeProduct === undefined) return;
+    if (event.target !== productModal && !event.target.closest('button[onclick="closeModal()"]')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    window.closeModal();
+  }, true);
+  new MutationObserver(() => {
+    if (activeProduct === undefined || productModal.getClientRects().length) return;
+    // The original catalogue can also dismiss the product from its own controls.
+    if (referenceFromHash(location.hash) === activeProduct) clearProductLocation();
+    activeProduct = undefined;
+    closingProduct = false;
+    restoreProductSearch();
+  }).observe(productModal, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+
   window.addEventListener('popstate', followProductLink);
   window.addEventListener('hashchange', followProductLink);
   document.addEventListener('keydown', event => {
