@@ -65,7 +65,7 @@
       if (!offer) return [];
       const tiers = promotionTiers(campaign, offer);
       if (tiers.every(tier => tier.quantity != null)) tiers.sort((a, b) => a.quantity - b.quantity);
-      return [{ campaign, contents: offer.contents, page: offer.page, tiers }];
+      return [{ campaign, contents: offer.contents, pages: offer.pages ?? (offer.page ? [offer.page] : []), tiers }];
     });
   }
 
@@ -585,7 +585,7 @@
     price.append(normal);
     applyTariff(normal, ref);
 
-    for (const { campaign, tiers: priceTiers, contents, page } of offers) {
+    for (const { campaign, tiers: priceTiers, contents, pages } of offers) {
       const group = make('div', 'rq-promotion-group');
       if (offers.length > 1) group.append(make('strong', 'rq-promotion-campaign', campaignTitles[campaign]));
       const tiers = make('ul', 'rq-promotion-tiers');
@@ -608,8 +608,10 @@
       if (contents && (campaign === 'volume' || inSheet)) {
         group.append(make('p', 'rq-promotion-condition', contents));
       }
-      const leafletControl = promotionPageControl(campaign, page, ref);
-      if (leafletControl) group.append(leafletControl);
+      for (const page of pages.length ? pages : [undefined]) {
+        const leafletControl = promotionPageControl(campaign, page, ref);
+        if (leafletControl) group.append(leafletControl);
+      }
       price.append(group);
     }
     return price;

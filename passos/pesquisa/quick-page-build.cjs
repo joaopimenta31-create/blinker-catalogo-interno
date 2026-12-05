@@ -217,21 +217,44 @@ function emit(name, content) {
 const leafletFiles = [
   ['tools', 'ferramentas-dezembro-2026', 'BLINKER_TOOLS_PROMOTION_2026_12_KEY', 14],
   ['monthly', 'promocoes-dezembro-2026', 'BLINKER_MONTHLY_PROMOTION_PDF_KEY', 26],
-  ['volume', 'promocoes-volume', 'BLINKER_VOLUME_PROMOTION_PDF_KEY'],
-  ['sortidos', 'sortidos-em-promocao', 'BLINKER_SORTIDOS_PROMOTION_PDF_KEY'],
+  ['volume', 'promocoes-volume', 'BLINKER_VOLUME_PROMOTION_PDF_KEY', 6, brands.volumePromotions],
+  ['sortidos', 'sortidos-em-promocao', 'BLINKER_SORTIDOS_PROMOTION_PDF_KEY', 43, brands.sortidosPromotions],
 ];
 brands.promotionLeaflets = {};
 if (process.env.VERCEL_ENV === 'production') {
   const directory = path.join(output, 'assets', 'promocoes');
-  for (const [campaign, name, keyName, pages] of leafletFiles) {
+  const encryptedDirectory = path.join(root, 'recursos', 'promocoes');
+  const encryptedFiles = fs.readdirSync(encryptedDirectory);
+  function decrypt(encrypted, key) {
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, encrypted.subarray(0, 12));
+    decipher.setAuthTag(encrypted.subarray(12, 28));
+    return Buffer.concat([decipher.update(encrypted.subarray(28)), decipher.final()]);
+  }
+  for (const [campaign, name, keyName, pages, offers] of leafletFiles) {
     const key = process.env[keyName];
-    const file = path.join(root, 'recursos', 'promocoes', name + '.pdf.enc');
     if (!key && campaign !== 'tools') continue;
     assert(/^[0-9a-f]{64}$/i.test(key ?? ''), 'Chave de folheto inválida: ' + campaign);
-    const encrypted = fs.readFileSync(file);
-    const decipher = crypto.createDecipheriv('aes-256-gcm', Buffer.from(key, 'hex'), encrypted.subarray(0, 12));
-    decipher.setAuthTag(encrypted.subarray(12, 28));
-    const data = Buffer.concat([decipher.update(encrypted.subarray(28)), decipher.final()]);
+    const rawKey = Buffer.from(key, 'hex');
+    const filename = name + '.pdf.enc';
+    const parts = encryptedFiles.includes(filename) ? [filename]
+      : encryptedFiles.filter(file => file.startsWith(filename + '.')).sort();
+    assert(parts.length && (parts[0] === filename
+      || parts.every((file, i) => file === filename + '.' + String(i).padStart(3, '0'))),
+    'Partes do folheto em falta: ' + campaign);
+    const encrypted = Buffer.concat(parts.map(file => readBinary(file)));
+    const data = decrypt(encrypted, rawKey);
+    function readBinary(file) {
+      return fs.readFileSync(path.join(encryptedDirectory, file));
+    }
+    if (offers) {
+      const byRef = JSON.parse(decrypt(readBinary(name + '.pages.enc'), rawKey).toString('utf8'));
+      for (const [ref, offer] of Object.entries(offers)) {
+        const matches = [byRef[ref]].flat();
+        assert(matches.length && matches.every(page => Number.isSafeInteger(page) && page > 0 && page <= pages),
+          'Página promocional em falta: ' + campaign + ' / ' + ref);
+        offer.pages = [...new Set(matches)].sort((a, b) => a - b);
+      }
+    }
     assert.equal(data.subarray(0, 5).toString('ascii'), '%PDF-', 'Folheto inválido: ' + campaign);
     fs.mkdirSync(directory, { recursive: true });
     fs.writeFileSync(path.join(directory, name + '.pdf'), data);
