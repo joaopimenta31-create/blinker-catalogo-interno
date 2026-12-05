@@ -508,7 +508,8 @@
   function promotionPrice(ref, normalPrice, inSheet = false) {
     const active = activeCampaign();
     const offers = [];
-    for (const campaign of active ? [active] : campaignOrder) {
+    const orderedCampaigns = active ? [active, ...campaignOrder.filter(campaign => campaign !== active)] : campaignOrder;
+    for (const campaign of orderedCampaigns) {
       const offer = offerFor(campaign, ref);
       if (offer) offers.push({ campaign, ...offer });
     }
