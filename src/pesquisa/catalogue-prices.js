@@ -113,6 +113,8 @@
   const currency = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' });
   const units = new Intl.NumberFormat('pt-PT');
   function packagingPrices(price, pack) {
+    price = String(price ?? '').trim();
+    pack = String(pack ?? '').trim().replace(/\s*\/\s*/g, '/');
     if (!/^\d+(?:,\d+)?$/.test(price || '')) return 'Sob consulta';
     if (!/^[1-9]\d*(?:\/[1-9]\d*)*$/.test(pack || '')) return 'Embalagem sob consulta';
 
@@ -120,6 +122,7 @@
     const scale = 10n ** BigInt(fraction.length);
     const unitPrice = BigInt(whole + fraction);
     const quantities = [...new Set(pack.split('/').map(Number))].sort((a, b) => a - b);
+    if (!quantities.every(Number.isSafeInteger)) return 'Embalagem sob consulta';
     const list = document.createElement('ul');
     list.className = 'rq-catalogue-pack-prices';
     quantities.forEach((quantity, index) => {
@@ -137,7 +140,7 @@
   }
 
   function paintTable(page) {
-    const byPackaging = Boolean(page.smallMaterial);
+    const byPackaging = true;
     table.querySelector('thead th:last-child').hidden = byPackaging;
     function formatRows(rows) {
       return (rows || []).map(([ref, description, price, , pack]) => {
@@ -167,7 +170,7 @@
     }
     const rows = formatRows(page.rows);
     const models = page.slug === 'calcado-sparco' ? window.QUICK_DATA.sparcoPrices.pages[page.number] : undefined;
-    for (const [code, , , prices] of models || []) rows.push([code, prices.join(' / '), '—', '—']);
+    for (const [code, , , prices] of models || []) rows.push([code, prices.join(' / '), '—']);
     const rendered = [];
     appendGroup(rendered, '', rows);
     appendGroup(rendered, 'Família + sufixo · confirma a variante na página', formatRows(page.candidates));
