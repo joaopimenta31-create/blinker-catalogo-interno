@@ -119,6 +119,20 @@ for (const { slug, meta, pages } of catalogues) {
 }
 brands.catalogueSources = { names: catalogueNames, refs: cataloguePagesByRef };
 
+// Regression: every accepted catalogue/reference pair must remain discoverable.
+for (const [catalogueId, [slug]] of catalogueNames.entries()) {
+  const catalogue = catalogues.find(entry => entry.slug === slug);
+  for (const { page, references = [], reference_method: method } of catalogue.pages) {
+    if (method === 'rejected_misattribution') continue;
+    for (const ref of new Set(references)) {
+      const entries = cataloguePagesByRef[ref] || [];
+      assert.equal(entries.filter(([id]) => id === catalogueId).length, 1,
+        'Associação de catálogo ausente ou duplicada: ' + ref + ' / ' + slug + ' p. ' + page);
+    }
+  }
+}
+
+
 const industrial = catalogues.find(({ slug }) => slug === 'veiculos-industriais');
 const industrialHeadings = new Map();
 for (const { title, references = [] } of industrial?.pages || []) {
