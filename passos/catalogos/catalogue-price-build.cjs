@@ -47,8 +47,52 @@ function catalogueLayouts() {
   return urls;
 }
 
+function patchThumbnails(reader) {
+  function replace(before, after) {
+    assert.equal(reader.split(before).length, 2, 'Controlos das miniaturas em falta');
+    reader = reader.replace(before, () => after);
+  }
+
+  replace('function filter(){', `let hasCatalogueQuery = false;
+function filter(){
+  hasCatalogueQuery = Boolean($('catalog-search').value.trim());
+`);
+  replace('function paint(){', `const thumbnailPageSize = 12;
+function thumbnailPages() {
+  return hasCatalogueQuery ? results : data.pages;
+}
+function selectedThumbnailGroup() {
+  const index = thumbnailPages().indexOf(results[position]);
+  return Math.floor(Math.max(0, index) / thumbnailPageSize);
+}
+function selectThumbnail(page) {
+  if (!results.includes(page)) {
+    $('catalog-section').value = '';
+    fillSubsections();
+    results = data.pages;
+  }
+  position = results.indexOf(page);
+  paint();
+  $('catalog-reader').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+function paint(){
+  const pages = thumbnailPages();
+  const firstThumbnail = group * thumbnailPageSize;
+  const nextThumbnail = firstThumbnail + thumbnailPageSize;
+`);
+  replace('position=0;group=0;paint()', 'position=0;group=selectedThumbnailGroup();paint()');
+  replace('results.slice(group*12,(group+1)*12)', 'pages.slice(firstThumbnail, nextThumbnail)');
+  replace("position=results.indexOf(p);paint();$('catalog-reader').scrollIntoView({behavior:'smooth',block:'start'})",
+    'selectThumbnail(p)');
+  replace("(group+1)*12>=total", 'nextThumbnail >= pages.length');
+  replace("total?'Miniaturas '+(group*12+1)+'–'+Math.min((group+1)*12,total)+' de '+total",
+    "pages.length?'Miniaturas '+(firstThumbnail+1)+'–'+Math.min(nextThumbnail,pages.length)+' de '+pages.length");
+  assert.equal(reader.split('Math.floor(position/12)').length, 4);
+  return reader.replaceAll('Math.floor(position/12)', 'selectedThumbnailGroup()');
+}
+
 function patchReader() {
-  let reader = fs.readFileSync(readerFile, 'utf8');
+  let reader = patchThumbnails(fs.readFileSync(readerFile, 'utf8'));
   const start = "const matched=selected.references.map(ref=>prices.get(ref)).filter(Boolean);";
   const end = "$('catalog-price-table').hidden=!matched.length";
   assert.equal(reader.split(start).length, 2, 'Tabela de PVP do leitor em falta');
@@ -71,7 +115,9 @@ function patchReader() {
   const original = '<th scope="col">Referência</th><th scope="col">Descrição</th><th scope="col">Preço</th><th scope="col">Embalagem</th></tr></thead><tbody id="catalog-prices">';
   const columns = '<th scope="col">Referência</th><th scope="col">PVP sem IVA</th><th scope="col">Descrição</th></tr></thead><tbody id="catalog-prices">';
   assert(index.includes(original), 'Colunas da tabela de PVP em falta');
-  fs.writeFileSync(indexFile, index.replace(original, columns)
+  const brand = '<label>Marca<select aria-label="Marca do catálogo"><option>Blinker</option></select></label>';
+  assert.equal(index.split(brand).length, 2, 'Seletor de marca do catálogo em falta');
+  fs.writeFileSync(indexFile, index.replace(brand, '').replace(original, columns)
     .replace(/catalog\.js\?v=[a-f0-9]+/, 'catalog.js?v=' + digest(reader)));
 }
 
