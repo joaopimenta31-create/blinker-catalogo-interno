@@ -218,5 +218,5 @@
     paintLabels();
   });
 
-  window.BlinkerCataloguePrices = { labels, tableFor, label, smallMaterialPrices };
+  window.BlinkerCataloguePrices = { labels, tableFor, label, smallMaterialPrices, packagingPrices };
 })();
