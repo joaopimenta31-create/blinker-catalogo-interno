@@ -114,7 +114,7 @@
   const units = new Intl.NumberFormat('pt-PT');
   function packagingPrices(price, pack) {
     price = String(price ?? '').trim();
-    pack = String(pack ?? '').trim().replace(/\s*\/\s*/g, '/');
+    pack = String(pack ?? '').trim().replace(/\s*\/\s*/g, '/') || '1';
     if (!/^\d+(?:,\d+)?$/.test(price || '')) return 'Sob consulta';
     if (!/^[1-9]\d*(?:\/[1-9]\d*)*$/.test(pack || '')) return 'Embalagem sob consulta';
 
