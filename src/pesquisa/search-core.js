@@ -38,6 +38,7 @@
     const promotions = brands.promotions || {};
     const monthlyPromotions = brands.monthlyPromotions || {};
     const volumePromotions = brands.volumePromotions || {};
+    const sortidosPromotions = brands.sortidosPromotions || {};
     const references = new Set(index.map(entry => entry.ref));
     const isWahlen = entry => wahlen.has(String(entry.p[0])) || entry.name.search(wahlenPattern) >= 0;
 
@@ -149,10 +150,11 @@
         const monthly = decemberWords.test(text);
         const tools = toolsWords.test(text);
         const volume = volumeWords.test(text);
+        const sortidos = /^(?:de\s+)?sortidos$/.test(text);
         const campaigns = monthly ? [monthlyPromotions] : tools ? [promotions]
-          : volume ? [volumePromotions] : [monthlyPromotions, promotions, volumePromotions];
+          : volume ? [volumePromotions] : sortidos ? [sortidosPromotions] : [monthlyPromotions, promotions, volumePromotions, sortidosPromotions];
         entries = entries.filter(entry => campaigns.some(campaign => Object.hasOwn(campaign, entry.p[0])));
-        if (monthly || tools || volume || /^(?:produtos|artigos)$/.test(text)) text = '';
+        if (monthly || tools || volume || sortidos || /^(?:produtos|artigos)$/.test(text)) text = '';
       }
       if (hourtecPattern.test(text)) {
         branded = true;
