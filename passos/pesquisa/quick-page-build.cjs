@@ -68,7 +68,7 @@ for (const [ref, page, prices, name, contents] of monthlyRows) {
       const quantity = printed.quantities[index];
       const unit = printed.units?.[index] ?? 'unit';
       const size = quantity + (quantity === 1 ? ' unidade' : ' unidades');
-      return [cents, condition || (unit === 'pack' ? 'Pack de ' + size : 'Compra de ' + size), unit];
+      return [cents, condition || (unit === 'pack' ? 'Pack de ' + size : 'Compra de ' + size), unit, quantity];
     })
     : prices;
   const pack = /^pack\b/i.test(name || '') || (page === 14 && ref === '7001250');

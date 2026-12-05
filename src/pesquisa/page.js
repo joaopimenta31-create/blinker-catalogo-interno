@@ -39,13 +39,42 @@
     if (price != null) return { prices: [[Math.round(price * 100), '']] };
   }
 
-  function displayedPrice(product) {
+  function offerQuantity(condition) {
+    const match = condition.match(/^(?:na compra de\s+|compra de\s+|a partir de\s+|mín(?:imo)?\.?\s*(?:de\s+)?)?(\d+)\s*(?:unidades?\b|uni?d?s?\.?\s*$|un\.?\s*$|$)/i);
+    const quantity = Number(match?.[1]);
+    return Number.isSafeInteger(quantity) && quantity > 0 ? quantity : undefined;
+  }
+
+  function promotionTiers(campaign, offer) {
+    return offer.prices.map(([cents, condition, unit, printedQuantity]) => {
+      const pack = unit === 'pack' || (!unit && (offer.pack || campaign === 'sortidos'));
+      const perUnit = unit === 'unit' || campaign === 'volume';
+      const quantity = printedQuantity ?? (perUnit ? offerQuantity(condition) : undefined);
+      const total = cents && (pack || (perUnit && quantity))
+        ? cents * (perUnit && !pack ? quantity : 1)
+        : undefined;
+      return { cents, condition, pack, perUnit, quantity, total };
+    });
+  }
+
+  function productOffers(ref) {
     const active = activeCampaign();
-    for (const campaign of active ? [active] : campaignOrder) {
-      const offer = offerFor(campaign, product[0]);
-      if (offer) return offer.prices[0][0] / 100;
-    }
-    return product[2];
+    const ordered = active ? [active, ...campaignOrder.filter(campaign => campaign !== active)] : campaignOrder;
+    return ordered.flatMap(campaign => {
+      const offer = offerFor(campaign, ref);
+      if (!offer) return [];
+      const tiers = promotionTiers(campaign, offer);
+      if (tiers.every(tier => tier.quantity != null)) tiers.sort((a, b) => a.quantity - b.quantity);
+      return [{ campaign, contents: offer.contents, tiers }];
+    });
+  }
+
+  function displayedPrice(product) {
+    const ref = String(product[0]);
+    const [offer] = productOffers(ref);
+    if (offer) return offer.tiers[0].total;
+    const amounts = regularAmounts(ref);
+    return Array.isArray(amounts) ? amounts[0].totalCents : undefined;
   }
   let search, found, selected = [], openStep, shown = pageSize, timer;
   const catalogued = window.QUICK_DATA.sections;
@@ -507,14 +536,8 @@
     return button;
   }
 
-  function promotionPrice(ref, normalPrice, inSheet = false) {
-    const active = activeCampaign();
-    const offers = [];
-    const orderedCampaigns = active ? [active, ...campaignOrder.filter(campaign => campaign !== active)] : campaignOrder;
-    for (const campaign of orderedCampaigns) {
-      const offer = offerFor(campaign, ref);
-      if (offer) offers.push({ campaign, ...offer });
-    }
+  function promotionPrice(ref, inSheet = false) {
+    const offers = productOffers(ref);
     if (!offers.length) return null;
 
     const price = make('div', 'rq-price rq-price-promotion');
@@ -522,21 +545,24 @@
     if (inSheet) header.append(make('span', 'rq-promotion-label', 'Em promoção'));
     header.append(make('span', 'rq-promotion-tax', 'IVA não indicado no folheto'));
     price.append(header);
-    price.append(make('p', 'rq-promotion-list-price',
-      Number.isFinite(normalPrice) ? 'PVP sem IVA · ' + euros.format(normalPrice) : 'PVP sob consulta'));
+    const normal = make('div', 'rq-promotion-list-price', 'A consultar PVP por embalagem…');
+    price.append(normal);
+    applyTariff(normal, ref);
 
-    for (const { campaign, prices, contents, pack } of offers) {
+    for (const { campaign, tiers: priceTiers, contents } of offers) {
       const group = make('div', 'rq-promotion-group');
       if (offers.length > 1) group.append(make('strong', 'rq-promotion-campaign', campaignTitles[campaign]));
       const tiers = make('ul', 'rq-promotion-tiers');
-      for (const [cents, condition, unit] of prices) {
+      for (const { cents, condition, perUnit, pack, quantity, total } of priceTiers) {
         const tier = make('li', 'rq-promotion-tier');
         const amount = make('div', 'rq-promotion-value');
-        amount.append(make('strong', 'rq-promotion-amount', cents ? euros.format(cents / 100) : 'Oferta'));
-        if (cents && (campaign === 'volume' || unit === 'unit')) {
-          amount.append(make('span', 'rq-promotion-basis', 'por unidade'));
-        } else if (cents && (pack || unit === 'pack')) {
-          amount.append(make('span', 'rq-promotion-basis', 'por pack'));
+        amount.append(make('strong', 'rq-promotion-amount', cents ? euros.format((total ?? cents) / 100) : 'Oferta'));
+        if (cents && pack) {
+          amount.append(make('span', 'rq-promotion-basis', 'por pack' + (quantity ? ' de ' + quantity + ' un.' : '')));
+        } else if (total != null && quantity) {
+          amount.append(make('span', 'rq-promotion-basis', quantity + ' un. · ' + euros.format(cents / 100) + '/un.'));
+        } else if (cents) {
+          amount.append(make('span', 'rq-promotion-basis', perUnit ? 'por unidade · total sob consulta' : 'quantidade sob consulta'));
         }
         tier.append(amount);
         if (condition) tier.append(make('span', 'rq-promotion-condition', condition));
@@ -551,13 +577,18 @@
     return price;
   }
 
-  let tariffPromise;
+  let tariffPromise, loadedTariff;
   function tariffRows() {
     return tariffPromise ||= fetch('/data/prices-2026-11-11.json', {credentials: 'same-origin'})
       .then(response => { if (!response.ok) throw new Error('Tarifa indisponível'); return response.json(); })
-      .then(data => new Map(data.rows.map(row => [String(row[0]), row])))
+      .then(data => loadedTariff = new Map(data.rows.map(row => [String(row[0]), row])))
       .catch(() => { tariffPromise = undefined; return null; });
   }
+  function regularAmounts(ref) {
+    const row = loadedTariff?.get(String(ref));
+    return row && cataloguePrices.packagingAmounts(row[2], row[4]);
+  }
+
   function applyTariff(node, ref) {
     tariffRows().then(rows => {
       if (!node.isConnected) return;
@@ -566,7 +597,7 @@
         node.textContent = rows ? 'Sob consulta' : 'Embalagem sob consulta';
         return;
       }
-      const prices = cataloguePrices.packagingPrices(row[2], row[4]);
+      const prices = cataloguePrices.packagingPrices(row[2], row[4], true);
       node.replaceChildren(prices);
       if (typeof prices !== 'string') node.prepend(make('span', 'rq-promotion-list-price', cataloguePrices.label));
     });
@@ -575,7 +606,7 @@
   function openProduct(product) {
     input.blur();
     detail(product[0]);
-    const offer = promotionPrice(String(product[0]), product[2], true);
+    const offer = promotionPrice(String(product[0]), true);
     if (offer) document.querySelector('#modal .dialog h3')?.after(offer);
     else {
       const heading = document.querySelector('#modal .dialog h3');
@@ -615,7 +646,7 @@
       openProduct(product);
     };
     const reference = make('span', 'rq-ref', ref);
-    const offer = promotionPrice(ref, product[2]);
+    const offer = promotionPrice(ref);
     const price = offer || make('div', 'rq-price', 'A consultar PVP por embalagem…');
     if (!offer) applyTariff(price, ref);
     const heading = make('div', 'rq-result-heading');
@@ -678,7 +709,14 @@
     input.focus();
   }
 
+  let sortingTariff;
   function render() {
+    if (found?.results.length && !loadedTariff && !sortingTariff && ['low', 'high'].includes(sort.value)) {
+      sortingTariff = tariffRows().then(rows => {
+        sortingTariff = undefined;
+        if (rows && ['low', 'high'].includes(sort.value)) render();
+      });
+    }
     const asked = input.value.trim();
     const leafletUrl = leafletUrls[activeCampaign()];
     leaflet.hidden = !leafletUrl;

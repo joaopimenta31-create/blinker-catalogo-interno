@@ -118,7 +118,7 @@
 
   const currency = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' });
   const units = new Intl.NumberFormat('pt-PT');
-  function packagingPrices(price, pack) {
+  function packagingAmounts(price, pack) {
     price = String(price ?? '').trim();
     pack = String(pack ?? '').trim().replace(/\s*\/\s*/g, '/');
     if (!/^\d+(?:,\d+)?$/.test(price || '')) return 'Sob consulta';
@@ -129,17 +129,34 @@
     const unitPrice = BigInt(whole + fraction);
     const quantities = [...new Set(pack.split('/').map(Number))].sort((a, b) => a - b);
     if (!quantities.every(Number.isSafeInteger)) return 'Embalagem sob consulta';
+    return quantities.map(quantity => ({
+      quantity,
+      totalCents: Number((unitPrice * BigInt(quantity) * 100n + scale / 2n) / scale),
+      unitPrice: Number(price.replace(',', '.')),
+      fractionDigits: fraction.length,
+    }));
+  }
+
+  function packagingPrices(price, pack, showUnitPrice = false) {
+    const amounts = packagingAmounts(price, pack);
+    if (typeof amounts === 'string') return amounts;
     const list = document.createElement('ul');
     list.className = 'rq-catalogue-pack-prices';
-    quantities.forEach((quantity, index) => {
-      // Preserve the tariff precision and round only the total for the ordered quantity.
-      const totalCents = (unitPrice * BigInt(quantity) * 100n + scale / 2n) / scale;
+    amounts.forEach(({ quantity, totalCents, unitPrice, fractionDigits }, index) => {
       const option = document.createElement('li');
       const count = document.createElement('span');
-      count.textContent = units.format(quantity) + ' un.' + (index === 0 && quantities.length > 1 ? ' (mín.)' : '');
+      count.textContent = units.format(quantity) + ' un.' + (index === 0 && amounts.length > 1 ? ' (mín.)' : '');
       const amount = document.createElement('strong');
-      amount.textContent = currency.format(Number(totalCents) / 100);
-      option.append(count, amount);
+      amount.textContent = currency.format(totalCents / 100);
+      if (showUnitPrice) {
+        const unit = new Intl.NumberFormat('pt-PT', {
+          style: 'currency', currency: 'EUR', maximumFractionDigits: Math.max(2, Math.min(20, fractionDigits)),
+        });
+        count.textContent += ' · ' + unit.format(unitPrice) + '/un.';
+        option.append(amount, count);
+      } else {
+        option.append(count, amount);
+      }
       list.append(option);
     });
     return list;
@@ -213,5 +230,5 @@
     paintLabels();
   });
 
-  window.BlinkerCataloguePrices = { labels, tableFor, label, smallMaterialPrices, packagingPrices };
+  window.BlinkerCataloguePrices = { labels, tableFor, label, smallMaterialPrices, packagingPrices, packagingAmounts };
 })();
