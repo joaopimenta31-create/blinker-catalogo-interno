@@ -42,6 +42,7 @@ if (promotion) {
     assert(/^\d{5,}$/.test(ref) && Number.isSafeInteger(cents) && cents > 0, 'Preço promocional inválido: ' + ref);
   }
   brands.promotions = Object.fromEntries(promotionRows.map(([ref, cents]) => [ref, cents / 100]));
+  brands.toolsPromotionPages = Object.fromEntries(promotionRows.map(([ref, , page]) => [ref, page]));
 }
 
 const monthlyRows = JSON.parse(process.env.BLINKER_MONTHLY_PROMOTION_2026_12 || '[]');
@@ -72,7 +73,7 @@ for (const [ref, page, prices, name, contents] of monthlyRows) {
     })
     : prices;
   const pack = /^pack\b/i.test(name || '') || (page === 14 && ref === '7001250');
-  brands.monthlyPromotions[ref] = { prices: tiers, contents, pack };
+  brands.monthlyPromotions[ref] = { prices: tiers, contents, pack, page };
   if (name) monthlyProducts.push([ref, name, null, '', 'Pack']);
 }
 
@@ -212,6 +213,32 @@ function emit(name, content) {
   fs.writeFileSync(path.join(target, name), content);
   return 'pesquisa/' + name + '?v=' + hash(content);
 }
+// Campaign originals are decrypted only for the protected production build.
+const leafletFiles = [
+  ['tools', 'ferramentas-dezembro-2026', 'BLINKER_TOOLS_PROMOTION_2026_12_KEY', 14],
+  ['monthly', 'promocoes-dezembro-2026', 'BLINKER_MONTHLY_PROMOTION_PDF_KEY', 26],
+  ['volume', 'promocoes-volume', 'BLINKER_VOLUME_PROMOTION_PDF_KEY'],
+  ['sortidos', 'sortidos-em-promocao', 'BLINKER_SORTIDOS_PROMOTION_PDF_KEY'],
+];
+brands.promotionLeaflets = {};
+if (process.env.VERCEL_ENV === 'production') {
+  const directory = path.join(output, 'assets', 'promocoes');
+  for (const [campaign, name, keyName, pages] of leafletFiles) {
+    const key = process.env[keyName];
+    const file = path.join(root, 'recursos', 'promocoes', name + '.pdf.enc');
+    if (!key && campaign !== 'tools') continue;
+    assert(/^[0-9a-f]{64}$/i.test(key ?? ''), 'Chave de folheto inválida: ' + campaign);
+    const encrypted = fs.readFileSync(file);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', Buffer.from(key, 'hex'), encrypted.subarray(0, 12));
+    decipher.setAuthTag(encrypted.subarray(12, 28));
+    const data = Buffer.concat([decipher.update(encrypted.subarray(28)), decipher.final()]);
+    assert.equal(data.subarray(0, 5).toString('ascii'), '%PDF-', 'Folheto inválido: ' + campaign);
+    fs.mkdirSync(directory, { recursive: true });
+    fs.writeFileSync(path.join(directory, name + '.pdf'), data);
+    brands.promotionLeaflets[campaign] = { url: '/assets/promocoes/' + name + '.pdf', pages };
+  }
+}
+
 const dataUrl = emit('data.js', 'window.QUICK_DATA=' + JSON.stringify(brands) + ';\n'
   + 'for (const row of ' + JSON.stringify(monthlyProducts) + ') {\n'
   + '  if (!PRODUCTS.some(p => p[0] === row[0])) PRODUCTS.push(row);\n}\n');

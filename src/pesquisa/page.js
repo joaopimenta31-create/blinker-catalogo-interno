@@ -36,7 +36,7 @@
   function offerFor(campaign, ref) {
     if (campaign !== 'tools') return campaigns[campaign][ref];
     const price = promotions[ref];
-    if (price != null) return { prices: [[Math.round(price * 100), '']] };
+    if (price != null) return { prices: [[Math.round(price * 100), '']], page: window.QUICK_DATA.toolsPromotionPages?.[ref] };
   }
 
   function offerQuantity(condition) {
@@ -65,7 +65,7 @@
       if (!offer) return [];
       const tiers = promotionTiers(campaign, offer);
       if (tiers.every(tier => tier.quantity != null)) tiers.sort((a, b) => a.quantity - b.quantity);
-      return [{ campaign, contents: offer.contents, tiers }];
+      return [{ campaign, contents: offer.contents, page: offer.page, tiers }];
     });
   }
 
@@ -401,7 +401,7 @@
     return originalSources;
   }
 
-  async function openImage(path, description, promotedRef) {
+  async function openImage(path, description, promotedRef, promotionPage) {
     clearViewer();
     viewing = new AbortController();
     const { signal } = viewing;
@@ -420,7 +420,13 @@
     const image = make('img');
     image.alt = description;
     try {
-      if (match) {
+      if (promotionPage) {
+        const { renderPage } = await import(PDF_IMAGE_URL);
+        const blob = await renderPage(null, promotionPage.source, promotionPage.number, signal, promotedRef);
+        if (signal.aborted) return;
+        imageUrl = URL.createObjectURL(blob);
+        image.src = imageUrl;
+      } else if (match) {
         const [, slug, index] = match;
         const source = (await sources())[slug];
         const number = Number(index);
@@ -456,6 +462,17 @@
     } catch (error) {
       if (signal.aborted) return;
       console.warn('Erro ao abrir imagem do catálogo:', error);
+      if (promotionPage) {
+        message.textContent = 'Não foi possível carregar a página da promoção.';
+        if (promotionPage.original) {
+          const original = make('a', 'rq-leaflet', 'Abrir folheto original no Google Drive');
+          original.href = promotionPage.original;
+          original.target = '_blank';
+          original.rel = 'noopener noreferrer';
+          frame.replaceChildren(original);
+        }
+        return;
+      }
       try {
         const fallback = make('img');
         fallback.alt = description;
@@ -536,6 +553,25 @@
     return button;
   }
 
+  function promotionPageControl(campaign, page, ref) {
+    const source = window.QUICK_DATA.promotionLeaflets?.[campaign];
+    const original = leafletUrls[campaign];
+    if (source && Number.isSafeInteger(page) && page > 0 && (!source.pages || page <= source.pages)) {
+      const title = campaignTitles[campaign] + ' · pág. ' + page;
+      const button = control('rq-chat-source', 'Ver promoção · pág. ' + page);
+      button.setAttribute('aria-label', 'Ver promoção · ' + title);
+      button.onclick = () => openImage(source.url, title, ref, { source, number: page, original });
+      return button;
+    }
+    if (!original) return null;
+    const link = make('a', 'rq-chat-source', page ? 'Abrir folheto · pág. ' + page : 'Abrir folheto da promoção');
+    link.setAttribute('aria-label', campaignTitles[campaign] + (page ? ' · referência na pág. ' + page : ' · abrir folheto'));
+    link.href = original;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    return link;
+  }
+
   function promotionPrice(ref, inSheet = false) {
     const offers = productOffers(ref);
     if (!offers.length) return null;
@@ -549,7 +585,7 @@
     price.append(normal);
     applyTariff(normal, ref);
 
-    for (const { campaign, tiers: priceTiers, contents } of offers) {
+    for (const { campaign, tiers: priceTiers, contents, page } of offers) {
       const group = make('div', 'rq-promotion-group');
       if (offers.length > 1) group.append(make('strong', 'rq-promotion-campaign', campaignTitles[campaign]));
       const tiers = make('ul', 'rq-promotion-tiers');
@@ -572,6 +608,8 @@
       if (contents && (campaign === 'volume' || inSheet)) {
         group.append(make('p', 'rq-promotion-condition', contents));
       }
+      const leafletControl = promotionPageControl(campaign, page, ref);
+      if (leafletControl) group.append(leafletControl);
       price.append(group);
     }
     return price;
@@ -728,15 +766,6 @@
     for (const [id, page] of catalogueSources.refs[ref] || []) {
       const [slug, name] = catalogueSources.names[id];
       sources.append(showSource({ slug, name, page }));
-    }
-    for (const campaign of campaignOrder) {
-      const url = leafletUrls[campaign];
-      if (!url || !Object.hasOwn(campaigns[campaign], ref)) continue;
-      const link = make('a', 'rq-chat-source', campaignTitles[campaign] + ' · PDF');
-      link.href = url;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      sources.append(link);
     }
     return sources;
   }

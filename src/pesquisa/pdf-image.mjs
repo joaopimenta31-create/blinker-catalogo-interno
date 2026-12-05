@@ -62,29 +62,36 @@ export async function renderPage(slug, source, number, signal, promotedRef) {
   signal.addEventListener('abort', stop, { once: true });
   try {
     signal.throwIfAborted();
-    const initialData = await pdfRange(slug, source.bytes, 0, Math.min(rangeSize, source.bytes), loading.signal);
-    const range = new PDFDataRangeTransport(source.bytes, initialData);
-    let rejectRange;
-    const failed = new Promise((_, reject) => { rejectRange = reject; });
-    range.abort = () => loading.abort();
-    range.requestDataRange = (start, end) => {
-      pdfRange(slug, source.bytes, start, end, loading.signal)
-        .then(bytes => range.onDataRange(start, bytes))
-        .catch(error => { rangeError = error; rejectRange(error); });
-    };
+    let rejectLoad;
+    const failed = new Promise((_, reject) => { rejectLoad = reject; });
+    let transport;
+    if (source.url) {
+      transport = { url: source.url };
+    } else {
+      const initialData = await pdfRange(slug, source.bytes, 0, Math.min(rangeSize, source.bytes), loading.signal);
+      const range = new PDFDataRangeTransport(source.bytes, initialData);
+      range.abort = () => loading.abort();
+      range.requestDataRange = (start, end) => {
+        pdfRange(slug, source.bytes, start, end, loading.signal)
+          .then(bytes => range.onDataRange(start, bytes))
+          .catch(error => { rangeError = error; rejectLoad(error); });
+      };
+      transport = { range, rangeChunkSize: rangeSize };
+    }
+    signal.throwIfAborted();
     task = getDocument({
-      range, rangeChunkSize: rangeSize, disableStream: true, disableAutoFetch: true,
+      ...transport, disableStream: true, disableAutoFetch: true,
       cMapUrl: new URL('cmaps/', resources).href, cMapPacked: true,
       standardFontDataUrl: new URL('standard_fonts/', resources).href,
       wasmUrl: new URL('wasm/', resources).href,
       iccUrl: new URL('iccs/', resources).href,
     });
-    const abortTask = () => rejectRange(signal.reason);
+    const abortTask = () => rejectLoad(signal.reason);
     signal.addEventListener('abort', abortTask, { once: true });
     try {
       return await Promise.race([failed, (async () => {
         const pdf = await task.promise;
-        if (pdf.numPages !== source.pages) throw new Error('A edição do catálogo mudou.');
+        if (source.pages && pdf.numPages !== source.pages) throw new Error('A edição do catálogo mudou.');
         const page = await pdf.getPage(number);
         if (rangeError) throw rangeError;
         signal.throwIfAborted();
