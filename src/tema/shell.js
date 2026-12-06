@@ -41,7 +41,7 @@
   const paths = {
     catalogs: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
     search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 20 20',
-    cabula: 'M6 4h12v16l-6-4-6 4z',
+    recent: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM12 7v5l3 2',
     more: 'M4 7h16M4 12h16M4 17h16',
     back: 'M15 5l-7 7 7 7',
   };
@@ -82,7 +82,7 @@
     window.scrollTo(0, 0);
     input.focus();
   });
-  item('cabula', 'Acesso rápido', () => whenReady(() => window.BlinkerCabula.open()))
+  item('recent', 'Recentes', () => whenReady(() => window.BlinkerCabula.open('recent')))
     .setAttribute('aria-haspopup', 'dialog');
   const moreItem = item('more', 'Mais', () => whenReady(() => menu.showModal()));
   moreItem.setAttribute('aria-haspopup', 'dialog');
@@ -101,6 +101,15 @@
   const oldNav = main.querySelector(':scope>nav');
   oldNav.hidden = true;
   function populateMenu() {
+    for (const [view, label] of [['families', 'Famílias'], ['favorites', 'Favoritos']]) {
+      const entry = control('', label);
+      entry.setAttribute('aria-haspopup', 'dialog');
+      entry.onclick = () => {
+        menu.close();
+        window.BlinkerCabula.open(view);
+      };
+      list.append(entry);
+    }
     const replaced = ['Produtos', 'Catálogos visuais', '1HOURTEC'];
     const proposal = [...document.querySelectorAll('button')]
       .find(button => /^Proposta \(\d+\)$/.test(button.textContent));

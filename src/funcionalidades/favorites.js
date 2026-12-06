@@ -10,7 +10,8 @@
   const products = new Map(PRODUCTS.map(product => [String(product[0]), product]));
   const saved = {};
   let persistent = true;
-  let view = 'favorites';
+  const titles = { recent: 'Recentes', families: 'Famílias', favorites: 'Favoritos' };
+  let view = 'recent';
   let search;
 
   function read(name) {
@@ -55,27 +56,15 @@
   const dialog = make('dialog', '', 'favorites-dialog');
   dialog.setAttribute('aria-labelledby', 'cabula-title');
   const header = make('div', '', 'cabula-header');
-  const title = make('h2', 'Acesso rápido');
+  const title = make('h2');
   title.id = 'cabula-title';
   const close = button('Fechar', () => dialog.close());
   close.autofocus = true;
   header.append(title, close);
-  const switcher = make('div', '', 'saved-views');
-  switcher.setAttribute('role', 'group');
-  switcher.setAttribute('aria-label', 'Secções do acesso rápido');
-  const tabs = new Map([
-    ['favorites', 'Favoritos'],
-    ['recent', 'Recentes'],
-    ['families', 'Famílias'],
-  ].map(([name, label]) => [name, button(label, () => {
-    view = name;
-    refresh();
-  })]));
-  switcher.append(...tabs.values());
   const message = make('p', '', 'cabula-message');
   message.setAttribute('role', 'status');
   const content = make('div');
-  dialog.append(header, switcher, message, content);
+  dialog.append(header, message, content);
   document.body.append(dialog);
 
   function updateButton(control) {
@@ -146,7 +135,7 @@
     const meta = make('div', '', 'cabula-product-info');
     const actions = make('div', '', 'cabula-product-actions');
     const star = favoriteButton(ref, true);
-    if (group !== undefined) star.addEventListener('click', () => tabs.get(view).focus());
+    if (group !== undefined) star.addEventListener('click', () => close.focus());
     actions.append(reference, search.copyButton(ref, reference), star);
     meta.append(name, actions);
     item.append(search.thumbnail(product), meta);
@@ -219,7 +208,6 @@
   function refresh() {
     document.querySelectorAll('[data-favorite-ref]').forEach(updateButton);
     if (!dialog.open) return;
-    for (const [name, tab] of tabs) tab.setAttribute('aria-pressed', String(view === name));
     content.replaceChildren();
     const hint = view === 'families' ? showFamilies() : showProducts();
     message.textContent = [persistent ? '' : 'As alterações ficam guardadas durante esta sessão.', hint]
@@ -259,8 +247,10 @@
       for (const product of PRODUCTS) products.set(String(product[0]), product);
     },
     favoriteButton,
-    open() {
-      if (!search) return;
+    open(section = 'recent') {
+      if (!search || !Object.hasOwn(titles, section)) return;
+      view = section;
+      title.textContent = titles[view];
       for (const name of Object.keys(keys)) read(name);
       dialog.showModal();
       refresh();
