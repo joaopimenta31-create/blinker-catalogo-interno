@@ -27,6 +27,9 @@ if (industrialUrl || industrialKey) {
 if(fs.existsSync('recursos/assets'))fs.cpSync('recursos/assets',path.join(output,'assets'),{recursive:true});
 let totalPages=0;
 const documentPageFiles = {};
+const documentSourceBuckets = new Map();
+const catalogTitles = [];
+const documentBucketFor = ref => ref.slice(0, 2).toUpperCase().replace(/[^A-Z0-9]/g, '_');
 for(const slug of fs.readdirSync(path.join(output,'catalogs'))){
  const folder=path.join(output,'catalogs',slug);if(!fs.statSync(folder).isDirectory())continue;
  const meta=JSON.parse(fs.readFileSync(path.join(folder,'index.json'),'utf8'));
@@ -37,22 +40,59 @@ for(const slug of fs.readdirSync(path.join(output,'catalogs'))){
   return records;
  });
  if(pages.length!==meta.page_count)throw Error('Incomplete page index: '+slug);
- for(const page of pages){const image=page.image||'catalogs/'+slug+'/page-'+String(page.page).padStart(4,'0')+'.webp';if(!fs.existsSync(path.join(output,image)))throw Error('Missing catalog image: '+image)}
+ const catalogueId = catalogTitles.push([slug, meta.title]) - 1;
+ const references = new Map();
+ for (const page of pages) {
+  const image = page.image || 'catalogs/'+slug+'/page-'+String(page.page).padStart(4,'0')+'.webp';
+  if (!fs.existsSync(path.join(output,image))) throw Error('Missing catalog image: '+image);
+  if (page.reference_method === 'rejected_misattribution') continue;
+  const hasText = Boolean(page.text?.replace(/^\d+\t[^\r\n]*/gm, '').trim());
+  for (const ref of new Set((page.references || []).map(String))) {
+   const previous = references.get(ref);
+   if (!previous || (!previous.hasText && hasText)) references.set(ref, { page: page.page, hasText });
+  }
+ }
+ for (const [ref, entry] of references) {
+  const key = documentBucketFor(ref);
+  if (!documentSourceBuckets.has(key)) documentSourceBuckets.set(key, Object.create(null));
+  const bucket = documentSourceBuckets.get(key);
+  (bucket[ref] ??= []).push([catalogueId, entry.page, entry.hasText]);
+ }
  totalPages+=pages.length;
 }
 if(!fs.existsSync(path.join(output,'index.html'))||!fs.existsSync(path.join(output,'data/prices-2026-11-11.json')))throw Error('Missing application data');
+// Index each reference across all catalogues, favouring a page with readable text.
+const documentSourceFiles = {};
+const sourceFolder = 'data/catalogue-document-sources';
+fs.mkdirSync(path.join(output, sourceFolder), { recursive: true });
+for (const [key, refs] of documentSourceBuckets) {
+ const content = JSON.stringify(refs);
+ const version = require('node:crypto').createHash('sha256').update(content).digest('hex').slice(0, 12);
+ const file = sourceFolder + '/' + key + '-' + version + '.json';
+ fs.writeFileSync(path.join(output, file), content);
+ documentSourceFiles[key] = file;
+}
+console.log('Catálogos nas fichas: ' + catalogTitles.length + ' · referências: '
+ + [...documentSourceBuckets.values()].reduce((total, bucket) => total + Object.keys(bucket).length, 0));
+
 // Present the existing documentary sources inside the product sheet.
 const documentsPath = path.join(output, 'product-documents.js');
 let documents = fs.readFileSync(documentsPath, 'utf8');
 const source = fs.readFileSync(path.join('src', 'catalogos', 'product-document-content.js'), 'utf8')
-  .replace('DOCUMENT_PAGE_FILES', () => JSON.stringify(documentPageFiles));
-const legacyStart = documents.indexOf("  panel.innerHTML='<h3>'+esc(documentStatusLabels[record.status])");
-const legacyEnd = documents.indexOf(' }).catch(', legacyStart);
-if (legacyStart < 0 || legacyEnd < 0 || !documents.includes('const documentOriginalDetail=detail;')) {
+  .replace('DOCUMENT_PAGE_FILES', () => JSON.stringify(documentPageFiles))
+  .replace('DOCUMENT_SOURCE_FILES', () => JSON.stringify(documentSourceFiles))
+  .replace('DOCUMENT_CATALOG_TITLES', () => JSON.stringify(catalogTitles));
+const legacyStart = documents.indexOf(' Promise.all([productDocumentRecord(ref),documentRegistry()])');
+const legacyCatch = documents.indexOf(' }).catch(', legacyStart);
+const legacyEnd = documents.indexOf('\n};', legacyCatch);
+if (legacyStart < 0 || legacyCatch < 0 || legacyEnd < 0 || !documents.includes('const documentOriginalDetail=detail;')) {
  throw Error('Product document renderer missing');
 }
 documents = documents.slice(0, legacyStart)
- + '  return renderProductDocument(panel, ref, record, registry);\n' + documents.slice(legacyEnd);
+ + ` renderProductDocument(panel, ref, Boolean(PRODUCT_TECH_SHEETS[ref])).catch(() => {
+  if (panel.isConnected) panel.textContent = 'Não foi possível carregar as fontes do catálogo.';
+ });` + documents.slice(legacyEnd);
+documents = documents.replace(" if(PRODUCT_TECH_SHEETS[ref])return;\n", '');
 documents = documents.replace('const documentOriginalDetail=detail;', () => source + '\nconst documentOriginalDetail=detail;');
 documents = documents.replace(".map(s=>'<details><summary>'", ".map(s=>'<details open><summary>'");
 new (require('node:vm').Script)(documents);

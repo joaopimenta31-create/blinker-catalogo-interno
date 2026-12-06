@@ -1,5 +1,24 @@
 const documentPageFiles = DOCUMENT_PAGE_FILES;
+const documentSourceFiles = DOCUMENT_SOURCE_FILES;
+const documentCatalogueTitles = DOCUMENT_CATALOG_TITLES;
 const documentPageCache = new Map();
+const indexedDocumentSourceCache = new Map();
+
+async function indexedDocumentSources(ref) {
+  const file = documentSourceFiles[documentBucket(ref)];
+  if (!file) return [];
+  if (!indexedDocumentSourceCache.has(file)) {
+    indexedDocumentSourceCache.set(file, readDocumentJson(file).catch(error => {
+      indexedDocumentSourceCache.delete(file);
+      throw error;
+    }));
+  }
+  const bucket = await indexedDocumentSourceCache.get(file);
+  return (Object.hasOwn(bucket, ref) ? bucket[ref] : []).map(([id, page, hasText]) => {
+    const [slug, catalogTitle] = documentCatalogueTitles[id];
+    return { slug, catalogTitle, page, hasText };
+  });
+}
 
 async function catalogueDocumentPage(source, ref) {
   const file = documentPageFiles[source.slug]?.[source.page];
@@ -61,34 +80,78 @@ function confirmedHoseCharacteristics(ref, sources) {
     + '</dl><p><strong>Limitação</strong> · Não apta para imersão em combustível.</p>';
 }
 
-async function renderProductDocument(panel, ref, record, registry) {
-  const sources = [...new Set(record.sources || [])].map(id => registry[id]).filter(Boolean);
-  const candidates = [...new Set(record.candidateSources || [])].map(id => registry[id]).filter(Boolean);
-  const review = documentReviewHtml(record.review, registry);
-  const blocked = ['rejected_misattribution', 'needs_manufacturer_confirmation'].includes(record.review?.status);
-  let title = 'Características do produto';
-  let content = blocked ? '' : confirmedHoseCharacteristics(ref, sources);
-  if (!content && record.draft && record.review?.status !== 'rejected_misattribution') {
+function documentPageLabel(source) {
+  return esc(source.catalogTitle) + ' · pág. ' + source.page;
+}
+
+async function documentPageText(source, ref) {
+  return readableCatalogueText((await catalogueDocumentPage(source, ref))?.text);
+}
+
+async function renderProductDocument(panel, ref, hasTechnicalSheet) {
+  const [record, registry, indexed] = await Promise.all([
+    productDocumentRecord(ref).catch(() => null),
+    documentRegistry().catch(() => ({})),
+    indexedDocumentSources(ref),
+  ]);
+  if (!panel.isConnected) return;
+  const candidates = [...new Set(record?.candidateSources || [])].map(id => registry[id]).filter(Boolean);
+  const reviewedSources = (record?.sources || []).map(id => registry[id]).filter(Boolean);
+  const sources = [...new Map([...reviewedSources, ...indexed].map(source =>
+    [source.slug + ':' + source.page, source])).values()];
+  const review = documentReviewHtml(record?.review, registry);
+  const blocked = ['rejected_misattribution', 'needs_manufacturer_confirmation'].includes(record?.review?.status);
+  let title = hasTechnicalSheet ? 'Catálogos e fontes' : 'Características do produto';
+  let content = hasTechnicalSheet || blocked ? '' : confirmedHoseCharacteristics(ref, sources);
+  let primary;
+  if (!content && !hasTechnicalSheet && record?.draft && registry[record.draft.sourceId]
+      && record.review?.status !== 'rejected_misattribution') {
     title = 'Texto do catálogo';
     content = documentDraftHtml(record.draft, registry, record.review);
   }
-  if (!content && !blocked) {
+  if (!content && !hasTechnicalSheet && !blocked) {
     for (const source of sources) {
-      const page = await catalogueDocumentPage(source, ref);
-      const text = readableCatalogueText(page?.text);
+      if (source.hasText === false) continue;
+      const text = await documentPageText(source, ref);
       if (!text) continue;
+      primary = source;
       title = 'Texto do catálogo';
-      content = '<p class="muted">' + esc(source.catalogTitle) + ' · pág. ' + source.page
+      content = '<p class="muted">' + documentPageLabel(source)
         + ' · A página pode incluir outros produtos.</p><div class="document-page-text">' + text + '</div>';
       break;
     }
   }
   if (!panel.isConnected) return;
-  if (!content && !review) content = '<p class="muted">Sem texto técnico disponível para esta referência.</p>';
+  if (!content && !review && !hasTechnicalSheet) {
+    content = '<p class="muted">Sem texto técnico disponível para esta referência.</p>';
+  }
+  if (hasTechnicalSheet && !sources.length && !candidates.length && !review) {
+    panel.remove();
+    return;
+  }
   panel.innerHTML = '<h3>' + title + '</h3>' + review + content
     + (sources.length ? '<div class="document-links">' + sources.map(documentSourceButton).join(' ') + '</div>' : '')
     + (candidates.length ? '<details class="document-links"><summary>Possíveis páginas do catálogo</summary>'
       + candidates.map(documentSourceButton).join(' ') + '</details>' : '');
+
+  if (blocked) return;
+  for (const source of sources) {
+    if (source === primary || source.hasText === false) continue;
+    const details = document.createElement('details');
+    details.className = 'document-links';
+    details.innerHTML = '<summary>Texto do catálogo · ' + documentPageLabel(source)
+      + '</summary><div class="document-page-text" aria-live="polite"></div>';
+    details.addEventListener('toggle', async () => {
+      if (!details.open) return;
+      const body = details.lastElementChild;
+      if (body.innerHTML) return;
+      body.textContent = 'A carregar…';
+      const text = await documentPageText(source, ref);
+      body.innerHTML = text ? '<p class="muted">A página pode incluir outros produtos.</p>' + text
+        : '<p class="muted">Sem texto disponível nesta página.</p>';
+    });
+    panel.append(details);
+  }
 }
 
 const productDocumentContentStyle = document.createElement('style');
