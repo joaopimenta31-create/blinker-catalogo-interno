@@ -38,6 +38,9 @@ function buildCatalogCards(html, shell, output) {
   const banners = new Map([...shell.matchAll(/^    '([^']+)': '([a-z0-9-]+)',\r?$/gm)]
     .map(([, name, slug]) => [name, slug]));
   const covers = catalogueNames.map((name, i) => [name, 'assets/catalogo_' + String(i).padStart(2, '0') + '.webp']);
+  // Keep the original cover indices when dropping the cover-only duplicate.
+  const duplicate = covers.findIndex(([name]) => name === 'Indústria Alimentar II');
+  if (duplicate >= 0) covers.splice(duplicate, 1);
   covers.push(['1HOURTEC', brand[1]]);
   const industrialSlug = 'veiculos-industriais';
   const industrialIndex = path.join(output, 'catalogs', industrialSlug, 'index.json');

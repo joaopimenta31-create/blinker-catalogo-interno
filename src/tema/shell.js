@@ -127,7 +127,6 @@
     'Especial Hotéis': 'especial-hoteis',
     'Hotelaria': 'hotelaria',
     'Indústria Alimentar · PDF disponível': 'industria-alimentar',
-    'Indústria Alimentar II': 'industria-alimentar-ii',
     'Limpa Pára-brisas': 'limpa-para-brisas',
     'Manutenção Geral': 'manutencao-geral',
     'Manutenção Pequeno Material': 'manutencao-pequeno-material',
@@ -138,7 +137,6 @@
   };
   const catalogueNames = new Map(Object.entries(banners).map(([name, slug]) => [slug, name]));
   const legacyCatalogueNames = {
-    'industria-alimentar-ii': 'Indústria Alimentar I',
     'limpa-para-brisas': 'Limpa-para-brisas',
   };
   function setCatalogueScope(slug) {
@@ -149,14 +147,6 @@
     }));
   }
 
-  // A catalogue with only its cover opens that cover full screen.
-  const viewer = make('dialog', 'rq-viewer');
-  const closeViewer = control('', 'Fechar');
-  closeViewer.onclick = () => viewer.close();
-  const cover = make('img');
-  viewer.append(closeViewer, cover);
-  viewer.addEventListener('click', event => { if (event.target === viewer) viewer.close(); });
-  document.body.append(viewer);
   for (const card of grid.children) {
     const name = card.querySelector('b');
     const image = card.querySelector('img');
@@ -168,13 +158,7 @@
       image.src = original;
       name.classList.remove('sx-sr');
     };
-    card.querySelector('button').onclick = () => whenReady(() => {
-      if (file !== 'industria-alimentar-ii') return window.openCatalogPage(file, 1);
-      setCatalogueScope(file);
-      cover.src = original;
-      cover.alt = 'Capa de ' + name.textContent;
-      viewer.showModal();
-    });
+    card.querySelector('button').onclick = () => whenReady(() => window.openCatalogPage(file, 1));
   }
 
   // Catalogue home: the banners. Opening one replaces them with the reader.
