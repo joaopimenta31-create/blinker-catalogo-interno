@@ -162,10 +162,35 @@
     return list;
   }
 
+  const pageText = document.createElement('details');
+  pageText.className = 'rq-catalogue-page-text';
+  pageText.hidden = true;
+  const pageTextHeading = document.createElement('summary');
+  pageTextHeading.textContent = 'Características e texto do catálogo';
+  const pageTextContent = document.createElement('div');
+  pageTextContent.className = 'document-page-text';
+  pageText.append(pageTextHeading, pageTextContent);
+  table.after(pageText);
+
+  function paintPageText(page) {
+    const references = (page.rows || []).map(([ref]) => String(ref));
+    pageText.open = false;
+    pageTextContent.innerHTML = window.BlinkerReadableCatalogueText?.(page.text, references) || '';
+    pageText.hidden = !pageTextContent.innerHTML;
+  }
+
+  function verifiedPageTitle(title, ref) {
+    const match = String(title || '').match(/^(.*?)[\s·:–-]+(\d[\d\s.-]*)$/u);
+    if (!match || !/\p{L}/u.test(match[1]) || match[2].replace(/\D/g, '') !== String(ref)) return '';
+    return match[1].trim();
+  }
+
   function paintTable(page) {
-    function formatRows(rows) {
+    const missingDescription = pageText.hidden ? 'Descrição indisponível' : 'Consultar o texto do catálogo abaixo';
+    function formatRows(rows, usePageTitle = false) {
       return (rows || []).map(([ref, description, price, , pack]) => {
-        return [ref, packagingPrices(price, pack), description || '—'];
+        const title = usePageTitle ? verifiedPageTitle(page.title, ref) : '';
+        return [ref, packagingPrices(price, pack), description?.trim() || title || missingDescription];
       });
     }
     function appendGroup(rendered, title, rows) {
@@ -186,9 +211,11 @@
         rendered.push(row);
       }
     }
-    const rows = formatRows(page.rows);
+    const rows = formatRows(page.rows, page.rows?.length === 1);
     const models = page.slug === 'calcado-sparco' ? window.QUICK_DATA.sparcoPrices.pages[page.number] : undefined;
-    for (const [code, , , prices] of models || []) rows.push([code, prices.join(' / '), '—']);
+    for (const [code, , , prices] of models || []) {
+      rows.push([code, prices.join(' / '), models.length === 1 && page.title ? page.title : missingDescription]);
+    }
     const rendered = [];
     appendGroup(rendered, '', rows);
     appendGroup(rendered, 'Família + sufixo · confirma a variante na página', formatRows(page.candidates));
@@ -223,6 +250,7 @@
   }
   document.addEventListener('blinker-catalogue-prices', event => {
     currentPage = event.detail;
+    paintPageText(currentPage);
     paintTable(currentPage);
     if (sheet.isConnected) sheet.replaceWith(image);
     overlay?.remove();

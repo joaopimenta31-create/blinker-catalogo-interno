@@ -125,6 +125,8 @@ function readableCatalogueText(text, references = [], selectedRef = '') {
   return sections.join('');
 }
 
+window.BlinkerReadableCatalogueText = readableCatalogueText;
+
 function confirmedHoseCharacteristics(ref, sources) {
   // Manutenção Geral, p. 542. The two references are in separate specification blocks.
   const source = sources.find(item => item.slug === 'manutencao-geral' && item.page === 542);

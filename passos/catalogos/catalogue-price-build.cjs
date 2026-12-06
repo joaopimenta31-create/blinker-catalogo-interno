@@ -100,6 +100,8 @@ function patchReader() {
   const pagePrices = `const detail = {
     slug: base.split('/')[1], number: selected.page, image,
     ocr: selected.text_source === 'ocr',
+    title: selected.title,
+    text: selected.reference_method === 'rejected_misattribution' ? '' : selected.text,
     rows: selected.reference_method === 'rejected_misattribution' ? [] :
       [...new Set(selected.references)].map(ref => prices.get(ref) || [ref]),
   };
