@@ -41,6 +41,7 @@
   const paths = {
     catalogs: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
     search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 20 20',
+    families: 'M3 6h7l2 2h9v12H3z',
     recent: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM12 7v5l3 2',
     more: 'M4 7h16M4 12h16M4 17h16',
     back: 'M15 5l-7 7 7 7',
@@ -78,12 +79,14 @@
   const catalogsItem = item('catalogs', 'Catálogos', () => whenReady(home));
   catalogsItem.setAttribute('aria-current', 'page');
   header.querySelector('.brand-home').onclick = () => whenReady(() => goHome());
+  item('families', 'Família', () => whenReady(() => window.BlinkerCabula.open('families')))
+    .setAttribute('aria-haspopup', 'dialog');
+  item('recent', 'Recentes', () => whenReady(() => window.BlinkerCabula.open('recent')))
+    .setAttribute('aria-haspopup', 'dialog');
   item('search', 'Pesquisar', () => {
     window.scrollTo(0, 0);
     input.focus();
   });
-  item('recent', 'Recentes', () => whenReady(() => window.BlinkerCabula.open('recent')))
-    .setAttribute('aria-haspopup', 'dialog');
   const moreItem = item('more', 'Mais', () => whenReady(() => menu.showModal()));
   moreItem.setAttribute('aria-haspopup', 'dialog');
   header.append(nav);
