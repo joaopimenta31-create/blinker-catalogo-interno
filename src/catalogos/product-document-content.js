@@ -35,12 +35,94 @@ async function catalogueDocumentPage(source, ref) {
     && page.references?.some(value => String(value) === ref));
 }
 
-function readableCatalogueText(text) {
-  return String(text || '').replace(/^\d+\t[^\r\n]*/gm, '').trim()
-    .split(/\r?\n\s*\r?\n/).flatMap(block => {
-      const lines = block.split(/\r?\n/).map(line => line.trim().replace(/ {2,}/g, ' ')).filter(Boolean);
-      return lines.length ? ['<p>' + lines.map(esc).join('<br>') + '</p>'] : [];
+function readableCatalogueText(text, references = [], selectedRef = '') {
+  const known = new Set(references.map(String));
+  const hoseHeader = /^REF\.?\s+DIÂMETRO\s+INTERIOR\s*\(mm\)\s+DIÂMETRO\s+EXTERIOR\s*\(mm\)\s+LONGITUDE\s+BOBINE\s*\(m\)\s+METRO\s+DE\s+MANGUEIRA\s*\(m\)$/iu;
+  const hoseColumns = ['Ø interior (mm)', 'Ø exterior (mm)', 'Bobine (m)', 'Mangueira (m)'];
+  const header = /^REF(?:ERÊNCIAS?)?\.?$/iu;
+  const number = /^[+−-]?(?:\d+(?:[,.]\d+)?|[–—-])$/u;
+  const lines = String(text || '').replace(/^\d+\t(?:-?\d+(?:\.\d+)?\t){9,}[^\r\n]*/gm, '')
+    .split(/\r?\n/).map(line => line.trim());
+  const sections = [];
+  let prose = [], rows = [], columns, row;
+
+  function paragraph() {
+    if (!prose.length) return;
+    sections.push('<p>' + esc(prose.join(' ')) + '</p>');
+    prose = [];
+  }
+
+  function table() {
+    if (row) rows.push(row);
+    row = undefined;
+    if (!rows.length) return;
+    paragraph();
+    const labelled = columns && rows.some(({ values }) => values.length === columns.length);
+    const headings = labelled ? columns : ['Valores na ordem do catálogo'];
+    const body = rows.map(({ ref, values }) => {
+      const current = ref === selectedRef ? ' class="document-current-reference"' : '';
+      const cells = labelled && values.length !== columns.length
+        ? '<td colspan="' + columns.length + '">' + values.map(esc).join(' · ') + '</td>'
+        : (labelled ? values : [values.join(' · ')]).map(value => '<td>' + esc(value) + '</td>').join('');
+      return '<tr' + current + '><th scope="row">' + esc(ref) + '</th>' + cells + '</tr>';
     }).join('');
+    sections.push('<div class="document-table-scroll document-extracted-table"><table><thead><tr>'
+      + '<th scope="col">Referência</th>' + headings.map(label => '<th scope="col">' + esc(label) + '</th>').join('')
+      + '</tr></thead><tbody>' + body + '</tbody></table></div>');
+    rows = [];
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const line = raw.replace(/\s+/g, ' ');
+    if (!line) {
+      paragraph();
+      continue;
+    }
+    if (/^REF\.?\s/iu.test(line) || header.test(line)) {
+      table();
+      columns = undefined;
+      // The hose table has a verified header, which may occupy several extracted lines.
+      const window = lines.slice(i, i + 13);
+      const end = window.findIndex((_, n) => hoseHeader.test(window.slice(0, n + 1).filter(Boolean).join(' ')));
+      if (end >= 0) {
+        columns = hoseColumns;
+        i += end;
+        continue;
+      }
+    }
+    const cells = raw.split(/\t+| {2,}/);
+    const [code, ...values] = line.split(' ');
+    const isHoseReference = columns === hoseColumns && /^0\d{4,8}$/.test(code);
+    const separatedValues = cells[0] === code && cells.length > 1 ? cells.slice(1) : null;
+    if ((known.has(code) || isHoseReference) &&
+        (!values.length || values.every(value => number.test(value)) || (!columns && separatedValues))) {
+      if (row) rows.push(row);
+      row = { ref: code, values: !columns && separatedValues ? separatedValues : values };
+      continue;
+    }
+    if (row && number.test(line)) {
+      row.values.push(line);
+      continue;
+    }
+    table();
+    columns = undefined;
+    if (line.length <= 95 && !number.test(line) && /\p{Lu}/u.test(line) &&
+        !/\p{Ll}/u.test(line) && !/[.!?]$/.test(line)) {
+      paragraph();
+      sections.push('<h4>' + esc(line) + '</h4>');
+    } else if (line.length <= 110 && /^[^:]{2,45}:\s*\S/.test(line)) {
+      paragraph();
+      const colon = line.indexOf(':');
+      sections.push('<p><strong>' + esc(line.slice(0, colon + 1)) + '</strong>' + esc(line.slice(colon + 1)) + '</p>');
+    } else {
+      prose.push(line);
+      if (/[.!?]$/.test(line)) paragraph();
+    }
+  }
+  table();
+  paragraph();
+  return sections.join('');
 }
 
 function confirmedHoseCharacteristics(ref, sources) {
@@ -85,7 +167,8 @@ function documentPageLabel(source) {
 }
 
 async function documentPageText(source, ref) {
-  return readableCatalogueText((await catalogueDocumentPage(source, ref))?.text);
+  const page = await catalogueDocumentPage(source, ref);
+  return readableCatalogueText(page?.text, page?.references, ref);
 }
 
 async function renderProductDocument(panel, ref, hasTechnicalSheet) {
@@ -162,6 +245,14 @@ productDocumentContentStyle.textContent = `
 .document-specifications dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .document-page-text{line-height:1.55;overflow-wrap:anywhere}
 .document-page-text p{margin:0 0 .85em}
+.document-page-text h4{margin:1em 0 .4em;font-size:1em}
+.document-extracted-table{margin:.75em 0 1.1em;max-width:100%}
+.document-extracted-table table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.document-extracted-table th,.document-extracted-table td{padding:.45em .55em;text-align:left;border-bottom:1px solid #dfe4e8}
+.document-extracted-table thead th{background:#f2f4f6;min-width:5.5ch}
+.document-extracted-table tbody th{white-space:nowrap}
+.document-extracted-table td{min-width:3ch}
+.document-current-reference{background:#fff0df}
 .document-links{margin-top:12px}
 .document-links summary{cursor:pointer}
 `;

@@ -95,6 +95,7 @@ documents = documents.slice(0, legacyStart)
 documents = documents.replace(" if(PRODUCT_TECH_SHEETS[ref])return;\n", '');
 documents = documents.replace('const documentOriginalDetail=detail;', () => source + '\nconst documentOriginalDetail=detail;');
 documents = documents.replace(".map(s=>'<details><summary>'", ".map(s=>'<details open><summary>'");
+documents = documents.replace("<pre>'+esc(s.text)+'</pre>", "<div class=\"document-page-text\">'+readableCatalogueText(s.text)+'</div>");
 new (require('node:vm').Script)(documents);
 fs.writeFileSync(documentsPath, documents);
 
