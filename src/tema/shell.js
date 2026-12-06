@@ -59,9 +59,8 @@
 
   // Top strip with the signature, then the header with the wordmark and the navigation.
   const strip = make('div', 'sx-strip');
-  const subtitle = header.querySelector('.header-brand>div');
   const signature = header.querySelector('.signature');
-  if (subtitle) strip.append(subtitle);
+  header.querySelector('.header-brand>div')?.remove();
   if (signature) strip.append(signature);
   header.before(strip);
 
