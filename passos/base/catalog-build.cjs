@@ -26,15 +26,38 @@ if (industrialUrl || industrialKey) {
 }
 if(fs.existsSync('recursos/assets'))fs.cpSync('recursos/assets',path.join(output,'assets'),{recursive:true});
 let totalPages=0;
+const documentPageFiles = {};
 for(const slug of fs.readdirSync(path.join(output,'catalogs'))){
  const folder=path.join(output,'catalogs',slug);if(!fs.statSync(folder).isDirectory())continue;
  const meta=JSON.parse(fs.readFileSync(path.join(folder,'index.json'),'utf8'));
- const pages=meta.page_files.flatMap(file=>JSON.parse(fs.readFileSync(path.join(folder,file),'utf8')));
+ const documentFiles = documentPageFiles[slug] = {};
+ const pages=meta.page_files.flatMap(file=>{
+  const records = JSON.parse(fs.readFileSync(path.join(folder,file),'utf8'));
+  for (const page of records) documentFiles[page.page] = 'catalogs/' + slug + '/' + file;
+  return records;
+ });
  if(pages.length!==meta.page_count)throw Error('Incomplete page index: '+slug);
  for(const page of pages){const image=page.image||'catalogs/'+slug+'/page-'+String(page.page).padStart(4,'0')+'.webp';if(!fs.existsSync(path.join(output,image)))throw Error('Missing catalog image: '+image)}
  totalPages+=pages.length;
 }
 if(!fs.existsSync(path.join(output,'index.html'))||!fs.existsSync(path.join(output,'data/prices-2026-11-11.json')))throw Error('Missing application data');
+// Present the existing documentary sources inside the product sheet.
+const documentsPath = path.join(output, 'product-documents.js');
+let documents = fs.readFileSync(documentsPath, 'utf8');
+const source = fs.readFileSync(path.join('src', 'catalogos', 'product-document-content.js'), 'utf8')
+  .replace('DOCUMENT_PAGE_FILES', () => JSON.stringify(documentPageFiles));
+const legacyStart = documents.indexOf("  panel.innerHTML='<h3>'+esc(documentStatusLabels[record.status])");
+const legacyEnd = documents.indexOf(' }).catch(', legacyStart);
+if (legacyStart < 0 || legacyEnd < 0 || !documents.includes('const documentOriginalDetail=detail;')) {
+ throw Error('Product document renderer missing');
+}
+documents = documents.slice(0, legacyStart)
+ + '  return renderProductDocument(panel, ref, record, registry);\n' + documents.slice(legacyEnd);
+documents = documents.replace('const documentOriginalDetail=detail;', () => source + '\nconst documentOriginalDetail=detail;');
+documents = documents.replace(".map(s=>'<details><summary>'", ".map(s=>'<details open><summary>'");
+new (require('node:vm').Script)(documents);
+fs.writeFileSync(documentsPath, documents);
+
 // Content fingerprints make installed browsers fetch each changed script anew.
 const entry=path.join(output,'index.html');let html=fs.readFileSync(entry,'utf8');
 html=html.replace(/<script src="([^"?]+\.js)(?:\?[^"]*)?"/g,(tag,file)=>{const content=fs.readFileSync(path.join(output,file));const version=require('crypto').createHash('sha256').update(content).digest('hex').slice(0,12);return '<script src="'+file+'?v='+version+'"'});
