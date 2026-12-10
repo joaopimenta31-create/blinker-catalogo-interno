@@ -16,16 +16,21 @@ export async function GET(request) {
     const endpoint = new URL(signerUrl);
     if (endpoint.protocol !== 'https:') throw new Error('Invalid signer URL');
     endpoint.searchParams.set('document', document);
+    endpoint.searchParams.set('page', rawPage);
     const response = await fetch(endpoint, {
       method: 'POST', headers: { 'x-blinker-pdf-key': key }, redirect: 'error',
       signal: AbortSignal.timeout(7000),
     });
     if (!response.ok) throw new Error('Signer unavailable');
-    const target = new URL((await response.json()).url);
+    const { url, page: pdfPage = page } = await response.json();
+    if (!Number.isSafeInteger(pdfPage) || pdfPage < 1 || pdfPage > page) {
+      throw new Error('Invalid PDF page');
+    }
+    const target = new URL(url);
     if (target.origin !== endpoint.origin || !target.pathname.startsWith('/storage/v1/object/sign/catalogs/')) {
       throw new Error('Invalid signed URL');
     }
-    target.hash = 'page=' + page;
+    target.hash = 'page=' + pdfPage;
     return new Response(null, { status: 302, headers: { ...headers, Location: target.href } });
   } catch {
     return new Response('PDF temporariamente indisponível.', { status: 502, headers });

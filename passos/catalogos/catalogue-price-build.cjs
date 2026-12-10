@@ -80,6 +80,12 @@ function paint(){
   const firstThumbnail = group * thumbnailPageSize;
   const nextThumbnail = firstThumbnail + thumbnailPageSize;
 `);
+  replace("const total=results.length,selected=results[position];", `const total=results.length,selected=results[position];
+  if (data.source_url?.startsWith('/api/private-catalogue-pdf?')) {
+    const page = selected?.page ?? 1;
+    $('catalog-original').href = data.source_url + (page > 1 ? '&page=' + page : '');
+  }
+`);
   replace('position=0;group=0;paint()', 'position=0;group=selectedThumbnailGroup();paint()');
   replace('results.slice(group*12,(group+1)*12)', 'pages.slice(firstThumbnail, nextThumbnail)');
   replace("position=results.indexOf(p);paint();$('catalog-reader').scrollIntoView({behavior:'smooth',block:'start'})",
