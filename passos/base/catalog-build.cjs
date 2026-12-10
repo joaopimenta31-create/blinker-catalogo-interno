@@ -19,18 +19,14 @@ for (const archive of fs.readdirSync('dados/arquivos').filter(n => /^package-\d+
   unpack(fs.readFileSync(path.join('dados/arquivos', archive)));
 }
 require('./food-industry-references.cjs')(output);
-if (process.env.BLINKER_PDF_SIGNER_URL && process.env.BLINKER_PDF_SIGNER_KEY) {
- const file = path.join(output, 'catalogs', 'car-wash', 'index.json');
- const carWash = JSON.parse(fs.readFileSync(file, 'utf8'));
- carWash.source_url = '/api/private-catalogue-pdf?document=car-wash';
- fs.writeFileSync(file, JSON.stringify(carWash));
-}
 const industrialUrl = process.env.BLINKER_INDUSTRIAL_CATALOGUE_URL;
 const industrialKey = process.env.BLINKER_INDUSTRIAL_CATALOGUE_KEY;
 if (industrialUrl || industrialKey) {
   require('./industrial-catalogue-build.cjs')(output, unpack, industrialUrl, industrialKey);
 }
 if(fs.existsSync('recursos/assets'))fs.cpSync('recursos/assets',path.join(output,'assets'),{recursive:true});
+const privatePdfPages = process.env.BLINKER_PDF_SIGNER_URL && process.env.BLINKER_PDF_SIGNER_KEY
+ ? require('../../dados/referencias/pdfs-privados.json') : {};
 let totalPages=0;
 const documentPageFiles = {};
 const documentSourceBuckets = new Map();
@@ -39,6 +35,10 @@ const documentBucketFor = ref => ref.slice(0, 2).toUpperCase().replace(/[^A-Z0-9
 for(const slug of fs.readdirSync(path.join(output,'catalogs'))){
  const folder=path.join(output,'catalogs',slug);if(!fs.statSync(folder).isDirectory())continue;
  const meta=JSON.parse(fs.readFileSync(path.join(folder,'index.json'),'utf8'));
+ if (Object.hasOwn(privatePdfPages, slug) && meta.page_count === privatePdfPages[slug]) {
+  meta.source_url = '/api/private-catalogue-pdf?document=' + encodeURIComponent(slug);
+  fs.writeFileSync(path.join(folder, 'index.json'), JSON.stringify(meta));
+ }
  const documentFiles = documentPageFiles[slug] = {};
  const pages=meta.page_files.flatMap(file=>{
   const records = JSON.parse(fs.readFileSync(path.join(folder,file),'utf8'));

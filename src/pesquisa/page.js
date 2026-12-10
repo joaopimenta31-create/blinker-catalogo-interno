@@ -159,6 +159,8 @@
   const productResults = make('div');
   const leafletUrls = Object.fromEntries(Object.keys(campaigns).map(campaign =>
     [campaign, document.getElementById('sx-' + campaign + '-promotion')?.dataset.leaflet]));
+  const privateToolsLeaflet = window.QUICK_DATA.privateToolsLeaflet;
+  if (privateToolsLeaflet) leafletUrls.tools = privateToolsLeaflet;
   const leaflet = make('a', 'rq-leaflet', 'Abrir folheto original (PDF)');
   leaflet.hidden = true;
   leaflet.target = '_blank';
@@ -186,6 +188,7 @@
     leafletDialog.showModal();
   }
   leaflet.onclick = event => {
+    if (activeCampaign() === 'tools' && privateToolsLeaflet) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
     history.pushState({ ...history.state, blinkerLeaflet: true }, '');
@@ -465,7 +468,7 @@
       if (promotionPage) {
         message.textContent = 'Não foi possível carregar a página da promoção.';
         if (promotionPage.original) {
-          const original = make('a', 'rq-leaflet', 'Abrir folheto original no Google Drive');
+          const original = make('a', 'rq-leaflet', 'Abrir folheto original (PDF)');
           original.href = promotionPage.original;
           original.target = '_blank';
           original.rel = 'noopener noreferrer';
@@ -563,7 +566,8 @@
       return link;
     }
     const source = window.QUICK_DATA.promotionLeaflets?.[campaign];
-    const original = leafletUrls[campaign];
+    const original = campaign === 'tools' && privateToolsLeaflet && Number.isSafeInteger(page) && page > 0
+      ? privateToolsLeaflet + '&page=' + page : leafletUrls[campaign];
     if (source && Number.isSafeInteger(page) && page > 0 && (!source.pages || page <= source.pages)) {
       const title = campaignTitles[campaign] + ' · pág. ' + page;
       const button = control('rq-chat-source', 'Ver promoção · pág. ' + page);

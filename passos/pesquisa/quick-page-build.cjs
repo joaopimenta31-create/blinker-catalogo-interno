@@ -223,6 +223,7 @@ const leafletFiles = [
 brands.promotionLeaflets = {};
 if (process.env.BLINKER_PDF_SIGNER_URL && process.env.BLINKER_PDF_SIGNER_KEY) {
   brands.privateMonthlyPackPages = { '97501701': 1, '97501702': 2, '97501703': 3 };
+  brands.privateToolsLeaflet = '/api/private-catalogue-pdf?document=tools';
 }
 if (process.env.VERCEL_ENV === 'production') {
   const directory = path.join(output, 'assets', 'promocoes');

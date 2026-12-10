@@ -1,4 +1,4 @@
-const pagesByDocument = new Map([['car-wash', 69], ['monthly', 26]]);
+import pagesByDocument from '../dados/referencias/pdfs-privados.json' with { type: 'json' };
 const headers = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' };
 
 export async function GET(request) {
@@ -6,7 +6,7 @@ export async function GET(request) {
   const document = params.get('document');
   const rawPage = params.get('page') ?? '1';
   const page = Number(rawPage);
-  if (!pagesByDocument.has(document) || !/^[1-9]\d*$/.test(rawPage) || page > pagesByDocument.get(document)) {
+  if (!Object.hasOwn(pagesByDocument, document) || !/^[1-9]\d*$/.test(rawPage) || page > pagesByDocument[document]) {
     return new Response('PDF ou página inválida.', { status: 400, headers });
   }
   const key = process.env.BLINKER_PDF_SIGNER_KEY;
