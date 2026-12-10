@@ -1,0 +1,33 @@
+const pagesByDocument = new Map([['car-wash', 69], ['monthly', 26]]);
+const headers = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' };
+
+export async function GET(request) {
+  const params = new URL(request.url).searchParams;
+  const document = params.get('document');
+  const rawPage = params.get('page') ?? '1';
+  const page = Number(rawPage);
+  if (!pagesByDocument.has(document) || !/^[1-9]\d*$/.test(rawPage) || page > pagesByDocument.get(document)) {
+    return new Response('PDF ou página inválida.', { status: 400, headers });
+  }
+  const key = process.env.BLINKER_PDF_SIGNER_KEY;
+  const signerUrl = process.env.BLINKER_PDF_SIGNER_URL;
+  if (!key || !signerUrl) return new Response('PDF indisponível.', { status: 503, headers });
+  try {
+    const endpoint = new URL(signerUrl);
+    if (endpoint.protocol !== 'https:') throw new Error('Invalid signer URL');
+    endpoint.searchParams.set('document', document);
+    const response = await fetch(endpoint, {
+      method: 'POST', headers: { 'x-blinker-pdf-key': key }, redirect: 'error',
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!response.ok) throw new Error('Signer unavailable');
+    const target = new URL((await response.json()).url);
+    if (target.origin !== endpoint.origin || !target.pathname.startsWith('/storage/v1/object/sign/catalogs/')) {
+      throw new Error('Invalid signed URL');
+    }
+    target.hash = 'page=' + page;
+    return new Response(null, { status: 302, headers: { ...headers, Location: target.href } });
+  } catch {
+    return new Response('PDF temporariamente indisponível.', { status: 502, headers });
+  }
+}

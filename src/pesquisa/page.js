@@ -554,6 +554,14 @@
   }
 
   function promotionPageControl(campaign, page, ref) {
+    const packPage = campaign === 'monthly' && window.QUICK_DATA.privateMonthlyPackPages?.[ref];
+    if (packPage && (page === packPage || page == null)) {
+      const link = make('a', 'rq-chat-source', 'Abrir folheto · pág. ' + packPage);
+      link.href = '/api/private-catalogue-pdf?document=monthly&page=' + packPage;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      return link;
+    }
     const source = window.QUICK_DATA.promotionLeaflets?.[campaign];
     const original = leafletUrls[campaign];
     if (source && Number.isSafeInteger(page) && page > 0 && (!source.pages || page <= source.pages)) {

@@ -19,6 +19,12 @@ for (const archive of fs.readdirSync('dados/arquivos').filter(n => /^package-\d+
   unpack(fs.readFileSync(path.join('dados/arquivos', archive)));
 }
 require('./food-industry-references.cjs')(output);
+if (process.env.BLINKER_PDF_SIGNER_URL && process.env.BLINKER_PDF_SIGNER_KEY) {
+ const file = path.join(output, 'catalogs', 'car-wash', 'index.json');
+ const carWash = JSON.parse(fs.readFileSync(file, 'utf8'));
+ carWash.source_url = '/api/private-catalogue-pdf?document=car-wash';
+ fs.writeFileSync(file, JSON.stringify(carWash));
+}
 const industrialUrl = process.env.BLINKER_INDUSTRIAL_CATALOGUE_URL;
 const industrialKey = process.env.BLINKER_INDUSTRIAL_CATALOGUE_KEY;
 if (industrialUrl || industrialKey) {

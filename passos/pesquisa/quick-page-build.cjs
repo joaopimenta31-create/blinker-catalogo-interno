@@ -221,6 +221,9 @@ const leafletFiles = [
   ['sortidos', 'sortidos-em-promocao', 'BLINKER_SORTIDOS_PROMOTION_PDF_KEY', 43, brands.sortidosPromotions],
 ];
 brands.promotionLeaflets = {};
+if (process.env.BLINKER_PDF_SIGNER_URL && process.env.BLINKER_PDF_SIGNER_KEY) {
+  brands.privateMonthlyPackPages = { '97501701': 1, '97501702': 2, '97501703': 3 };
+}
 if (process.env.VERCEL_ENV === 'production') {
   const directory = path.join(output, 'assets', 'promocoes');
   const encryptedDirectory = path.join(root, 'recursos', 'promocoes');
