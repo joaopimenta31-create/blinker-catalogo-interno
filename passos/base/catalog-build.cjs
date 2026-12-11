@@ -24,6 +24,11 @@ if (process.env.VERCEL_ENV === 'production') {
   path.join(output, 'data/prices-2026-11-11.json'),
  ], {stdio: 'inherit'});
 }
+if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'preview-pesquisa-supabase') {
+ require('node:child_process').execFileSync(process.execPath, [
+  'passos/base/supabase-products-preview.cjs', output,
+ ], {stdio: 'inherit'});
+}
 require('./food-industry-references.cjs')(output);
 const industrialUrl = process.env.BLINKER_INDUSTRIAL_CATALOGUE_URL;
 const industrialKey = process.env.BLINKER_INDUSTRIAL_CATALOGUE_KEY;
