@@ -18,6 +18,12 @@ function unpack(archive){
 for (const archive of fs.readdirSync('dados/arquivos').filter(n => /^package-\d+\.tgz$/.test(n)).sort()) {
   unpack(fs.readFileSync(path.join('dados/arquivos', archive)));
 }
+if (process.env.VERCEL_ENV === 'production') {
+ require('node:child_process').execFileSync(process.execPath, [
+  'passos/base/supabase-tariff.cjs',
+  path.join(output, 'data/prices-2026-11-11.json'),
+ ], {stdio: 'inherit'});
+}
 require('./food-industry-references.cjs')(output);
 const industrialUrl = process.env.BLINKER_INDUSTRIAL_CATALOGUE_URL;
 const industrialKey = process.env.BLINKER_INDUSTRIAL_CATALOGUE_KEY;
