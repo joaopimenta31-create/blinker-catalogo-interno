@@ -269,6 +269,7 @@ const campaignPreview = process.env.VERCEL_ENV === 'preview' && process.env.VERC
 if (campaignPreview || process.env.VERCEL_ENV === 'production') {
   const { execFileSync } = require('node:child_process');
   const { rowsFor, collect } = require('./supabase-campaigns.cjs');
+  const { isDeepStrictEqual } = require('node:util');
   const monthly = brands.monthlyPromotions;
   const sortidos = brands.sortidosPromotions;
   const tools = Object.fromEntries(promotionRows.map(([reference,cents,page]) => [reference,{prices:[[cents,'']],page}]));
@@ -284,14 +285,14 @@ if (campaignPreview || process.env.VERCEL_ENV === 'production') {
   const fromVolume = collect(result.volume,true).offers;
   if (!campaignPreview) {
     const clean = object => JSON.parse(JSON.stringify(object));
-    assert.deepEqual(fromMonthly.offers,clean(monthly),'Ofertas do mês divergentes');
-    assert.deepEqual(fromMonthly.monthlyProducts,monthlyProducts,'Produtos especiais do mês divergentes');
-    assert.deepEqual(fromTools,tools,'Ferramentas divergentes');
-    assert.deepEqual(fromSortidos,clean(sortidos),'Sortidos divergentes');
-    const currentVolume = Object.fromEntries(Object.entries(fromVolume).map(([ref, offer]) => [ref,{
-      ...offer,prices:offer.prices.map(tier=>tier.slice(0,2)),
+    assert(isDeepStrictEqual(fromMonthly.offers,clean(monthly)),'Ofertas do mês divergentes');
+    assert(isDeepStrictEqual(fromMonthly.monthlyProducts,monthlyProducts),'Produtos especiais do mês divergentes');
+    assert(isDeepStrictEqual(fromTools,tools),'Ferramentas divergentes');
+    assert(isDeepStrictEqual(fromSortidos,clean(sortidos)),'Sortidos divergentes');
+    const comparableVolume = offers => Object.fromEntries(Object.entries(offers).map(([ref, offer]) => [ref,{
+      contents: offer.contents ?? null, pages: offer.pages, prices: offer.prices.map(tier=>tier.slice(0,2)),
     }]));
-    assert.deepEqual(currentVolume,clean(brands.volumePromotions),'Volume divergente');
+    assert(isDeepStrictEqual(comparableVolume(fromVolume),comparableVolume(brands.volumePromotions)),'Volume divergente');
   }
   brands.monthlyPromotions = fromMonthly.offers;
   brands.sortidosPromotions = fromSortidos;

@@ -6,8 +6,8 @@ function rowsFor(offers, productNames = []) {
     const {prices, page, pages, contents, ...extra} = offer;
     const sourcePages = pages ?? (page ? [page] : []);
     assert(sourcePages.length && sourcePages.every(Number.isSafeInteger), 'Página promocional em falta: ' + reference);
-    return prices.flatMap(([cents, condition, ...tierTail], tier_order) => sourcePages.map(page => ({
-      reference, cents, page, tier_order, condition_text: condition, contents: contents ?? null,
+    return prices.flatMap(([cents, condition, ...tierTail], tier_order) => sourcePages.map(sourcePage => ({
+      reference, cents, page: sourcePage, tier_order, condition_text: condition, contents: contents ?? null,
       quantity: tierTail[1] ?? null,
       offer_metadata: { extra, tierTail, pagesArray: pages != null, pageAlias: pages != null ? page : undefined, hasContents: contents !== undefined, ...names.get(reference) },
     })));
