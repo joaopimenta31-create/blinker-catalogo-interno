@@ -85,7 +85,6 @@ function loadVolume() {
 }
 const volumePreview = process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'preview-volume-supabase';
 const volume = volumePreview ? loadVolume() : process.env.BLINKER_VOLUME_PROMOTION_PRICES;
-if (volumePreview) console.log('Promoções de Volume carregadas do Supabase.');
 
 if (process.env.VERCEL_ENV === 'production' && process.env.BLINKER_VOLUME_PROMOTION_PDF_KEY) {
   assert(volume, 'Preços da promoção de volume em falta');
@@ -95,6 +94,15 @@ for (const [ref, { prices, contents }] of Object.entries(brands.volumePromotions
   assert(/^\d{5,}$/.test(ref) && prices.length && prices.every(([cents, condition]) =>
     Number.isSafeInteger(cents) && cents > 0 && typeof condition === 'string' && condition)
     && (contents == null || typeof contents === 'string'), 'Condição de volume inválida: ' + ref);
+}
+
+if (volumePreview) {
+  const offers = Object.values(brands.volumePromotions);
+  assert(offers.length && offers.every(offer => offer.pages?.length && offer.pages.every(page =>
+    Number.isInteger(page) && page >= 1 && page <= 6) && offer.prices.every(([, , unit, quantity]) =>
+    unit === 'unit' && Number.isSafeInteger(quantity) && quantity > 0)), 'Escalões ou páginas de Volume incompletos');
+  console.log('Promoções de Volume carregadas do Supabase: ' + offers.length + ' referências e ' +
+    offers.reduce((total, offer) => total + offer.prices.length, 0) + ' escalões.');
 }
 
 brands.sortidosPromotions = JSON.parse(process.env.BLINKER_SORTIDOS_PROMOTION_PRICES || '{}');
