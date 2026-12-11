@@ -77,7 +77,16 @@ for (const [ref, page, prices, name, contents] of monthlyRows) {
   if (name) monthlyProducts.push([ref, name, null, '', 'Pack']);
 }
 
-const volume = process.env.BLINKER_VOLUME_PROMOTION_PRICES;
+const { execFileSync } = require('node:child_process');
+function loadVolume() {
+  return execFileSync(process.execPath, [path.join(__dirname, 'supabase-volume.cjs')], {
+    encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'],
+  });
+}
+const volumePreview = process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'preview-volume-supabase';
+const volume = volumePreview ? loadVolume() : process.env.BLINKER_VOLUME_PROMOTION_PRICES;
+if (volumePreview) console.log('Promoções de Volume carregadas do Supabase.');
+
 if (process.env.VERCEL_ENV === 'production' && process.env.BLINKER_VOLUME_PROMOTION_PDF_KEY) {
   assert(volume, 'Preços da promoção de volume em falta');
 }

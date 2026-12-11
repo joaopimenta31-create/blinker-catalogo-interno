@@ -70,7 +70,9 @@ if (privateLeaflets && process.env.BLINKER_MONTHLY_PROMOTION_2026_12) {
   </button>
 </template>$&`);
 }
-if (privateLeaflets && process.env.BLINKER_VOLUME_PROMOTION_PRICES) {
+const volumePreview = process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'preview-volume-supabase'
+  && process.env.BLINKER_VOLUME_PREVIEW_KEY;
+if (volumePreview || (privateLeaflets && process.env.BLINKER_VOLUME_PROMOTION_PRICES)) {
   const volumeLeaflet = promotionLeaflet('volume');
   const file = 'promocoes-volume.webp';
   assert(fs.existsSync(path.join(promotionDir, file)), 'Banner das promoções volume em falta');

@@ -9,8 +9,12 @@ export async function GET(request) {
   if (!Object.hasOwn(pagesByDocument, document) || !/^[1-9]\d*$/.test(rawPage) || page > pagesByDocument[document]) {
     return new Response('PDF ou página inválida.', { status: 400, headers });
   }
-  const key = process.env.BLINKER_PDF_SIGNER_KEY;
-  const signerUrl = process.env.BLINKER_PDF_SIGNER_URL;
+  const volumePreview = document === 'volume' && process.env.VERCEL_ENV === 'preview'
+    && process.env.VERCEL_GIT_COMMIT_REF === 'preview-volume-supabase';
+  const key = volumePreview ? process.env.BLINKER_VOLUME_PREVIEW_KEY : process.env.BLINKER_PDF_SIGNER_KEY;
+  const signerUrl = volumePreview
+    ? 'https://tbryvocgbkgqriouwyqe.supabase.co/functions/v1/blinker-volume-offers'
+    : process.env.BLINKER_PDF_SIGNER_URL;
   if (!key || !signerUrl) return new Response('PDF indisponível.', { status: 503, headers });
   try {
     const endpoint = new URL(signerUrl);
