@@ -78,7 +78,7 @@ for (const [ref, page, prices, name, contents] of monthlyRows) {
 }
 
 const volume = process.env.BLINKER_VOLUME_PROMOTION_PRICES;
-if (process.env.VERCEL_ENV === 'production' && process.env.BLINKER_VOLUME_PROMOTION_LEAFLET) {
+if (process.env.VERCEL_ENV === 'production' && process.env.BLINKER_VOLUME_PROMOTION_PDF_KEY) {
   assert(volume, 'Preços da promoção de volume em falta');
 }
 brands.volumePromotions = volume ? JSON.parse(volume) : {};
@@ -223,7 +223,6 @@ const leafletFiles = [
 brands.promotionLeaflets = {};
 if (process.env.BLINKER_PDF_SIGNER_URL && process.env.BLINKER_PDF_SIGNER_KEY) {
   brands.privateMonthlyPackPages = { '97501701': 1, '97501702': 2, '97501703': 3 };
-  brands.privateToolsLeaflet = '/api/private-catalogue-pdf?document=tools';
 }
 if (process.env.VERCEL_ENV === 'production') {
   const directory = path.join(output, 'assets', 'promocoes');

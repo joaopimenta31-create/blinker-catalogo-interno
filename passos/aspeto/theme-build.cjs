@@ -45,18 +45,13 @@ let themed = html.replace(wordmark, '$1' + logo + '$2');
 const grid = /<div\b[^>]*\bid="catalogs"[^>]*>/;
 assert(grid.test(themed), 'Grelha de catálogos em falta');
 const promotionDir = path.join(output, 'assets', 'promocoes');
-function promotionLeaflet(url, attribute = 'data-leaflet') {
-  if (!url) return '';
-  assert(/^https:\/\/drive\.google\.com\/file\/d\/[\w-]+\/view$/.test(url),
-    'Ligação inválida para o folheto de promoção');
-  return ` ${attribute}="${url}"`;
+const privateLeaflets = process.env.BLINKER_PDF_SIGNER_URL && process.env.BLINKER_PDF_SIGNER_KEY;
+function promotionLeaflet(campaign, attribute = 'data-leaflet') {
+  return ` ${attribute}="/api/private-catalogue-pdf?document=${campaign}"`;
 }
 
-const toolsLeaflet = promotionLeaflet(process.env.BLINKER_TOOLS_PROMOTION_2026_12_LEAFLET);
-if (process.env.VERCEL_ENV === 'production') {
-  assert(toolsLeaflet, 'Ligação para o folheto de ferramentas em falta');
-}
-if (toolsLeaflet) {
+if (privateLeaflets && process.env.BLINKER_TOOLS_PROMOTION_2026_12_KEY) {
+  const toolsLeaflet = promotionLeaflet('tools');
   const file = 'ferramentas-dezembro-2026';
   assert(fs.existsSync(path.join(promotionDir, file + '.webp')), 'Banner da promoção em falta');
   themed = themed.replace(grid, `<template id="sx-tools-promotion"${toolsLeaflet}>
@@ -65,18 +60,18 @@ if (toolsLeaflet) {
   </button>
 </template>$&`);
 }
-if (process.env.BLINKER_MONTHLY_PROMOTION_2026_12) {
+if (privateLeaflets && process.env.BLINKER_MONTHLY_PROMOTION_2026_12) {
   const file = 'promocoes-dezembro-2026.webp';
   assert(fs.existsSync(path.join(promotionDir, file)), 'Banner da promoção mensal em falta');
-  const monthlyLeaflet = promotionLeaflet(process.env.BLINKER_MONTHLY_PROMOTION_2026_12_LEAFLET);
+  const monthlyLeaflet = promotionLeaflet('monthly');
   themed = themed.replace(grid, `<template id="sx-monthly-promotion"${monthlyLeaflet}>
   <button class="catalog-card-button" type="button">
     <img src="/assets/promocoes/${file}" width="1500" height="500" alt="Ver os produtos em promoção de dezembro de 2026">
   </button>
 </template>$&`);
 }
-const volumeLeaflet = promotionLeaflet(process.env.BLINKER_VOLUME_PROMOTION_LEAFLET);
-if (volumeLeaflet) {
+if (privateLeaflets && process.env.BLINKER_VOLUME_PROMOTION_PRICES) {
+  const volumeLeaflet = promotionLeaflet('volume');
   const file = 'promocoes-volume.webp';
   assert(fs.existsSync(path.join(promotionDir, file)), 'Banner das promoções volume em falta');
   themed = themed.replace(grid, match => `<template id="sx-volume-promotion"${volumeLeaflet}>
@@ -85,14 +80,13 @@ if (volumeLeaflet) {
   </button>
 </template>${match}`);
 }
-const assortmentUrl = process.env.BLINKER_ASSORTMENT_PROMOTION_LEAFLET;
-const assortmentLeaflet = promotionLeaflet(assortmentUrl, 'href');
-if (assortmentLeaflet) {
+if (privateLeaflets && process.env.BLINKER_SORTIDOS_PROMOTION_PRICES) {
+  const assortmentLeaflet = promotionLeaflet('sortidos', 'href');
   const file = 'sortidos-em-promocao.webp';
   assert(fs.existsSync(path.join(promotionDir, file)), 'Banner dos sortidos em promoção em falta');
-  themed = themed.replace(grid, match => `<template id="sx-sortidos-promotion"${promotionLeaflet(assortmentUrl)}>
+  themed = themed.replace(grid, match => `<template id="sx-sortidos-promotion"${promotionLeaflet('sortidos')}>
   <a class="catalog-card-button"${assortmentLeaflet} target="_blank" rel="noopener noreferrer"
-     aria-label="Sortidos em promoção — abrir PDF no Google Drive">
+     aria-label="Sortidos em promoção — abrir PDF">
     <img src="/assets/promocoes/${file}" width="1200" height="500" alt="Sortidos em promoção">
   </a>
 </template>${match}`);

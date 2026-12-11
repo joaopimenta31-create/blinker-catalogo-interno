@@ -159,54 +159,12 @@
   const productResults = make('div');
   const leafletUrls = Object.fromEntries(Object.keys(campaigns).map(campaign =>
     [campaign, document.getElementById('sx-' + campaign + '-promotion')?.dataset.leaflet]));
-  const privateToolsLeaflet = window.QUICK_DATA.privateToolsLeaflet;
-  if (privateToolsLeaflet) leafletUrls.tools = privateToolsLeaflet;
   const leaflet = make('a', 'rq-leaflet', 'Abrir folheto original (PDF)');
   leaflet.hidden = true;
   leaflet.target = '_blank';
   leaflet.rel = 'noopener noreferrer';
   productResults.append(leaflet, notice, status, list, more);
 
-  const leafletDialog = make('dialog', 'rq-leaflet-viewer');
-  leafletDialog.setAttribute('aria-label', 'Folheto original');
-  const leafletToolbar = make('div', 'rq-leaflet-toolbar');
-  const closeLeaflet = control('', '‹ Voltar aos produtos');
-  const openDrive = make('a', 'rq-leaflet', 'Abrir no Google Drive');
-  openDrive.target = '_blank';
-  openDrive.rel = 'noopener noreferrer';
-  leafletToolbar.append(closeLeaflet, openDrive);
-  leafletDialog.append(leafletToolbar);
-  document.body.append(leafletDialog);
-
-  function showLeaflet() {
-    if (leafletDialog.open || leaflet.hidden) return;
-    const frame = make('iframe');
-    frame.title = 'Folheto original no Google Drive';
-    frame.src = leaflet.href.replace(/\/view$/, '/preview');
-    openDrive.href = leaflet.href;
-    leafletDialog.append(frame);
-    leafletDialog.showModal();
-  }
-  leaflet.onclick = event => {
-    if (activeCampaign() === 'tools' && privateToolsLeaflet) return;
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    event.preventDefault();
-    history.pushState({ ...history.state, blinkerLeaflet: true }, '');
-    showLeaflet();
-  };
-  closeLeaflet.onclick = () => history.back();
-  leafletDialog.addEventListener('cancel', event => {
-    event.preventDefault();
-    history.back();
-  });
-  leafletDialog.addEventListener('close', () => {
-    if (!leafletDialog.open) leafletDialog.querySelector('iframe')?.remove();
-  });
-  window.addEventListener('popstate', event => {
-    if (event.state?.blinkerLeaflet) showLeaflet();
-    else if (leafletDialog.open) leafletDialog.close();
-  });
-  if (history.state?.blinkerLeaflet) history.back();
   const questionHint = make('p', 'rq-status', 'Carrega na lupa ou em Enter para ver a resposta.');
   questionHint.hidden = true;
   const answerPanel = make('section', 'rq-chat');
@@ -348,6 +306,10 @@
   const toolbar = make('div', 'rq-viewer-toolbar');
   const promotionReference = make('strong', 'rq-promotion-label rq-viewer-reference');
   promotionReference.hidden = true;
+  const promotionPdf = make('a', 'rq-leaflet', 'Abrir página no PDF');
+  promotionPdf.hidden = true;
+  promotionPdf.target = '_blank';
+  promotionPdf.rel = 'noopener noreferrer';
   const close = control('', 'Fechar ✕');
   const zoom = control('', 'Ampliar');
   const message = make('p', 'rq-viewer-status');
@@ -365,7 +327,7 @@
     pricePanel.hidden = !pricePanel.hidden;
     pvp.setAttribute('aria-expanded', String(!pricePanel.hidden));
   };
-  toolbar.append(promotionReference, pvp, close, zoom);
+  toolbar.append(promotionReference, promotionPdf, pvp, close, zoom);
   viewer.append(toolbar, message, pricePanel, frame);
   document.body.append(viewer);
 
@@ -378,6 +340,8 @@
     frame.replaceChildren();
     frame.classList.remove('rq-zoomed');
     promotionReference.hidden = true;
+    promotionPdf.hidden = true;
+    promotionPdf.removeAttribute('href');
     pvp.hidden = true;
     pvp.setAttribute('aria-expanded', 'false');
     pricePanel.hidden = true;
@@ -408,6 +372,10 @@
     clearViewer();
     viewing = new AbortController();
     const { signal } = viewing;
+    if (promotionPage?.original) {
+      promotionPdf.href = promotionPage.original;
+      promotionPdf.hidden = false;
+    }
     if (promotedRef) {
       promotionReference.textContent = 'Ref. ' + promotedRef + ' · Em promoção';
       promotionReference.hidden = false;
@@ -467,13 +435,6 @@
       console.warn('Erro ao abrir imagem do catálogo:', error);
       if (promotionPage) {
         message.textContent = 'Não foi possível carregar a página da promoção.';
-        if (promotionPage.original) {
-          const original = make('a', 'rq-leaflet', 'Abrir folheto original (PDF)');
-          original.href = promotionPage.original;
-          original.target = '_blank';
-          original.rel = 'noopener noreferrer';
-          frame.replaceChildren(original);
-        }
         return;
       }
       try {
@@ -566,8 +527,9 @@
       return link;
     }
     const source = window.QUICK_DATA.promotionLeaflets?.[campaign];
-    const original = campaign === 'tools' && privateToolsLeaflet && Number.isSafeInteger(page) && page > 0
-      ? privateToolsLeaflet + '&page=' + page : leafletUrls[campaign];
+    const leafletUrl = leafletUrls[campaign];
+    const original = leafletUrl && Number.isSafeInteger(page) && page > 0
+      ? leafletUrl + '&page=' + page : leafletUrl;
     if (source && Number.isSafeInteger(page) && page > 0 && (!source.pages || page <= source.pages)) {
       const title = campaignTitles[campaign] + ' · pág. ' + page;
       const button = control('rq-chat-source', 'Ver promoção · pág. ' + page);
@@ -769,7 +731,7 @@
   window.addEventListener('popstate', followProductLink);
   window.addEventListener('hashchange', followProductLink);
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || activeProduct === undefined || viewer.open || leafletDialog.open) return;
+    if (event.key !== 'Escape' || activeProduct === undefined || viewer.open) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     window.closeModal();
