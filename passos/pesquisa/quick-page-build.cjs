@@ -268,17 +268,14 @@ if (process.env.VERCEL_ENV === 'production') {
 const campaignPreview = process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'preview-volume-supabase';
 if (campaignPreview || process.env.VERCEL_ENV === 'production') {
   const { execFileSync } = require('node:child_process');
-  const { rowsFor, collect } = require('./supabase-campaigns.cjs');
+  const { collect } = require('./supabase-campaigns.cjs');
   const { isDeepStrictEqual } = require('node:util');
   const monthly = brands.monthlyPromotions;
   const sortidos = brands.sortidosPromotions;
   const tools = Object.fromEntries(promotionRows.map(([reference,cents,page]) => [reference,{prices:[[cents,'']],page}]));
-  const snapshots = campaignPreview ? undefined : JSON.stringify({
-    monthly: rowsFor(monthly,monthlyProducts), tools: rowsFor(tools), sortidos: rowsFor(sortidos),
-  });
   const result = JSON.parse(execFileSync(process.execPath, [
-    path.join(__dirname,'supabase-campaigns.cjs'), campaignPreview ? 'read' : 'import',
-  ], {encoding:'utf8',input:snapshots,stdio:['pipe','pipe','inherit']}));
+    path.join(__dirname,'supabase-campaigns.cjs'),
+  ], {encoding:'utf8',stdio:['ignore','pipe','inherit']}));
   const fromMonthly = collect(result.monthly);
   const fromTools = collect(result.tools).offers;
   const fromSortidos = collect(result.sortidos).offers;

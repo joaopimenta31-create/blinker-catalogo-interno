@@ -1,19 +1,5 @@
 const assert = require('node:assert/strict');
 
-function rowsFor(offers, productNames = []) {
-  const names = new Map(productNames.map(([reference, name], index) => [reference, {productName:name,productIndex:index}]));
-  return Object.entries(offers).flatMap(([reference, offer]) => {
-    const {prices, page, pages, contents, ...extra} = offer;
-    const sourcePages = pages ?? (page ? [page] : []);
-    assert(sourcePages.length && sourcePages.every(Number.isSafeInteger), 'Página promocional em falta: ' + reference);
-    return prices.flatMap(([cents, condition, ...tierTail], tier_order) => sourcePages.map(sourcePage => ({
-      reference, cents, page: sourcePage, tier_order, condition_text: condition, contents: contents ?? null,
-      quantity: tierTail[1] ?? null,
-      offer_metadata: { extra, tierTail, pagesArray: pages != null, pageAlias: pages != null ? page : undefined, hasContents: contents !== undefined, ...names.get(reference) },
-    })));
-  });
-}
-
 function collect(rows, volume = false) {
   const offers = {};
   const productNames = new Map();
@@ -43,16 +29,12 @@ function collect(rows, volume = false) {
 }
 
 async function download() {
-  const action = process.argv[2];
   const preview = process.env.VERCEL_ENV === 'preview';
   const key = preview ? process.env.BLINKER_VOLUME_PREVIEW_KEY : process.env.BLINKER_PRICE_KEY;
   assert(/^[a-f0-9]{64}$/.test(key ?? ''), 'Chave das campanhas em falta');
-  const chunks = [];
-  if (action === 'import') for await (const chunk of process.stdin) chunks.push(chunk);
-  const response = await fetch('https://tbryvocgbkgqriouwyqe.supabase.co/functions/v1/blinker-campaign-offers?action=' + action, {
+  const response = await fetch('https://tbryvocgbkgqriouwyqe.supabase.co/functions/v1/blinker-campaign-offers?action=read', {
     method: 'POST',
     headers: {[preview ? 'x-blinker-pdf-key' : 'x-blinker-price-key']:key,'content-type':'application/json'},
-    body: action === 'import' ? Buffer.concat(chunks) : undefined,
     redirect: 'error',
     signal: AbortSignal.timeout(25000),
   });
@@ -67,4 +49,4 @@ if (require.main === module) download().catch(error => {
   console.error(error.message);
   process.exitCode = 1;
 });
-module.exports = {rowsFor,collect};
+module.exports = {collect};
