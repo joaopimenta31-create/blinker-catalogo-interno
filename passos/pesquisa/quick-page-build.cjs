@@ -77,16 +77,7 @@ for (const [ref, page, prices, name, contents] of monthlyRows) {
   if (name) monthlyProducts.push([ref, name, null, '', 'Pack']);
 }
 
-const { execFileSync } = require('node:child_process');
-function transferVolume(action, input) {
-  return execFileSync(process.execPath, [path.join(__dirname, 'supabase-volume.cjs'), action], {
-    input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'],
-  });
-}
-const volumePreview = process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'preview-volume-supabase';
-const volume = volumePreview ? transferVolume('read') : process.env.BLINKER_VOLUME_PROMOTION_PRICES;
-if (volumePreview) console.log('Promoções de Volume carregadas do Supabase.');
-
+const volume = process.env.BLINKER_VOLUME_PROMOTION_PRICES;
 if (process.env.VERCEL_ENV === 'production' && process.env.BLINKER_VOLUME_PROMOTION_PDF_KEY) {
   assert(volume, 'Preços da promoção de volume em falta');
 }
@@ -272,32 +263,6 @@ if (process.env.VERCEL_ENV === 'production') {
     fs.writeFileSync(path.join(directory, name + '.pdf'), data);
     brands.promotionLeaflets[campaign] = { url: '/assets/promocoes/' + name + '.pdf', pages };
   }
-}
-
-if (process.env.VERCEL_ENV === 'production' && Object.keys(brands.volumePromotions).length) {
-  const offers = brands.volumePromotions;
-  const records = Object.entries(offers).flatMap(([reference, offer]) => offer.prices.flatMap(([cents, condition, ...rest], tier_order) => {
-    assert(!rest.length, 'Escalão de Volume com dados adicionais');
-    const match = condition.match(/^(?:na compra de\s+|compra de\s+|a partir de\s+|mín(?:imo)?\.?\s*(?:de\s+)?)?(\d+)\s*(?:unidades?\b|uni?d?s?\.?\s*$|un\.?\s*$|$)/i);
-    const quantity = match ? Number(match[1]) : null;
-    return offer.pages.map(page => ({
-      reference, cents, quantity, page, condition_text: condition, contents: offer.contents ?? null, tier_order,
-    }));
-  }));
-  const imported = JSON.parse(transferVolume('import', JSON.stringify(records)));
-  for (const [ref, offer] of Object.entries(offers)) {
-    const confirmed = imported.offers[ref];
-    assert.deepEqual(confirmed?.prices, offer.prices, 'Escalões da campanha Volume divergentes');
-    assert.deepEqual(confirmed?.pages, offer.pages, 'Páginas da campanha Volume divergentes');
-    assert.equal(confirmed?.contents ?? null, offer.contents ?? null, 'Conteúdo da campanha Volume divergente');
-  }
-  assert.equal(Object.keys(imported.offers).length, Object.keys(offers).length);
-  assert.equal(imported.count, records.length);
-  const volumeRefs = Object.keys(offers);
-  const overlap = volumeRefs.filter(ref => [brands.monthlyPromotions, brands.promotions, brands.sortidosPromotions]
-    .some(campaign => Object.hasOwn(campaign || {}, ref)));
-  console.log('Volume verificado no Supabase: ' + volumeRefs.length + ' referências, ' + imported.count +
-    ' regras por página, ' + overlap.length + ' referências em outras campanhas.');
 }
 
 const dataUrl = emit('data.js', 'window.QUICK_DATA=' + JSON.stringify(brands) + ';\n'
