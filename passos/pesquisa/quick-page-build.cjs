@@ -265,6 +265,49 @@ if (process.env.VERCEL_ENV === 'production') {
   }
 }
 
+const campaignPreview = process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'preview-volume-supabase';
+if (campaignPreview || process.env.VERCEL_ENV === 'production') {
+  const { execFileSync } = require('node:child_process');
+  const { rowsFor, collect } = require('./supabase-campaigns.cjs');
+  const monthly = brands.monthlyPromotions;
+  const sortidos = brands.sortidosPromotions;
+  const tools = Object.fromEntries(promotionRows.map(([reference,cents,page]) => [reference,{prices:[[cents,'']],page}]));
+  const snapshots = campaignPreview ? undefined : JSON.stringify({
+    monthly: rowsFor(monthly,monthlyProducts), tools: rowsFor(tools), sortidos: rowsFor(sortidos),
+  });
+  const result = JSON.parse(execFileSync(process.execPath, [
+    path.join(__dirname,'supabase-campaigns.cjs'), campaignPreview ? 'read' : 'import',
+  ], {encoding:'utf8',input:snapshots,stdio:['pipe','pipe','inherit']}));
+  const fromMonthly = collect(result.monthly);
+  const fromTools = collect(result.tools).offers;
+  const fromSortidos = collect(result.sortidos).offers;
+  const fromVolume = collect(result.volume,true).offers;
+  if (!campaignPreview) {
+    const clean = object => JSON.parse(JSON.stringify(object));
+    assert.deepEqual(fromMonthly.offers,clean(monthly),'Ofertas do mês divergentes');
+    assert.deepEqual(fromMonthly.monthlyProducts,monthlyProducts,'Produtos especiais do mês divergentes');
+    assert.deepEqual(fromTools,tools,'Ferramentas divergentes');
+    assert.deepEqual(fromSortidos,clean(sortidos),'Sortidos divergentes');
+    const currentVolume = Object.fromEntries(Object.entries(fromVolume).map(([ref, offer]) => [ref,{
+      ...offer,prices:offer.prices.map(tier=>tier.slice(0,2)),
+    }]));
+    assert.deepEqual(currentVolume,clean(brands.volumePromotions),'Volume divergente');
+  }
+  brands.monthlyPromotions = fromMonthly.offers;
+  brands.sortidosPromotions = fromSortidos;
+  brands.volumePromotions = fromVolume;
+  brands.promotions = Object.fromEntries(Object.entries(fromTools).map(([ref,offer])=>[ref,offer.prices[0][0]/100]));
+  brands.toolsPromotionPages = Object.fromEntries(Object.entries(fromTools).map(([ref,offer])=>[ref,offer.page]));
+  monthlyProducts.splice(0,monthlyProducts.length,...fromMonthly.monthlyProducts);
+  const counts = Object.entries(result).map(([slug,rows]) => slug + '=' + rows.length);
+  const appearances = new Map();
+  for (const offers of [fromMonthly.offers,fromTools,fromSortidos,fromVolume]) {
+    for (const ref of Object.keys(offers)) appearances.set(ref,(appearances.get(ref) ?? 0)+1);
+  }
+  console.log('Campanhas verificadas no Supabase: ' + counts.join(', ') +
+    ' · Referências em várias campanhas: ' + [...appearances.values()].filter(count=>count>1).length);
+}
+
 const dataUrl = emit('data.js', 'window.QUICK_DATA=' + JSON.stringify(brands) + ';\n'
   + 'for (const row of ' + JSON.stringify(monthlyProducts) + ') {\n'
   + '  if (!PRODUCTS.some(p => p[0] === row[0])) PRODUCTS.push(row);\n}\n');
@@ -384,7 +427,7 @@ assert(crush.length && crush.every(p => /esmagamento/i.test(p[1])), 'Subfamília
 // Catalogue tables: every page cited exists and the transcribed references are real products.
 const known = new Set(vm.runInContext('PRODUCTS.map(p => p[0])', context));
 const volumeRefs = Object.keys(brands.volumePromotions);
-if (volume) {
+if (volume || campaignPreview) {
   const found = new Set(search('promoções de volume').results.map(product => product[0]));
   assert.equal(found.size, volumeRefs.length, 'Pesquisa da promoção de volume incompleta');
   for (const ref of volumeRefs) {
