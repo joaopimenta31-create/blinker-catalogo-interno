@@ -78,7 +78,7 @@ for (const [ref, page, prices, name, contents] of monthlyRows) {
 }
 
 const volume = process.env.BLINKER_VOLUME_PROMOTION_PRICES;
-if (process.env.VERCEL_ENV === 'production' && process.env.BLINKER_VOLUME_PROMOTION_PDF_KEY) {
+if (process.env.VERCEL_ENV === 'production') {
   assert(volume, 'Preços da promoção de volume em falta');
 }
 brands.volumePromotions = volume ? JSON.parse(volume) : {};
@@ -213,56 +213,16 @@ function emit(name, content) {
   fs.writeFileSync(path.join(target, name), content);
   return 'pesquisa/' + name + '?v=' + hash(content);
 }
-// Campaign originals are decrypted only for the protected production build.
-const leafletFiles = [
-  ['tools', 'ferramentas-dezembro-2026', 'BLINKER_TOOLS_PROMOTION_2026_12_KEY', 14],
-  ['monthly', 'promocoes-dezembro-2026', 'BLINKER_MONTHLY_PROMOTION_PDF_KEY', 26],
-  ['volume', 'promocoes-volume', 'BLINKER_VOLUME_PROMOTION_PDF_KEY', 6, brands.volumePromotions],
-  ['sortidos', 'sortidos-em-promocao', 'BLINKER_SORTIDOS_PROMOTION_PDF_KEY', 43, brands.sortidosPromotions],
-];
+const privatePdfPages = require('../../dados/referencias/pdfs-privados.json');
+const privatePdfs = process.env.BLINKER_PDF_SIGNER_URL && process.env.BLINKER_PDF_SIGNER_KEY;
+const privatePdfUrl = document => '/api/private-catalogue-pdf?document=' + encodeURIComponent(document);
+const leafletPages = Object.fromEntries(['tools', 'monthly', 'volume', 'sortidos']
+  .map(campaign => [campaign, privatePdfPages[campaign]]));
 brands.promotionLeaflets = {};
-if (process.env.BLINKER_PDF_SIGNER_URL && process.env.BLINKER_PDF_SIGNER_KEY) {
+if (privatePdfs) {
+  brands.promotionLeaflets = Object.fromEntries(Object.entries(leafletPages)
+    .map(([campaign, pages]) => [campaign, { url: privatePdfUrl(campaign), pages }]));
   brands.privateMonthlyPackPages = { '97501701': 1, '97501702': 2, '97501703': 3 };
-}
-if (process.env.VERCEL_ENV === 'production') {
-  const directory = path.join(output, 'assets', 'promocoes');
-  const encryptedDirectory = path.join(root, 'recursos', 'promocoes');
-  const encryptedFiles = fs.readdirSync(encryptedDirectory);
-  function decrypt(encrypted, key) {
-    const decipher = crypto.createDecipheriv('aes-256-gcm', key, encrypted.subarray(0, 12));
-    decipher.setAuthTag(encrypted.subarray(12, 28));
-    return Buffer.concat([decipher.update(encrypted.subarray(28)), decipher.final()]);
-  }
-  for (const [campaign, name, keyName, pages, offers] of leafletFiles) {
-    const key = process.env[keyName];
-    if (!key && campaign !== 'tools') continue;
-    assert(/^[0-9a-f]{64}$/i.test(key ?? ''), 'Chave de folheto inválida: ' + campaign);
-    const rawKey = Buffer.from(key, 'hex');
-    const filename = name + '.pdf.enc';
-    const parts = encryptedFiles.includes(filename) ? [filename]
-      : encryptedFiles.filter(file => file.startsWith(filename + '.')).sort();
-    assert(parts.length && (parts[0] === filename
-      || parts.every((file, i) => file === filename + '.' + String(i).padStart(3, '0'))),
-    'Partes do folheto em falta: ' + campaign);
-    const encrypted = Buffer.concat(parts.map(file => readBinary(file)));
-    const data = decrypt(encrypted, rawKey);
-    function readBinary(file) {
-      return fs.readFileSync(path.join(encryptedDirectory, file));
-    }
-    if (offers) {
-      const byRef = JSON.parse(decrypt(readBinary(name + '.pages.enc'), rawKey).toString('utf8'));
-      for (const [ref, offer] of Object.entries(offers)) {
-        const matches = [byRef[ref]].flat();
-        assert(matches.length && matches.every(page => Number.isSafeInteger(page) && page > 0 && page <= pages),
-          'Página promocional em falta: ' + campaign + ' / ' + ref);
-        offer.pages = [...new Set(matches)].sort((a, b) => a - b);
-      }
-    }
-    assert.equal(data.subarray(0, 5).toString('ascii'), '%PDF-', 'Folheto inválido: ' + campaign);
-    fs.mkdirSync(directory, { recursive: true });
-    fs.writeFileSync(path.join(directory, name + '.pdf'), data);
-    brands.promotionLeaflets[campaign] = { url: '/assets/promocoes/' + name + '.pdf', pages };
-  }
 }
 
 const campaignPreview = process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'preview-volume-supabase';
@@ -285,11 +245,22 @@ if (campaignPreview || process.env.VERCEL_ENV === 'production') {
     assert(isDeepStrictEqual(fromMonthly.offers,clean(monthly)),'Ofertas do mês divergentes');
     assert(isDeepStrictEqual(fromMonthly.monthlyProducts,monthlyProducts),'Produtos especiais do mês divergentes');
     assert(isDeepStrictEqual(fromTools,tools),'Ferramentas divergentes');
-    assert(isDeepStrictEqual(fromSortidos,clean(sortidos)),'Sortidos divergentes');
+    const withoutPages = offers => Object.fromEntries(Object.entries(offers)
+      .map(([ref, {pages, ...offer}]) => [ref, offer]));
+    assert(isDeepStrictEqual(withoutPages(fromSortidos),clean(withoutPages(sortidos))),'Sortidos divergentes');
     const comparableVolume = offers => Object.fromEntries(Object.entries(offers).map(([ref, offer]) => [ref,{
-      contents: offer.contents ?? null, pages: offer.pages, prices: offer.prices.map(tier=>tier.slice(0,2)),
+      contents: offer.contents ?? null, prices: offer.prices.map(tier=>tier.slice(0,2)),
     }]));
     assert(isDeepStrictEqual(comparableVolume(fromVolume),comparableVolume(brands.volumePromotions)),'Volume divergente');
+  }
+  const offersByCampaign = {monthly: fromMonthly.offers, tools: fromTools, sortidos: fromSortidos, volume: fromVolume};
+  for (const [campaign, offers] of Object.entries(offersByCampaign)) {
+    assert(Object.keys(offers).length > 0, 'Ofertas em falta: ' + campaign);
+    for (const [ref, offer] of Object.entries(offers)) {
+      const pages = offer.pages ?? [offer.page];
+      assert(pages.length && pages.every(page => Number.isSafeInteger(page) && page > 0 && page <= leafletPages[campaign]),
+        'Página promocional inválida: ' + campaign + ' / ' + ref);
+    }
   }
   brands.monthlyPromotions = fromMonthly.offers;
   brands.sortidosPromotions = fromSortidos;
@@ -340,11 +311,21 @@ fs.copyFileSync(path.join(pdfPackage, 'LICENSE'), path.join(pdfTarget, 'LICENSE'
 fs.cpSync(path.join(root, 'recursos', 'catalogos-hd'), path.join(output, 'catalogos-hd'), { recursive: true });
 const pdfImageUrl = emit('pdf-image.mjs', read(path.join(source, 'pdf-image.mjs')));
 const imageSources = JSON.parse(read(path.join(references, 'catalogos-originais.json')));
-if (process.env.BLINKER_PDF_SIGNER_URL && process.env.BLINKER_PDF_SIGNER_KEY) {
-  imageSources.hotelaria = {
-    url: '/api/private-catalogue-pdf?document=hotelaria',
-    pages: require('../../dados/referencias/pdfs-privados.json').hotelaria,
+if (privatePdfs) {
+  const partEndsByCatalogue = {
+    'auto-geral': [285, 570, 855, 1140, 1425, 1705],
+    'auto-pequeno-material': [120, 240],
+    'manutencao-geral': [275, 550, 825, 1100, 1375, 1650],
   };
+  for (const {slug, meta} of catalogues) {
+    const url = privatePdfUrl(slug);
+    if (meta.source_url !== url) continue;
+    const pages = privatePdfPages[slug];
+    const partEnds = partEndsByCatalogue[slug];
+    assert.equal(pages, meta.page_count, 'Páginas do catálogo privado divergentes: ' + slug);
+    if (partEnds) assert.equal(partEnds.at(-1), pages, 'Última parte do catálogo em falta: ' + slug);
+    imageSources[slug] = { url, pages, partEnds };
+  }
 }
 const imageSourcesUrl = emit('image-sources.json', JSON.stringify(imageSources));
 const cataloguePrices = require('../catalogos/catalogue-price-build.cjs')();

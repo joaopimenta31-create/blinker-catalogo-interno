@@ -50,7 +50,7 @@ function promotionLeaflet(campaign, attribute = 'data-leaflet') {
   return ` ${attribute}="/api/private-catalogue-pdf?document=${campaign}"`;
 }
 
-if (privateLeaflets && process.env.BLINKER_TOOLS_PROMOTION_2026_12_KEY) {
+if (privateLeaflets && process.env.BLINKER_TOOLS_PROMOTION_2026_12_PRICES) {
   const toolsLeaflet = promotionLeaflet('tools');
   const file = 'ferramentas-dezembro-2026';
   assert(fs.existsSync(path.join(promotionDir, file + '.webp')), 'Banner da promoção em falta');

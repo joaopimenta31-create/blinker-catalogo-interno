@@ -65,8 +65,19 @@ export async function renderPage(slug, source, number, signal, promotedRef) {
     let rejectLoad;
     const failed = new Promise((_, reject) => { rejectLoad = reject; });
     let transport;
+    let pageNumber = number;
+    let expectedPages = source.pages;
     if (source.url) {
-      transport = { url: source.url };
+      let url = source.url;
+      if (source.partEnds) {
+        const part = source.partEnds.findIndex(end => number <= end);
+        if (!Number.isSafeInteger(number) || number < 1 || part < 0) throw new RangeError('Página fora do catálogo.');
+        const preceding = source.partEnds[part - 1] ?? 0;
+        pageNumber -= preceding;
+        expectedPages = source.partEnds[part] - preceding;
+        url += '&page=' + (preceding + 1);
+      }
+      transport = { url };
     } else {
       const initialData = await pdfRange(slug, source.bytes, 0, Math.min(rangeSize, source.bytes), loading.signal);
       const range = new PDFDataRangeTransport(source.bytes, initialData);
@@ -91,8 +102,8 @@ export async function renderPage(slug, source, number, signal, promotedRef) {
     try {
       return await Promise.race([failed, (async () => {
         const pdf = await task.promise;
-        if (source.pages && pdf.numPages !== source.pages) throw new Error('A edição do catálogo mudou.');
-        const page = await pdf.getPage(number);
+        if (expectedPages && pdf.numPages !== expectedPages) throw new Error('A edição do catálogo mudou.');
+        const page = await pdf.getPage(pageNumber);
         if (rangeError) throw rangeError;
         signal.throwIfAborted();
         const size = page.getViewport({ scale: 1 });
