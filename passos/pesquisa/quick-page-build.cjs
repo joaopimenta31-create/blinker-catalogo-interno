@@ -308,7 +308,8 @@ for (const name of ['cmaps', 'iccs', 'standard_fonts', 'wasm']) {
   fs.cpSync(path.join(pdfPackage, name), path.join(pdfTarget, name), { recursive: true });
 }
 fs.copyFileSync(path.join(pdfPackage, 'LICENSE'), path.join(pdfTarget, 'LICENSE'));
-fs.cpSync(path.join(root, 'recursos', 'catalogos-hd'), path.join(output, 'catalogos-hd'), { recursive: true });
+const catalogueInput = process.env.VERCEL_ENV === 'production' ? path.join(root, '.blinker-catalogue-inputs') : root;
+fs.cpSync(path.join(catalogueInput, 'recursos', 'catalogos-hd'), path.join(output, 'catalogos-hd'), { recursive: true });
 const pdfImageUrl = emit('pdf-image.mjs', read(path.join(source, 'pdf-image.mjs')));
 const imageSources = JSON.parse(read(path.join(references, 'catalogos-originais.json')));
 if (privatePdfs) {

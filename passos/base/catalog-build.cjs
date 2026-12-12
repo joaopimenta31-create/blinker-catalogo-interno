@@ -1,6 +1,6 @@
 const fs=require('fs'),path=require('path'),zlib=require('zlib');
 const output=path.resolve('public');fs.mkdirSync(output,{recursive:true});
-function unpack(archive){
+function unpack(archive, directory=output){
  const bytes=zlib.gunzipSync(archive);
  for(let offset=0;offset+512<=bytes.length;){
   const header=bytes.subarray(offset,offset+512);if(header.every(v=>v===0))break;
@@ -8,15 +8,26 @@ function unpack(archive){
   const size=parseInt(header.subarray(124,136).toString('ascii').replace(/\0/g,'').trim()||'0',8),type=String.fromCharCode(header[156]);
   if(!Number.isFinite(size)||size<0||offset+512+size>bytes.length)throw Error('Invalid archive');
   if(type==='0'||type==='\0'||type==='5'){
-   const destination=path.resolve(output,prefix?prefix+'/'+name:name);
-   if(!destination.startsWith(output+path.sep))throw Error('Invalid archive path');
+   const destination=path.resolve(directory,prefix?prefix+'/'+name:name);
+   if(!destination.startsWith(directory+path.sep))throw Error('Invalid archive path');
    if(type==='5')fs.mkdirSync(destination,{recursive:true});else{fs.mkdirSync(path.dirname(destination),{recursive:true});fs.writeFileSync(destination,bytes.subarray(offset+512,offset+512+size))}
   }
   offset+=512+Math.ceil(size/512)*512;
  }
 }
-for (const archive of fs.readdirSync('dados/arquivos').filter(n => /^package-\d+\.tgz$/.test(n)).sort()) {
-  unpack(fs.readFileSync(path.join('dados/arquivos', archive)));
+const production = process.env.VERCEL_ENV === 'production';
+const input = production ? path.resolve('.blinker-catalogue-inputs') : process.cwd();
+if (production) {
+  require('node:child_process').execFileSync(process.execPath, [
+    'passos/base/supabase-catalogue-base.cjs', input,
+  ], {stdio: 'inherit', timeout: 240000});
+  for (const {file} of require('../../dados/referencias/catalogue-base-v1.json')) {
+    unpack(fs.readFileSync(path.join(input, file)), input);
+  }
+}
+const archives = path.join(input, 'dados', 'arquivos');
+for (const archive of fs.readdirSync(archives).filter(n => /^package-\d+\.tgz$/.test(n)).sort()) {
+  unpack(fs.readFileSync(path.join(archives, archive)));
 }
 if (process.env.VERCEL_ENV === 'production') {
  require('node:child_process').execFileSync(process.execPath, [
@@ -30,19 +41,25 @@ if (process.env.VERCEL_ENV === 'production') {
  ], {stdio: 'inherit'});
 }
 require('./food-industry-references.cjs')(output);
-const industrialUrl = process.env.BLINKER_INDUSTRIAL_CATALOGUE_URL;
+const privatePdfPages = process.env.BLINKER_PDF_SIGNER_URL && process.env.BLINKER_PDF_SIGNER_KEY
+ ? require('../../dados/referencias/pdfs-privados.json') : {};
+if (production && !privatePdfPages['veiculos-industriais']) {
+  throw Error('PDF privado de Veículos Industriais em falta');
+}
+const industrialUrl = production
+  ? '/api/private-catalogue-pdf?document=veiculos-industriais'
+  : process.env.BLINKER_INDUSTRIAL_CATALOGUE_URL;
 const industrialKey = process.env.BLINKER_INDUSTRIAL_CATALOGUE_KEY;
 if (industrialUrl || industrialKey) {
-  require('./industrial-catalogue-build.cjs')(output, unpack, industrialUrl, industrialKey);
+  require('./industrial-catalogue-build.cjs')(output, unpack, industrialUrl, industrialKey, input);
 }
-if(fs.existsSync('recursos/assets'))fs.cpSync('recursos/assets',path.join(output,'assets'),{recursive:true});
+const assets = path.join(input, 'recursos', 'assets');
+if (fs.existsSync(assets)) fs.cpSync(assets, path.join(output, 'assets'), {recursive: true});
 if (process.env.VERCEL_ENV === 'production' || (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'preview-fichas-supabase')) {
  require('node:child_process').execFileSync(process.execPath, [
   'passos/base/supabase-sheets-preview.cjs', output,
  ], {stdio: 'inherit'});
 }
-const privatePdfPages = process.env.BLINKER_PDF_SIGNER_URL && process.env.BLINKER_PDF_SIGNER_KEY
- ? require('../../dados/referencias/pdfs-privados.json') : {};
 let totalPages=0;
 const documentPageFiles = {};
 const documentSourceBuckets = new Map();

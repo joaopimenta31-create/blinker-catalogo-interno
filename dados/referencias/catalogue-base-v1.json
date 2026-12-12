@@ -1,0 +1,32 @@
+[
+  {
+    "file": "bundle-00.tgz",
+    "bytes": 31203559,
+    "sha256": "88fa591e0a36093a9b6d13dda70c0d799eb106ac1ab81c576ea14a40364c9331"
+  },
+  {
+    "file": "bundle-01.tgz",
+    "bytes": 31237762,
+    "sha256": "de3b497a248580b9a0daf1ed0ad78e07b99707685001a70462fdf26c339c63c4"
+  },
+  {
+    "file": "bundle-02.tgz",
+    "bytes": 31420940,
+    "sha256": "e75e9a34d19e8645dd9467d7bdb385f7e693b252a9d71212074948759fe34cff"
+  },
+  {
+    "file": "bundle-03.tgz",
+    "bytes": 30818940,
+    "sha256": "4bcc4834ecdc686bcdfceed99f810bc9be6eb62095e6788f498c5b9394291ed3"
+  },
+  {
+    "file": "bundle-04.tgz",
+    "bytes": 31137455,
+    "sha256": "9ffc579b64378ab41667d01b700935cfef651821a1d405afa746e6a16474eede"
+  },
+  {
+    "file": "bundle-05.tgz",
+    "bytes": 17831705,
+    "sha256": "3999d946d787b382b5e53f8c90ad09c8a58273d5e0e12de39ee6feeaf7429a0a"
+  }
+]
