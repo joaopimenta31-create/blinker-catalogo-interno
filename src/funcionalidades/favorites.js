@@ -187,13 +187,15 @@
       if (prefixes.length) {
         const children = make('ul', '', 'cabula-subfamilies');
         children.setAttribute('aria-label', 'Subfamílias de ' + label);
-        for (const code of prefixes) {
+        for (const {code, description} of prefixes) {
           const child = make('li');
-          const open = button(code, () => {
+          const open = button('', () => {
             dialog.close();
             search.openFamily(code, id);
           });
-          open.setAttribute('aria-label', 'Subfamília ' + code + ' · ' + label);
+          open.append(make('strong', code));
+          if (description) open.append(make('span', description, 'cabula-subfamily-description'));
+          open.setAttribute('aria-label', ['Subfamília ' + code, label, description].filter(Boolean).join(' · '));
           child.append(open);
           children.append(child);
         }

@@ -1204,18 +1204,36 @@
   function familyGroups() {
     if (catalogueFamilyGroups) return catalogueFamilyGroups;
     const groups = new Map();
-    for (const [productRef] of PRODUCTS) {
+    for (const [productRef, productName] of PRODUCTS) {
       const ref = String(productRef);
       const prefix = ref.match(/^\d{3}/)?.[0];
+      const name = String(productName ?? '').trim().replace(/\s+/g, ' ');
+      // Group similar catalogue names so size and quantity variants do not fill the list.
+      const type = (BlinkSearch.normalize(name).match(/[a-z]+/g) || []).slice(0, 3).join(' ');
       for (const id of FAMILY_DATA.products[ref]?.f || []) {
         const label = FAMILY_DATA.labels[id];
         if (!/^\d{2}$/.test(id) || !label) continue;
-        if (!groups.has(id)) groups.set(id, {id, label, prefixes: new Set()});
-        if (prefix) groups.get(id).prefixes.add(prefix);
+        if (!groups.has(id)) groups.set(id, {id, label, prefixes: new Map()});
+        if (!prefix) continue;
+        const {prefixes} = groups.get(id);
+        if (!prefixes.has(prefix)) prefixes.set(prefix, new Map());
+        if (!type) continue;
+        const variants = prefixes.get(prefix);
+        const summary = variants.get(type);
+        const example = !summary || name.length < summary.example.length ? name : summary.example;
+        variants.set(type, {example, count: (summary?.count ?? 0) + 1});
       }
     }
     catalogueFamilyGroups = [...groups.values()].sort((a, b) => a.id.localeCompare(b.id))
-      .map(({id, label, prefixes}) => ({id, label, prefixes: [...prefixes].sort()}));
+      .map(({id, label, prefixes}) => ({
+        id, label,
+        prefixes: [...prefixes].sort(([a], [b]) => a.localeCompare(b)).map(([code, variants]) => ({
+          code,
+          description: [...variants.values()]
+            .sort((a, b) => b.count - a.count || a.example.localeCompare(b.example, 'pt'))
+            .slice(0, 3).map(({example}) => example).join(' · '),
+        })),
+      }));
     return catalogueFamilyGroups;
   }
 
