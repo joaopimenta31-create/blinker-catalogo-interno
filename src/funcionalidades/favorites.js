@@ -166,7 +166,47 @@
     }
   }
 
+  function focusFamilyPicker() {
+    const pinned = content.querySelector('.cabula-pinned-families');
+    pinned.open = true;
+    pinned.querySelector('select').focus();
+  }
+
   function showFamilies() {
+    const list = make('ul', '', 'cabula-family-tree');
+    for (const { id, label, prefixes } of search.familyGroups()) {
+      const row = make('li');
+      const group = make('details');
+      group.append(make('summary', id + ' · ' + label));
+      const all = button('Ver todos os produtos', () => {
+        dialog.close();
+        search.openFamily(undefined, id);
+      });
+      all.setAttribute('aria-label', 'Ver todos os produtos de ' + label);
+      group.append(all);
+      if (prefixes.length) {
+        const children = make('ul', '', 'cabula-subfamilies');
+        children.setAttribute('aria-label', 'Subfamílias de ' + label);
+        for (const code of prefixes) {
+          const child = make('li');
+          const open = button(code, () => {
+            dialog.close();
+            search.openFamily(code, id);
+          });
+          open.setAttribute('aria-label', 'Subfamília ' + code + ' · ' + label);
+          child.append(open);
+          children.append(child);
+        }
+        group.append(children);
+      }
+      row.append(group);
+      list.append(row);
+    }
+    content.append(list);
+    showPinnedFamilies();
+  }
+
+  function showPinnedFamilies() {
     const picker = make('select');
     picker.setAttribute('aria-label', 'Escolher família');
     picker.append(new Option('Escolher família', ''));
@@ -186,7 +226,7 @@
         read('families');
         write('families', saved.families.filter(value => value !== id));
         refresh();
-        content.querySelector('select').focus();
+        focusFamilyPicker();
       });
       remove.setAttribute('aria-label', 'Retirar família ' + label);
       item.append(open, remove);
@@ -196,13 +236,15 @@
       read('families');
       write('families', [...new Set([...saved.families, picker.value])]);
       refresh();
-      content.querySelector('select').focus();
+      focusFamilyPicker();
     });
     pin.disabled = true;
     picker.onchange = () => { pin.disabled = !picker.value; };
     const controls = make('div', '', 'cabula-family-picker');
     controls.append(picker, pin);
-    content.append(controls, list);
+    const pinned = make('details', '', 'cabula-pinned-families');
+    pinned.append(make('summary', 'Códigos fixados'), controls, list);
+    content.append(pinned);
   }
 
   function refresh() {

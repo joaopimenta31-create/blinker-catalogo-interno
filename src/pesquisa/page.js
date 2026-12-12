@@ -1200,18 +1200,45 @@
     return familyShortcuts;
   }
 
+  let catalogueFamilyGroups;
+  function familyGroups() {
+    if (catalogueFamilyGroups) return catalogueFamilyGroups;
+    const groups = new Map();
+    for (const [productRef] of PRODUCTS) {
+      const ref = String(productRef);
+      const prefix = ref.match(/^\d{3}/)?.[0];
+      for (const id of FAMILY_DATA.products[ref]?.f || []) {
+        const label = FAMILY_DATA.labels[id];
+        if (!/^\d{2}$/.test(id) || !label) continue;
+        if (!groups.has(id)) groups.set(id, {id, label, prefixes: new Set()});
+        if (prefix) groups.get(id).prefixes.add(prefix);
+      }
+    }
+    catalogueFamilyGroups = [...groups.values()].sort((a, b) => a.id.localeCompare(b.id))
+      .map(({id, label, prefixes}) => ({id, label, prefixes: [...prefixes].sort()}));
+    return catalogueFamilyGroups;
+  }
+
   window.BlinkerCabula.connect({
     thumbnail,
     copyButton,
     openProduct,
     families: referenceFamilies,
-    openFamily(code) {
+    familyGroups,
+    openFamily(code, group) {
       finishVoice('', true);
       for (const field of selects) field.selectedIndex = 0;
       catalogueScope = undefined;
       updateScope();
       window.scrollTo(0, 0);
-      lockFamily(code);
+      if (group) family.value = group;
+      if (code) lockFamily(code);
+      else {
+        setReferenceFamily();
+        input.value = '';
+        showFilters(false);
+        restart();
+      }
     },
   });
   document.dispatchEvent(new Event('rq-ready'));

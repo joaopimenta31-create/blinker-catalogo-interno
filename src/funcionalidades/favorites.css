@@ -32,3 +32,10 @@
 .cabula-group input, .cabula-family-picker select { box-sizing: border-box; width: 100%; margin: 0; }
 .cabula-family-picker { margin-bottom: 8px; }
 .cabula-family-picker select, .cabula-family .cabula-name { flex: 1; min-width: 0; }
+
+.cabula-family-tree>li{border-top:1px solid #e3e6ea}
+.cabula-family-tree summary,.cabula-pinned-families summary{padding:12px 0;min-height:44px;box-sizing:border-box;font-weight:650;cursor:pointer}
+.cabula-family-tree details[open]>summary{color:#813400}
+.cabula-family-tree .cabula-subfamilies{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.cabula-subfamilies button{min-width:52px;font-variant-numeric:tabular-nums}
+.cabula-pinned-families{border-top:1px solid #e3e6ea;margin-top:12px}
