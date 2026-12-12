@@ -368,7 +368,7 @@
     return originalSources;
   }
 
-  async function openImage(path, description, promotedRef, promotionPage) {
+  async function openImage(path, description, promotedRef, promotionPage, catalogueFallback) {
     clearViewer();
     viewing = new AbortController();
     const { signal } = viewing;
@@ -380,7 +380,7 @@
       promotionReference.textContent = 'Ref. ' + promotedRef + ' · Em promoção';
       promotionReference.hidden = false;
     }
-    const table = cataloguePrices.tableFor(path);
+    const table = cataloguePrices.tableFor(catalogueFallback || path);
     if (table) {
       pricePanel.append(table);
       pvp.hidden = false;
@@ -433,6 +433,7 @@
     } catch (error) {
       if (signal.aborted) return;
       console.warn('Erro ao abrir imagem do catálogo:', error);
+      if (catalogueFallback) return openImage(catalogueFallback, description, promotedRef);
       if (promotionPage) {
         message.textContent = 'Não foi possível carregar a página da promoção.';
         return;
@@ -483,10 +484,11 @@
       image.src = photo || page;
       button.append(image);
     }
-    const full = page || (typeof photo === 'string' ? photo : null);
+    const individual = typeof photo === 'string' ? photo : null;
+    const full = individual || page;
     if (full) {
       button.setAttribute('aria-label', 'Ver imagem de ' + product[1]);
-      button.onclick = () => openImage(full, product[1], promotedRef);
+      button.onclick = () => openImage(full, product[1], promotedRef, undefined, individual && page !== individual ? page : null);
     } else {
       button.disabled = true;
       button.setAttribute('aria-label', 'Sem imagem');
