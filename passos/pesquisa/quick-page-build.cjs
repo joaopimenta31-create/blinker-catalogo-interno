@@ -351,7 +351,7 @@ const cataloguePrices = require('../catalogos/catalogue-price-build.cjs')();
 const cataloguePricesUrl = emit('catalogue-prices.js', read(path.join(source, 'catalogue-prices.js'))
   .replace('CATALOGUE_PRICE_ASSETS', JSON.stringify(cataloguePrices)));
 const pageUrl = emit('page.js', read(path.join(source, 'page.js'))
-  .replace('import(PDF_IMAGE_URL)', 'import(' + JSON.stringify('./' + pdfImageUrl.split('/').pop()) + ')')
+  .replaceAll('import(PDF_IMAGE_URL)', 'import(' + JSON.stringify('./' + pdfImageUrl.split('/').pop()) + ')')
   .replace('IMAGE_SOURCES_URL', JSON.stringify(imageSourcesUrl))
   .replace('OBJECTIVE_PAGES_URL', JSON.stringify(objectivePagesUrl)));
 const cssUrl = emit('page.css', read(path.join(source, 'page.css')));
