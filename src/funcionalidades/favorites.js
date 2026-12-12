@@ -172,6 +172,16 @@
     pinned.querySelector('select').focus();
   }
 
+  function familyTitleCodes(prefixes, requestedCode) {
+    const limit = 5;
+    let visible = prefixes.slice(0, limit).map(({code}) => code);
+    if (requestedCode && !visible.includes(requestedCode) && prefixes.some(({code}) => code === requestedCode)) {
+      visible = [...visible.slice(0, limit - 1), requestedCode].sort();
+    }
+    const remaining = prefixes.length - visible.length;
+    return visible.join(' · ') + (remaining > 0 ? ' · +' + remaining : '');
+  }
+
   function showFamilies() {
     const filter = make('input', '', 'cabula-family-search');
     filter.type = 'search';
@@ -186,7 +196,12 @@
       const matches = [];
       const row = make('li');
       const group = make('details');
-      group.append(make('summary', id === 'without-main-family' ? label : id + ' · ' + label));
+      const summary = make('summary');
+      summary.append(make('span', id === 'without-main-family' ? label : id + ' · ' + label));
+      const titleCodes = id !== 'without-main-family' && prefixes.length
+        ? make('span', familyTitleCodes(prefixes), 'cabula-family-title-codes') : null;
+      if (titleCodes) summary.append(titleCodes);
+      group.append(summary);
       const all = button('Ver todos os produtos', () => {
         dialog.close();
         search.openFamily(undefined, id);
@@ -213,7 +228,7 @@
       }
       row.append(group);
       list.append(row);
-      items.push({row, group, id, label: BlinkSearch.normalize(label), matches, wasOpen: false});
+      items.push({row, group, id, label: BlinkSearch.normalize(label), matches, prefixes, titleCodes, wasOpen: false});
     }
     let filtering = false;
     filter.addEventListener('input', () => {
@@ -233,6 +248,7 @@
           found ||= matching;
         }
         item.row.hidden = !whole && !found;
+        if (item.titleCodes) item.titleCodes.textContent = familyTitleCodes(item.prefixes, codeOnly ? query : '');
         if (!item.row.hidden) visible++;
         if (query) item.group.open = found;
         else if (filtering) item.group.open = item.wasOpen;
