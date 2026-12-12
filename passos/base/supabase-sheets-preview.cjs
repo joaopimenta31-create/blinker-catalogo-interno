@@ -4,16 +4,18 @@ const path = require('node:path');
 const {isDeepStrictEqual} = require('node:util');
 
 const origin = 'https://tbryvocgbkgqriouwyqe.supabase.co';
-const endpoint = origin + '/functions/v1/blinker-product-sheets-preview';
+const production = process.env.VERCEL_ENV === 'production';
+const endpoint = origin + '/functions/v1/' + (production ? 'blinker-product-sheets' : 'blinker-product-sheets-preview');
 const customerPhoto = 'assets/customer-045169.webp';
 const sprite = 'assets/product-thumbnails-v1.webp';
-const key = process.env.BLINKER_SHEETS_PREVIEW_KEY;
+const key = production ? process.env.VERCEL_OIDC_TOKEN : process.env.BLINKER_SHEETS_PREVIEW_KEY;
+const header = production ? 'x-vercel-oidc-token' : 'x-blinker-sheet-key';
 
 async function request(action,file) {
   const query = new URLSearchParams({action});
   if (file) query.set('file',file);
   const response = await fetch(endpoint+'?'+query,{
-    method:'POST',headers:{'x-blinker-sheet-key':key},redirect:'error',signal:AbortSignal.timeout(15000),
+    method:'POST',headers:{[header]:key},redirect:'error',signal:AbortSignal.timeout(15000),
   });
   assert(response.ok,'Dados das fichas indisponíveis: HTTP '+response.status);
   return response.json();
@@ -40,7 +42,8 @@ async function replaceFiles(output, files) {
 }
 
 async function build(output) {
-  assert(/^[a-f0-9]{64}$/.test(key ?? ''),'Chave de pré-visualização das fichas em falta');
+  assert(production ? /^[\w-]+\.[\w-]+\.[\w-]+$/.test(key ?? '') : /^[a-f0-9]{64}$/.test(key ?? ''),
+    'Credencial das fichas Supabase em falta');
   const specFile = path.join(output,'product-specs.js');
   const source = await fs.readFile(specFile,'utf8');
   const data = /(const PRODUCT_TECH_SHEETS=)(.*)(;\r?\n)/.exec(source);

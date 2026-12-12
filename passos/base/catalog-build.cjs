@@ -36,7 +36,7 @@ if (industrialUrl || industrialKey) {
   require('./industrial-catalogue-build.cjs')(output, unpack, industrialUrl, industrialKey);
 }
 if(fs.existsSync('recursos/assets'))fs.cpSync('recursos/assets',path.join(output,'assets'),{recursive:true});
-if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'preview-fichas-supabase') {
+if (process.env.VERCEL_ENV === 'production' || (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'preview-fichas-supabase')) {
  require('node:child_process').execFileSync(process.execPath, [
   'passos/base/supabase-sheets-preview.cjs', output,
  ], {stdio: 'inherit'});
