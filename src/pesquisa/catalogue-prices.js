@@ -6,7 +6,8 @@
   const table = document.getElementById('catalog-price-table');
   const note = document.getElementById('catalog-price-note');
   const label = 'PVP sem IVA';
-  let currentPage;
+  let currentPage, selectedRef;
+  const entries = new Map();
 
   function sameImage(path, image) {
     return new URL(path, location.href).pathname === new URL(image, location.href).pathname;
@@ -206,7 +207,18 @@
       }
       for (const values of rows) {
         const row = document.createElement('tr');
-        for (const value of values) row.insertCell().append(value);
+        const [ref, amount, description] = values;
+        const code = String(ref);
+        const link = document.createElement('a');
+        link.className = 'rq-catalogue-product-link';
+        link.href = '#ficha/' + encodeURIComponent(code);
+        link.dataset.catalogueReference = code;
+        link.textContent = code;
+        link.setAttribute('aria-label', 'Abrir ficha ' + code + ' · ' + description);
+        entries.set(code, [code, description]);
+        row.insertCell().append(link);
+        row.insertCell().append(amount);
+        row.insertCell().append(description);
         row.cells[1].className = 'rq-catalogue-pvp';
         rendered.push(row);
       }
@@ -233,7 +245,47 @@
   const image = document.getElementById('catalog-image');
   const sheet = document.createElement('span');
   sheet.className = 'rq-catalogue-sheet';
-  let overlay;
+  let overlay, selectionOverlay;
+
+  function paintSelection() {
+    for (const link of body.querySelectorAll('[data-catalogue-reference]')) {
+      const current = link.dataset.catalogueReference === selectedRef;
+      link.closest('tr').classList.toggle('rq-catalogue-selected', current);
+      if (current) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    }
+  }
+
+  function showReferenceBoxes(page, ref, boxes) {
+    if (page !== currentPage || ref !== selectedRef) return;
+    selectionOverlay?.remove();
+    if (!boxes.length) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 1000 1000');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'rq-catalogue-reference-boxes');
+    for (const [x, y, width, height] of boxes) {
+      const rect = document.createElementNS(ns, 'rect');
+      for (const [key, value] of Object.entries({x, y, width, height})) rect.setAttribute(key, value);
+      svg.append(rect);
+    }
+    if (!sheet.isConnected) {
+      image.before(sheet);
+      sheet.append(image);
+    }
+    sheet.append(svg);
+    selectionOverlay = svg;
+  }
+
+  function selectReference(ref, slug = currentPage?.slug, number = currentPage?.number) {
+    if (!ref || !currentPage || slug !== currentPage.slug || number !== currentPage.number) return;
+    selectedRef = ref;
+    paintSelection();
+    selectionOverlay?.remove();
+    document.dispatchEvent(new CustomEvent('blinker-catalogue-reference', {detail: {page: currentPage, ref}}));
+  }
   image.addEventListener('load', paintLabels);
   async function paintLabels() {
     const page = currentPage;
@@ -249,14 +301,23 @@
     overlay = rendered;
   }
   document.addEventListener('blinker-catalogue-prices', event => {
-    currentPage = event.detail;
+    const next = event.detail;
+    if (next.slug !== currentPage?.slug || next.number !== currentPage?.number) selectedRef = undefined;
+    currentPage = next;
+    entries.clear();
     paintPageText(currentPage);
     paintTable(currentPage);
     if (sheet.isConnected) sheet.replaceWith(image);
     overlay?.remove();
     overlay = undefined;
+    selectionOverlay?.remove();
+    selectionOverlay = undefined;
+    if (selectedRef) selectReference(selectedRef);
+    else document.dispatchEvent(new Event('blinker-catalogue-reference'));
     paintLabels();
   });
 
-  window.BlinkerCataloguePrices = { labels, tableFor, label, smallMaterialPrices, packagingPrices, packagingAmounts };
+  window.BlinkerCataloguePrices = { labels, tableFor, label, smallMaterialPrices, packagingPrices, packagingAmounts,
+    entryFor: ref => entries.get(ref), selectReference, showReferenceBoxes,
+    referenceFor: imagePath => currentPage && sameImage(imagePath, currentPage.image) ? selectedRef : undefined };
 })();

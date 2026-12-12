@@ -22,14 +22,12 @@ async function pdfRange(slug, length, start, end, signal) {
   return bytes;
 }
 
-async function highlightReference(page, viewport, canvas, ref) {
-  if (!/^\d+$/.test(ref)) return;
+async function referenceBoxes(page, viewport, ref) {
+  if (!/^[A-Za-z0-9_-]+$/.test(ref)) return [];
+  const boxes = [];
   const { items, styles } = await page.getTextContent();
   // Catalogue references can include spaces between the family and the suffix.
-  const pattern = new RegExp('(?<!\\d)' + [...ref].join('\\s*') + '(?!\\d)', 'g');
-  const context = canvas.getContext('2d');
-  context.fillStyle = 'rgba(255, 133, 0, 0.20)';
-  context.strokeStyle = '#b64100';
+  const pattern = new RegExp('(?<![A-Za-z0-9])' + [...ref].join('\\s*') + '(?![A-Za-z0-9])', 'gi');
   for (const item of items) {
     if (!item.str || !item.width) continue;
     const matches = [...item.str.matchAll(pattern)];
@@ -39,20 +37,19 @@ async function highlightReference(page, viewport, canvas, ref) {
     const height = Math.hypot(c, d);
     const ascent = styles[item.fontName]?.ascent ?? 0.8;
     const padding = Math.max(2, height * 0.09);
-    context.lineWidth = Math.max(2, height * 0.07);
     for (const match of matches) {
       const widthPerCharacter = item.width * viewport.scale / item.str.length;
       const left = x + match.index * widthPerCharacter - padding;
       const top = y - height * ascent - padding;
       const width = match[0].length * widthPerCharacter + padding * 2;
       const boxHeight = height + padding * 2;
-      context.fillRect(left, top, width, boxHeight);
-      context.strokeRect(left, top, width, boxHeight);
+      boxes.push([left, top, width, boxHeight]);
     }
   }
+  return boxes;
 }
 
-export async function renderPage(slug, source, number, signal, promotedRef) {
+export async function renderPage(slug, source, number, signal, ref, {positionsOnly = false} = {}) {
   const loading = new AbortController();
   let task, render, rangeError;
   const stop = () => {
@@ -108,15 +105,27 @@ export async function renderPage(slug, source, number, signal, promotedRef) {
         signal.throwIfAborted();
         const size = page.getViewport({ scale: 1 });
         const viewport = page.getViewport({ scale: 2600 / Math.max(size.width, size.height) });
+        if (positionsOnly) {
+          return (await referenceBoxes(page, viewport, ref)).map(([x, y, width, height]) =>
+            [1000 * x / viewport.width, 1000 * y / viewport.height,
+              1000 * width / viewport.width, 1000 * height / viewport.height]);
+        }
         const canvas = document.createElement('canvas');
         canvas.width = Math.ceil(viewport.width);
         canvas.height = Math.ceil(viewport.height);
         render = page.render({ canvas, viewport });
         await render.promise;
-        if (promotedRef) {
-          // A photo or scanned page can lack text. The viewer still shows the reference.
-          await highlightReference(page, viewport, canvas, promotedRef).catch(() => {});
+        if (ref) {
+          const boxes = await referenceBoxes(page, viewport, ref).catch(() => []);
           signal.throwIfAborted();
+          const context = canvas.getContext('2d');
+          context.fillStyle = 'rgba(255, 133, 0, 0.20)';
+          context.strokeStyle = '#b64100';
+          context.lineWidth = 2;
+          for (const box of boxes) {
+            context.fillRect(...box);
+            context.strokeRect(...box);
+          }
         }
         return await new Promise((resolve, reject) => canvas.toBlob(
           blob => blob ? resolve(blob) : reject(new Error('Imagem indisponível.')),

@@ -154,3 +154,13 @@ p.rq-promotion-condition{margin:5px 0 0}
   #catalog-price-table :is(th,td),.rq-viewer-prices :is(th,td){padding:8px 6px;font-size:.875rem}
   .rq-catalogue-pack-prices li{display:grid;gap:2px;justify-content:start}
 }
+
+.rq-catalogue-product-link{color:#813400;text-decoration:underline;text-underline-offset:.18em;font-weight:650}
+.rq-catalogue-product-link:focus-visible{outline:2px solid #b64100;outline-offset:3px}
+#catalog-price-table .rq-catalogue-selected>td,.rq-viewer-prices .rq-catalogue-selected>td{background:#ffead8}
+.rq-catalogue-selected>td:first-child{box-shadow:inset 4px 0 #b64100}
+.rq-catalogue-reference-boxes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.rq-catalogue-reference-boxes rect{fill:#ff850055;stroke:#b64100;stroke-width:2;vector-effect:non-scaling-stroke}
+.rq-catalogue-product-dialog{width:min(92vw,640px);max-height:85dvh;border:1px solid #dfe4e8;border-radius:12px;padding:20px;color:#17212b;background:#fff}
+.rq-catalogue-product-dialog::backdrop{background:#17212b99}
+.rq-catalogue-product-close{min-height:44px}

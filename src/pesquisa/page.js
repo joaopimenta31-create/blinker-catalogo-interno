@@ -177,9 +177,9 @@
 
   let reply, previous, chatCatalogue, submittedQuestion, activeAnswer;
 
-  function showSource({ slug, name, page, title }) {
+  function showSource({ slug, name, page, title }, ref) {
     const source = control('rq-chat-source', name + ' · pág. ' + page + (title ? ' · ' + title : ''));
-    source.onclick = () => window.openCatalogPage(slug, page);
+    source.onclick = () => window.openCatalogPage(slug, page, ref);
     return source;
   }
 
@@ -195,7 +195,7 @@
       const evidence = answer.evidence?.get(String(product[0]));
       if (!evidence || (slug && evidence.slug !== slug)) continue;
       if (evidence.note) response.append(make('p', '', String(product[0]) + ' · ' + evidence.note));
-      response.append(showSource(evidence));
+      response.append(showSource(evidence, String(product[0])));
     }
     answerPanel.replaceChildren(response);
     if (answer.entries.length) previous = answer;
@@ -368,7 +368,35 @@
     return originalSources;
   }
 
-  async function openImage(path, description, promotedRef, promotionPage, catalogueFallback) {
+  function cataloguePdfPage(path, registry) {
+    const match = new URL(path, location.href).pathname.match(/\/catalogs\/([a-z0-9-]+)\/page-(\d+)\.webp$/);
+    if (!match) return null;
+    const [, slug, index] = match;
+    const source = registry[slug];
+    const number = Number(index);
+    const range = source?.ranges?.find(([start, end]) => number >= start && number <= end);
+    return {slug, index, source, number: number + (range?.[2] ?? 0), staticPage: source?.ranges && !range};
+  }
+
+  let catalogueSelectionRequest;
+  document.addEventListener('blinker-catalogue-reference', async event => {
+    catalogueSelectionRequest?.abort();
+    if (!event.detail) return;
+    const {page, ref} = event.detail;
+    const request = new AbortController();
+    catalogueSelectionRequest = request;
+    try {
+      const pdf = cataloguePdfPage(page.image, await sources());
+      if (!pdf?.source || pdf.staticPage || request.signal.aborted) return;
+      const {renderPage} = await import(PDF_IMAGE_URL);
+      const boxes = await renderPage(pdf.slug, pdf.source, pdf.number, request.signal, ref, {positionsOnly: true});
+      if (!request.signal.aborted) cataloguePrices.showReferenceBoxes(page, ref, boxes);
+    } catch (error) {
+      if (!request.signal.aborted) console.warn('Posição da referência indisponível:', error);
+    }
+  });
+
+  async function openImage(path, description, promotedRef, promotionPage, catalogueFallback, selectedRef) {
     clearViewer();
     viewing = new AbortController();
     const { signal } = viewing;
@@ -398,17 +426,15 @@
         imageUrl = URL.createObjectURL(blob);
         image.src = imageUrl;
       } else if (match) {
-        const [, slug, index] = match;
-        const source = (await sources())[slug];
-        const number = Number(index);
-        const range = source?.ranges?.find(([start, end]) => number >= start && number <= end);
+        const {slug, index, source, number, staticPage} = cataloguePdfPage(path, await sources());
         if (!source) {
           image.src = path;
-        } else if (source.ranges && !range) {
+        } else if (staticPage) {
           image.src = `catalogos-hd/${slug}/page-${index}.webp`;
         } else {
           const { renderPage } = await import(PDF_IMAGE_URL);
-          const blob = await renderPage(slug, source, number + (range?.[2] ?? 0), signal, promotedRef);
+          const ref = selectedRef || cataloguePrices.referenceFor(path) || promotedRef;
+          const blob = await renderPage(slug, source, number, signal, ref);
           if (signal.aborted) return;
           imageUrl = URL.createObjectURL(blob);
           image.src = imageUrl;
@@ -433,7 +459,7 @@
     } catch (error) {
       if (signal.aborted) return;
       console.warn('Erro ao abrir imagem do catálogo:', error);
-      if (catalogueFallback) return openImage(catalogueFallback, description, promotedRef);
+      if (catalogueFallback) return openImage(catalogueFallback, description, promotedRef, undefined, undefined, selectedRef);
       if (promotionPage) {
         message.textContent = 'Não foi possível carregar a página da promoção.';
         return;
@@ -488,7 +514,7 @@
     const full = individual || page;
     if (full) {
       button.setAttribute('aria-label', 'Ver imagem de ' + product[1]);
-      button.onclick = () => openImage(full, product[1], promotedRef, undefined, individual && page !== individual ? page : null);
+      button.onclick = () => openImage(full, product[1], promotedRef, undefined, individual && page !== individual ? page : null, ref);
     } else {
       button.disabled = true;
       button.setAttribute('aria-label', 'Sem imagem');
@@ -661,6 +687,27 @@
     history.replaceState(state, '', location.pathname + location.search);
   }
 
+  const catalogueProduct = make('dialog', 'rq-catalogue-product-dialog');
+  catalogueProduct.setAttribute('aria-label', 'Ficha do produto');
+  document.body.append(catalogueProduct);
+  catalogueProduct.addEventListener('cancel', event => {
+    event.preventDefault();
+    window.closeModal();
+  });
+
+  function showCatalogueProduct([ref, description]) {
+    const close = control('rq-catalogue-product-close', 'Fechar ✕');
+    close.onclick = () => window.closeModal();
+    const documentPanel = make('section', 'global-document-sheet');
+    catalogueProduct.replaceChildren(close, make('h2', '', description || ref), make('p', '', ref), documentPanel);
+    if (!catalogueProduct.open) catalogueProduct.showModal();
+    if (typeof renderProductDocument === 'function') {
+      renderProductDocument(documentPanel, ref, false).catch(() => {
+        documentPanel.textContent = 'Características indisponíveis.';
+      });
+    } else documentPanel.textContent = 'Características indisponíveis.';
+  }
+
   function followProductLink() {
     const ref = referenceFromHash(location.hash);
     if (ref === activeProduct && ref !== undefined) return;
@@ -670,7 +717,8 @@
       if (activeProduct === undefined) return;
       activeProduct = undefined;
       closingProduct = false;
-      closeLegacyProduct();
+      if (catalogueProduct.open) catalogueProduct.close();
+      else closeLegacyProduct();
       restoreProductSearch();
       return;
     }
@@ -681,6 +729,13 @@
       showProduct(product);
       return;
     }
+    const entry = cataloguePrices.entryFor(ref) || (Object.hasOwn(catalogueSources.refs, ref) && [ref, ref]);
+    if (entry) {
+      activeProduct = ref;
+      showCatalogueProduct(entry);
+      return;
+    }
+    if (catalogueProduct.open) catalogueProduct.close();
     if (activeProduct !== undefined) closeLegacyProduct();
     activeProduct = undefined;
     productLinkNotice = make('p', 'rq-notice', 'A referência desta ligação não foi encontrada.');
@@ -695,6 +750,20 @@
     history.pushState({ ...history.state, blinkerProduct: true }, '', productHashPrefix + encodeURIComponent(ref));
     followProductLink();
   }
+
+  document.addEventListener('click', event => {
+    const link = event.target.closest('[data-catalogue-reference]');
+    if (!link || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const ref = link.dataset.catalogueReference;
+    const entry = cataloguePrices.entryFor(ref);
+    if (!entry) return;
+    event.preventDefault();
+    cataloguePrices.selectReference(ref);
+    if (viewer.open) viewer.close();
+    const original = [...document.querySelectorAll('#catalog-prices [data-catalogue-reference]')]
+      .find(candidate => candidate.dataset.catalogueReference === ref);
+    openProduct(entry, original || link);
+  });
 
   window.closeModal = (...args) => {
     if (activeProduct === undefined) return closeLegacyProduct(...args);
@@ -743,7 +812,7 @@
     const sources = make('div', 'rq-product-sources');
     for (const [id, page] of catalogueSources.refs[ref] || []) {
       const [slug, name] = catalogueSources.names[id];
-      sources.append(showSource({ slug, name, page }));
+      sources.append(showSource({ slug, name, page }, ref));
     }
     return sources;
   }

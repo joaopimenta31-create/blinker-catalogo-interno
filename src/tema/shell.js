@@ -323,7 +323,8 @@
       sync();
     };
     const originalOpen = window.openCatalogPage;
-    window.openCatalogPage = (slug, page) => {
+    window.openCatalogPage = (slug, page, reference) => {
+      const activeReference = reference || location.hash.match(/^#ficha\/([A-Za-z0-9_-]+)$/)?.[1];
       if (activePromotion) {
         activePromotion = undefined;
         promotionBack.hidden = true;
@@ -336,7 +337,9 @@
       setCatalogueScope(slug);
       const done = originalOpen(slug, page);
       sync();
-      return done;
+      return Promise.resolve(done).then(() => {
+        window.BlinkerCataloguePrices?.selectReference(activeReference, slug, page);
+      });
     };
     const catalogueSelect = document.getElementById('catalog-select');
     catalogueSelect.addEventListener('change', () => setCatalogueScope(catalogueSelect.value));
