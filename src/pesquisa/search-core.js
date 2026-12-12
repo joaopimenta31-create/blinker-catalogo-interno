@@ -386,9 +386,7 @@
   // familyEntry is FAMILY_DATA.products[ref]: { f: families, c: catalogues }.
   function matchesFilters(familyEntry, { family, catalog }) {
     const families = familyEntry?.f || [];
-    if (family === 'without-main-family') {
-      if (families.some(id => /^\d{2}$/.test(id))) return false;
-    } else if (family === 'unclassified' ? families.length : family && !families.includes(family)) return false;
+    if (family === 'unclassified' ? families.length : family && !families.includes(family)) return false;
     return !catalog || (familyEntry?.c || []).includes(catalog);
   }
 

@@ -172,16 +172,6 @@
     pinned.querySelector('select').focus();
   }
 
-  function familyTitleCodes(prefixes, requestedCode) {
-    const limit = 5;
-    let visible = prefixes.slice(0, limit).map(({code}) => code);
-    if (requestedCode && !visible.includes(requestedCode) && prefixes.some(({code}) => code === requestedCode)) {
-      visible = [...visible.slice(0, limit - 1), requestedCode].sort();
-    }
-    const remaining = prefixes.length - visible.length;
-    return visible.join(' · ') + (remaining > 0 ? ' · +' + remaining : '');
-  }
-
   function showFamilies() {
     const filter = make('input', '', 'cabula-family-search');
     filter.type = 'search';
@@ -192,65 +182,55 @@
     empty.setAttribute('role', 'status');
     empty.hidden = true;
     const items = [];
-    for (const { id, label, prefixes } of search.familyGroups()) {
-      const matches = [];
+    for (const {code, title, subfamilies} of search.familyGroups()) {
       const row = make('li');
       const group = make('details');
-      const summary = make('summary');
-      summary.append(make('span', id === 'without-main-family' ? label : id + ' · ' + label));
-      const titleCodes = id !== 'without-main-family' && prefixes.length
-        ? make('span', familyTitleCodes(prefixes), 'cabula-family-title-codes') : null;
-      if (titleCodes) summary.append(titleCodes);
-      group.append(summary);
-      const all = button('Ver todos os produtos', () => {
+      const children = make('ul', '', 'cabula-subfamilies');
+      children.setAttribute('aria-label', 'Subfamílias de ' + code);
+      const openFamily = section => {
         dialog.close();
-        search.openFamily(undefined, id);
-      });
-      all.setAttribute('aria-label', 'Ver todos os produtos de ' + label);
-      group.append(all);
-      if (prefixes.length) {
-        const children = make('ul', '', 'cabula-subfamilies');
-        children.setAttribute('aria-label', 'Subfamílias de ' + label);
-        for (const {code, description, names} of prefixes) {
-          const child = make('li');
-          const open = button('', () => {
-            dialog.close();
-            search.openFamily(code, id);
-          });
-          open.append(make('strong', code));
-          if (description) open.append(make('span', description, 'cabula-subfamily-description'));
-          open.setAttribute('aria-label', ['Subfamília ' + code, label, description].filter(Boolean).join(' · '));
-          child.append(open);
-          children.append(child);
-          matches.push({node: child, code, names});
-        }
-        group.append(children);
+        search.openFamily(code, section);
+      };
+      const all = button('Ver todos os produtos', () => openFamily());
+      all.setAttribute('aria-label', 'Ver todos os produtos da família ' + code);
+      const matches = [];
+      for (const {section, label, description, names} of subfamilies) {
+        const child = make('li');
+        const open = button('', () => openFamily(section));
+        open.append(make('strong', label));
+        if (description) open.append(make('span', description, 'cabula-subfamily-description'));
+        child.append(open);
+        children.append(child);
+        matches.push({node: child, label: BlinkSearch.normalize(label), names});
       }
+      group.append(make('summary', title), all, children);
       row.append(group);
       list.append(row);
-      items.push({row, group, id, label: BlinkSearch.normalize(label), matches, prefixes, titleCodes, wasOpen: false});
+      items.push({row, group, code, title: BlinkSearch.normalize(title), matches, wasOpen: false});
     }
+
     let filtering = false;
     filter.addEventListener('input', () => {
       const query = BlinkSearch.normalize(filter.value.trim());
       const terms = query.split(/\s+/).filter(Boolean);
-      const codeOnly = /^\d{2,3}$/.test(query);
+      const codeOnly = /^\d{1,3}$/.test(query);
       let visible = 0;
       for (const item of items) {
         if (query && !filtering) item.wasOpen = item.group.open;
-        const whole = !query || (terms.length === 1 && terms[0] === item.id)
-          || (!codeOnly && terms.every(term => item.label.includes(term)));
+        const whole = !query || (codeOnly ? item.code.startsWith(query)
+          : terms.every(term => item.title.includes(term)));
         let found = false;
-        for (const {node, code, names} of item.matches) {
-          const matching = whole || query === code || (!codeOnly && names.some(name =>
-            terms.every(term => code === term || item.label.includes(term) || name.includes(term))));
+        for (const {node, label, names} of item.matches) {
+          const matching = whole || (!codeOnly && (
+            terms.every(term => item.title.includes(term) || label.includes(term))
+            || names.some(name => terms.every(term => item.title.includes(term) || name.includes(term)))
+          ));
           node.hidden = !matching;
           found ||= matching;
         }
         item.row.hidden = !whole && !found;
-        if (item.titleCodes) item.titleCodes.textContent = familyTitleCodes(item.prefixes, codeOnly ? query : '');
         if (!item.row.hidden) visible++;
-        if (query) item.group.open = found;
+        if (query) item.group.open = found && (!codeOnly || query === item.code);
         else if (filtering) item.group.open = item.wasOpen;
       }
       filtering = Boolean(query);
