@@ -53,6 +53,9 @@ function patchThumbnails(reader) {
     reader = reader.replace(before, () => after);
   }
 
+  const sourceSelection = "const nextBase='catalogs/'+selected+'/';";
+  replace(sourceSelection, sourceSelection + "$('catalog-original').removeAttribute('href');");
+
   replace('function filter(){', `let hasCatalogueQuery = false;
 function filter(){
   hasCatalogueQuery = Boolean($('catalog-search').value.trim());
@@ -119,7 +122,10 @@ function patchReader() {
     + reader.slice(reader.indexOf(end) + end.length);
   fs.writeFileSync(readerFile, reader);
 
-  const index = fs.readFileSync(indexFile, 'utf8');
+  const originalLink = /<a\b(?=[^>]*\bid=(["'])catalog-original\1)[^>]*>/i;
+  const html = fs.readFileSync(indexFile, 'utf8');
+  assert(originalLink.test(html), 'Ligação para a fonte do catálogo em falta');
+  const index = html.replace(originalLink, tag => tag.replace(/\s+href\s*=\s*(?:"[^"]*"|'[^']*')/i, ''));
   const original = '<th scope="col">Referência</th><th scope="col">Descrição</th><th scope="col">Preço</th><th scope="col">Embalagem</th></tr></thead><tbody id="catalog-prices">';
   const columns = '<th scope="col">Referência</th><th scope="col">PVP sem IVA</th><th scope="col">Descrição</th></tr></thead><tbody id="catalog-prices">';
   assert(index.includes(original), 'Colunas da tabela de PVP em falta');

@@ -339,7 +339,14 @@ for (const name of ['cmaps', 'iccs', 'standard_fonts', 'wasm']) {
 fs.copyFileSync(path.join(pdfPackage, 'LICENSE'), path.join(pdfTarget, 'LICENSE'));
 fs.cpSync(path.join(root, 'recursos', 'catalogos-hd'), path.join(output, 'catalogos-hd'), { recursive: true });
 const pdfImageUrl = emit('pdf-image.mjs', read(path.join(source, 'pdf-image.mjs')));
-const imageSourcesUrl = emit('image-sources.json', read(path.join(references, 'catalogos-originais.json')));
+const imageSources = JSON.parse(read(path.join(references, 'catalogos-originais.json')));
+if (process.env.BLINKER_PDF_SIGNER_URL && process.env.BLINKER_PDF_SIGNER_KEY) {
+  imageSources.hotelaria = {
+    url: '/api/private-catalogue-pdf?document=hotelaria',
+    pages: require('../../dados/referencias/pdfs-privados.json').hotelaria,
+  };
+}
+const imageSourcesUrl = emit('image-sources.json', JSON.stringify(imageSources));
 const cataloguePrices = require('../catalogos/catalogue-price-build.cjs')();
 const cataloguePricesUrl = emit('catalogue-prices.js', read(path.join(source, 'catalogue-prices.js'))
   .replace('CATALOGUE_PRICE_ASSETS', JSON.stringify(cataloguePrices)));
