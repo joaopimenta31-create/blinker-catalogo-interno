@@ -7,6 +7,9 @@
   const oldFilters = document.getElementById('product-filters');
   const selects = ['family', 'catalog', 'sort'].map(id => document.getElementById(id));
   const [family, catalog, sort] = selects;
+  const noMainFamily = 'without-main-family';
+  const noMainFamilyLabel = 'Sem família principal atribuída';
+  family.add(new Option(noMainFamilyLabel, noMainFamily));
   const hourtec = new Set(window.QUICK_DATA.hourtec);
   let catalogueContext, catalogueScope, referenceFamily;
   const photos = typeof searchPhotos === 'undefined' ? {} : searchPhotos;
@@ -1209,16 +1212,21 @@
       const prefix = ref.match(/^\d{3}/)?.[0];
       const name = String(productName ?? '').trim().replace(/\s+/g, ' ');
       // Group similar catalogue names so size and quantity variants do not fill the list.
-      const type = (BlinkSearch.normalize(name).match(/[a-z]+/g) || []).slice(0, 3).join(' ');
-      for (const id of FAMILY_DATA.products[ref]?.f || []) {
-        const label = FAMILY_DATA.labels[id];
-        if (!/^\d{2}$/.test(id) || !label) continue;
+      const normalizedName = BlinkSearch.normalize(name);
+      const type = normalizedName.replace(/^(?:(?:caixa|bolsa|pack|rolo|kit|jogo|embalagem)\s+(?:\d+(?:[.,]\d+)?\s*(?:kg|unidades|un|uds|u|g|m)\s*\.?\s*)?(?:de\s+)?)/, '')
+        .match(/[a-z]+/g)?.slice(0, 4).join(' ') || normalizedName;
+      const assigned = (FAMILY_DATA.products[ref]?.f || []).filter(id => /^\d{2}$/.test(id));
+      const ids = assigned.length ? assigned : [noMainFamily];
+      for (const id of ids) {
+        const label = id === noMainFamily ? noMainFamilyLabel : FAMILY_DATA.labels[id];
+        if (!label) continue;
         if (!groups.has(id)) groups.set(id, {id, label, prefixes: new Map()});
         if (!prefix) continue;
         const {prefixes} = groups.get(id);
-        if (!prefixes.has(prefix)) prefixes.set(prefix, new Map());
+        if (!prefixes.has(prefix)) prefixes.set(prefix, {variants: new Map(), names: new Set()});
         if (!type) continue;
-        const variants = prefixes.get(prefix);
+        const {variants, names} = prefixes.get(prefix);
+        names.add(normalizedName);
         const summary = variants.get(type);
         const example = !summary || name.length < summary.example.length ? name : summary.example;
         variants.set(type, {example, count: (summary?.count ?? 0) + 1});
@@ -1227,8 +1235,9 @@
     catalogueFamilyGroups = [...groups.values()].sort((a, b) => a.id.localeCompare(b.id))
       .map(({id, label, prefixes}) => ({
         id, label,
-        prefixes: [...prefixes].sort(([a], [b]) => a.localeCompare(b)).map(([code, variants]) => ({
+        prefixes: [...prefixes].sort(([a], [b]) => a.localeCompare(b)).map(([code, {variants, names}]) => ({
           code,
+          names: [...names],
           description: [...variants.values()]
             .sort((a, b) => b.count - a.count || a.example.localeCompare(b.example, 'pt'))
             .slice(0, 3).map(({example}) => example).join(' · '),

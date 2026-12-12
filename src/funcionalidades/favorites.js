@@ -173,11 +173,20 @@
   }
 
   function showFamilies() {
+    const filter = make('input', '', 'cabula-family-search');
+    filter.type = 'search';
+    filter.placeholder = 'Filtrar por código ou produto';
+    filter.setAttribute('aria-label', filter.placeholder);
     const list = make('ul', '', 'cabula-family-tree');
+    const empty = make('p', 'Sem famílias ou subfamílias para essa pesquisa.');
+    empty.setAttribute('role', 'status');
+    empty.hidden = true;
+    const items = [];
     for (const { id, label, prefixes } of search.familyGroups()) {
+      const matches = [];
       const row = make('li');
       const group = make('details');
-      group.append(make('summary', id + ' · ' + label));
+      group.append(make('summary', id === 'without-main-family' ? label : id + ' · ' + label));
       const all = button('Ver todos os produtos', () => {
         dialog.close();
         search.openFamily(undefined, id);
@@ -187,7 +196,7 @@
       if (prefixes.length) {
         const children = make('ul', '', 'cabula-subfamilies');
         children.setAttribute('aria-label', 'Subfamílias de ' + label);
-        for (const {code, description} of prefixes) {
+        for (const {code, description, names} of prefixes) {
           const child = make('li');
           const open = button('', () => {
             dialog.close();
@@ -198,13 +207,40 @@
           open.setAttribute('aria-label', ['Subfamília ' + code, label, description].filter(Boolean).join(' · '));
           child.append(open);
           children.append(child);
+          matches.push({node: child, code, names});
         }
         group.append(children);
       }
       row.append(group);
       list.append(row);
+      items.push({row, group, id, label: BlinkSearch.normalize(label), matches, wasOpen: false});
     }
-    content.append(list);
+    let filtering = false;
+    filter.addEventListener('input', () => {
+      const query = BlinkSearch.normalize(filter.value.trim());
+      const terms = query.split(/\s+/).filter(Boolean);
+      const codeOnly = /^\d{2,3}$/.test(query);
+      let visible = 0;
+      for (const item of items) {
+        if (query && !filtering) item.wasOpen = item.group.open;
+        const whole = !query || (terms.length === 1 && terms[0] === item.id)
+          || (!codeOnly && terms.every(term => item.label.includes(term)));
+        let found = false;
+        for (const {node, code, names} of item.matches) {
+          const matching = whole || query === code || (!codeOnly && names.some(name =>
+            terms.every(term => code === term || item.label.includes(term) || name.includes(term))));
+          node.hidden = !matching;
+          found ||= matching;
+        }
+        item.row.hidden = !whole && !found;
+        if (!item.row.hidden) visible++;
+        if (query) item.group.open = found;
+        else if (filtering) item.group.open = item.wasOpen;
+      }
+      filtering = Boolean(query);
+      empty.hidden = visible > 0;
+    });
+    content.append(filter, empty, list);
     showPinnedFamilies();
   }
 
