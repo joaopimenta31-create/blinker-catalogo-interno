@@ -172,6 +172,45 @@
     pinned.querySelector('select').focus();
   }
 
+  const familyCovers = new Map([
+    ['Corte e perfuração', 'manutencao-geral'],
+    ['Fixação e parafusaria', 'parafusos'],
+    ['Rebitagem', 'rebites'],
+    ['Construção e manutenção', 'manutencao-geral'],
+    ['Abraçadeiras', 'manutencao-pequeno-material'],
+    ['Abrasivos e acabamento', 'manutencao-geral'],
+    ['Auto', 'auto-geral'],
+    ['Pneumática e fluidos', 'auto-pequeno-material'],
+    ['Químicos e pintura', 'car-wash'],
+    ['Ferramentas e oficina', 'auto-geral'],
+    ['Vestuário e proteção', 'roupa-2026-2027'],
+    ['Higiene e hotelaria', 'especial-hoteis'],
+    ['Eletricidade e iluminação', 'auto-pequeno-material'],
+    ['Rodas e pneus', 'auto-geral'],
+  ]);
+
+  function familyIllustration(code, name) {
+    const art = make('span', '', 'cabula-family-art');
+    art.setAttribute('aria-hidden', 'true');
+    const cover = code === '672' ? 'calcado-sparco' : familyCovers.get(name) || 'manutencao-geral';
+    art.style.setProperty('--family-cover', 'url("assets/banners-catalogos/' + cover + '.webp")');
+    const media = search.familyBanner(code);
+    if (media?.sprite !== undefined) {
+      const photo = make('span', '', 'cabula-family-sprite');
+      photo.style.backgroundPosition = -64 * (media.sprite % 16) + 'px ' + -64 * Math.floor(media.sprite / 16) + 'px';
+      art.append(photo);
+    } else if (media?.src) {
+      const photo = make('img', '', media.page ? 'cabula-family-page' : 'cabula-family-photo');
+      photo.alt = '';
+      photo.loading = 'lazy';
+      photo.decoding = 'async';
+      photo.onerror = () => photo.remove();
+      photo.src = media.src;
+      art.append(photo);
+    }
+    return art;
+  }
+
   function showFamilies() {
     const filter = make('input', '', 'cabula-family-search');
     filter.type = 'search';
@@ -186,9 +225,13 @@
       const open = button('', () => {
         dialog.close();
         search.openFamily(code);
-      });
-      open.append(make('strong', code + ' · ' + name));
-      if (description) open.append(make('span', description, 'cabula-family-description'));
+      }, 'cabula-family-card');
+      const copy = make('span', '', 'cabula-family-copy');
+      const heading = make('strong', name, 'cabula-family-title');
+      const prefix = make('span', code, 'cabula-family-code');
+      copy.append(prefix, heading);
+      if (description) copy.append(make('span', description, 'cabula-family-description'));
+      open.append(familyIllustration(code, name), copy);
       row.append(open);
       list.append(row);
       return {row, code, label: BlinkSearch.normalize(name + ' ' + description), refs, products};

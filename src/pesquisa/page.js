@@ -1230,12 +1230,34 @@
     return familyShortcuts ??= new Map(familyGroups().map(({ code, name }) => [code, code + ' · ' + name]));
   }
 
+  let familyArtwork;
+  function familyBanner(code) {
+    if (!familyArtwork) {
+      familyArtwork = new Map();
+      for (const [ref] of PRODUCTS) {
+        const familyCode = QuickSearch.referenceFamilyCode(ref);
+        if (!familyCode) continue;
+        const current = familyArtwork.get(familyCode);
+        if (current && !current.page) continue;
+        const photo = photos[ref];
+        if (typeof photo === 'number') familyArtwork.set(familyCode, { sprite: photo });
+        else if (photo) familyArtwork.set(familyCode, { src: photo });
+        else if (!current) {
+          const src = pageImage(ref);
+          if (src) familyArtwork.set(familyCode, { src, page: true });
+        }
+      }
+    }
+    return familyArtwork.get(code);
+  }
+
   window.BlinkerCabula.connect({
     thumbnail,
     copyButton,
     openProduct,
     families: referenceFamilies,
     familyGroups,
+    familyBanner,
     openFamily(code) {
       finishVoice('', true);
       for (const field of selects) field.selectedIndex = 0;
