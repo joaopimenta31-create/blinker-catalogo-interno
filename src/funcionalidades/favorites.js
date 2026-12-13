@@ -175,66 +175,36 @@
   function showFamilies() {
     const filter = make('input', '', 'cabula-family-search');
     filter.type = 'search';
-    filter.placeholder = 'Filtrar por código ou produto';
+    filter.placeholder = 'Filtrar por código, família ou produto';
     filter.setAttribute('aria-label', filter.placeholder);
-    const list = make('ul', '', 'cabula-family-tree');
-    const empty = make('p', 'Sem famílias ou subfamílias para essa pesquisa.');
+    const list = make('ul', '', 'cabula-family-list');
+    const empty = make('p', 'Sem famílias para essa pesquisa.');
     empty.setAttribute('role', 'status');
     empty.hidden = true;
-    const items = [];
-    for (const {code, title, subfamilies} of search.familyGroups()) {
+    const items = search.familyGroups().map(({code, name, description, refs, products}) => {
       const row = make('li');
-      const group = make('details');
-      const children = make('ul', '', 'cabula-subfamilies');
-      children.setAttribute('aria-label', 'Subfamílias de ' + code);
-      const openFamily = section => {
+      const open = button('', () => {
         dialog.close();
-        search.openFamily(code, section);
-      };
-      const all = button('Ver todos os produtos', () => openFamily());
-      all.setAttribute('aria-label', 'Ver todos os produtos da família ' + code);
-      const matches = [];
-      for (const {section, label, description, names} of subfamilies) {
-        const child = make('li');
-        const open = button('', () => openFamily(section));
-        open.append(make('strong', label));
-        if (description) open.append(make('span', description, 'cabula-subfamily-description'));
-        child.append(open);
-        children.append(child);
-        matches.push({node: child, label: BlinkSearch.normalize(label), names});
-      }
-      group.append(make('summary', title), all, children);
-      row.append(group);
+        search.openFamily(code);
+      });
+      open.append(make('strong', code + ' · ' + name));
+      if (description) open.append(make('span', description, 'cabula-family-description'));
+      row.append(open);
       list.append(row);
-      items.push({row, group, code, title: BlinkSearch.normalize(title), matches, wasOpen: false});
-    }
+      return {row, code, label: BlinkSearch.normalize(name + ' ' + description), refs, products};
+    });
 
-    let filtering = false;
     filter.addEventListener('input', () => {
-      const query = BlinkSearch.normalize(filter.value.trim());
+      const query = BlinkSearch.normalize(filter.value);
       const terms = query.split(/\s+/).filter(Boolean);
-      const codeOnly = /^\d{1,3}$/.test(query);
-      let visible = 0;
-      for (const item of items) {
-        if (query && !filtering) item.wasOpen = item.group.open;
-        const whole = !query || (codeOnly ? item.code.startsWith(query)
-          : terms.every(term => item.title.includes(term)));
-        let found = false;
-        for (const {node, label, names} of item.matches) {
-          const matching = whole || (!codeOnly && (
-            terms.every(term => item.title.includes(term) || label.includes(term))
-            || names.some(name => terms.every(term => item.title.includes(term) || name.includes(term)))
-          ));
-          node.hidden = !matching;
-          found ||= matching;
-        }
-        item.row.hidden = !whole && !found;
-        if (!item.row.hidden) visible++;
-        if (query) item.group.open = found && (!codeOnly || query === item.code);
-        else if (filtering) item.group.open = item.wasOpen;
+      const compact = BlinkSearch.compactReference(query);
+      const numeric = /^\d+$/.test(compact);
+      for (const {row, code, label, refs, products} of items) {
+        const matches = text => terms.every(term => code.includes(term) || label.includes(term) || text.includes(term));
+        row.hidden = !(numeric ? code.startsWith(compact) || refs.some(ref => ref.startsWith(compact))
+          : matches('') || products.some(matches));
       }
-      filtering = Boolean(query);
-      empty.hidden = visible > 0;
+      empty.hidden = items.some(({row}) => !row.hidden);
     });
     content.append(filter, empty, list);
     showPinnedFamilies();

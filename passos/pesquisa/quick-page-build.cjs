@@ -24,6 +24,7 @@ assert(!html.includes('pesquisa/page.js'), 'A nova pesquisa já está na página
 const hourtecPages = JSON.parse(read(path.join(references, 'hourtec-pages.json')));
 const wahlen = JSON.parse(read(path.join(references, 'wahlen-references.json')));
 const brands = {
+  referenceFamilyNames: JSON.parse(read(path.join(references, 'nomes-familias.json'))),
   hourtec: [...new Set(Object.values(hourtecPages).flatMap(pages => pages.flatMap(page => page[1])).map(String))],
   wahlen: [...wahlen.tariff, ...wahlen.catalog],
   wahlenMachines: wahlen.machines,

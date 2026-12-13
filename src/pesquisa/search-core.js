@@ -390,6 +390,29 @@
     return !catalog || (familyEntry?.c || []).includes(catalog);
   }
 
+  function referenceFamilyCode(ref) {
+    return root.BlinkSearch.compactReference(ref).match(/^\d{3}/)?.[0];
+  }
+
+  function buildReferenceFamilies(products, names = {}) {
+    const groups = new Map();
+    for (const [ref, productName] of products) {
+      const code = referenceFamilyCode(ref);
+      if (!code) continue;
+      if (!groups.has(code)) groups.set(code, { refs: new Set(), products: new Map() });
+      const group = groups.get(code);
+      group.refs.add(root.BlinkSearch.compactReference(ref));
+      const text = String(productName ?? '').trim();
+      if (text) group.products.set(root.BlinkSearch.normalize(text), text);
+    }
+
+    return [...groups].sort(([first], [second]) => first.localeCompare(second))
+      .map(([code, group]) => {
+        const [name, description] = names[code] || [group.products.values().next().value || 'Designação por confirmar', ''];
+        return { code, name, description, refs: [...group.refs], products: [...group.products.keys()] };
+      });
+  }
+
   function sortByPrice(products, order, prices = product => product[2]) {
     if (order !== 'low' && order !== 'high') return products;
     const none = order === 'low' ? Infinity : -Infinity;
@@ -399,7 +422,7 @@
 
   const api = {
     createSearch, facets, applyFacets, matchesFilters, sortByPrice, promotionQuery, monthlyPromotionQuery,
-    toolsPromotionQuery, volumePromotionQuery,
+    toolsPromotionQuery, volumePromotionQuery, referenceFamilyCode, buildReferenceFamilies,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.QuickSearch = api;

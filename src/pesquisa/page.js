@@ -7,7 +7,6 @@
   const oldFilters = document.getElementById('product-filters');
   const selects = ['family', 'catalog', 'sort'].map(id => document.getElementById(id));
   const [family, catalog, sort] = selects;
-  let referenceSubfamily;
   const hourtec = new Set(window.QUICK_DATA.hourtec);
   let catalogueContext, catalogueScope, referenceFamily;
   const photos = typeof searchPhotos === 'undefined' ? {} : searchPhotos;
@@ -909,9 +908,8 @@
   const quoted = words => words.map(word => '"' + word + '"').join(' e ');
   const activeSelects = () => selects.filter(field => field.value !== field.options[0].value);
 
-  function setReferenceFamily(code, subfamily) {
+  function setReferenceFamily(code) {
     referenceFamily = code;
-    referenceSubfamily = subfamily;
     previous = submittedQuestion = activeAnswer = undefined;
     input.placeholder = code ? 'Completar referência' : searchPlaceholder;
     input.setAttribute('aria-label', code ? 'Pesquisar por referência ou nome na família ' + code : searchLabel);
@@ -927,8 +925,8 @@
     return !referenceFamily && /^\d{3}$/.test(text) && referenceFamilies().has(text);
   }
 
-  function lockFamily(code, subfamily) {
-    setReferenceFamily(code, subfamily);
+  function lockFamily(code) {
+    setReferenceFamily(code);
     input.value = '';
     showFilters(false);
     restart();
@@ -970,15 +968,9 @@
     }
 
     const active = activeSelects();
-    const filterCount = active.length + Number(Boolean(referenceFamily)) + Number(referenceSubfamily !== undefined);
+    const filterCount = active.length + Number(Boolean(referenceFamily));
     filtersButton.textContent = filterCount ? 'Filtros (' + filterCount + ')' : 'Filtros';
     chips.replaceChildren(
-      ...(referenceSubfamily === undefined ? [] : [
-        chip((referenceSubfamily || 'Sem subfamília documentada') + ' ✕', true, () => {
-          setReferenceFamily(referenceFamily);
-          restart();
-        }),
-      ]),
       ...active.map(field => {
         const label = field.selectedOptions[0].textContent.replace(/ \(\d+\)$/, '');
         return chip(label + ' ✕', true, () => {
@@ -1033,10 +1025,7 @@
     const filters = { family: family.value, catalog: catalog.value };
     const accept = campaign || (inCatalogue && text) || referenceFamily || filters.family || filters.catalog
       ? product => (!inCatalogue || inCatalogue(product))
-        && (!referenceFamily || String(product[0]).startsWith(referenceFamily))
-        && (referenceSubfamily === undefined || (referenceSubfamily
-          ? sections(String(product[0])).includes(referenceSubfamily)
-          : sections(String(product[0])).length === 0))
+        && (!referenceFamily || QuickSearch.referenceFamilyCode(product[0]) === referenceFamily)
         && QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], filters)
       : undefined;
     if (submitted && search && text !== activeAnswer?.text) {
@@ -1232,58 +1221,13 @@
   close.onclick = () => viewer.close();
   viewer.addEventListener('click', event => { if (event.target === viewer) viewer.close(); });
 
-  let familyShortcuts;
-  function referenceFamilies() {
-    if (familyShortcuts) return familyShortcuts;
-    const prefixes = new Map();
-    for (const [ref] of PRODUCTS) {
-      const code = String(ref).match(/^\d{3}/)?.[0];
-      if (!code) continue;
-      if (!prefixes.has(code)) prefixes.set(code, new Map());
-      const counts = prefixes.get(code);
-      for (const id of FAMILY_DATA.products[ref]?.f || []) {
-        if (/^\d{2}$/.test(id)) counts.set(id, (counts.get(id) || 0) + 1);
-      }
-    }
-    familyShortcuts = new Map([...prefixes.keys()].sort().map(code => {
-      const [leading, next] = [...prefixes.get(code)].sort((a, b) => b[1] - a[1]);
-      const label = leading && leading[1] > (next?.[1] || 0) ? FAMILY_DATA.labels[leading[0]] : '';
-      return [code, label ? code + ' · ' + label : code];
-    }));
-    return familyShortcuts;
+  let familyShortcuts, catalogueFamilyGroups;
+  function familyGroups() {
+    return catalogueFamilyGroups ??= QuickSearch.buildReferenceFamilies(PRODUCTS, window.QUICK_DATA.referenceFamilyNames);
   }
 
-  let catalogueFamilyGroups;
-  function familyGroups() {
-    if (catalogueFamilyGroups) return catalogueFamilyGroups;
-    const groups = new Map();
-    for (const [productRef, productName] of PRODUCTS) {
-      const ref = String(productRef);
-      const code = ref.match(/^\d{3}/)?.[0];
-      if (!code) continue;
-      const name = String(productName ?? '').trim().replace(/\s+/g, ' ');
-      const titles = sections(ref);
-      if (!groups.has(code)) groups.set(code, new Map());
-      const subdivisions = groups.get(code);
-      for (const title of titles.length ? new Set(titles) : ['']) {
-        if (!subdivisions.has(title)) subdivisions.set(title, new Set());
-        if (name) subdivisions.get(title).add(name);
-      }
-    }
-    const names = referenceFamilies();
-    catalogueFamilyGroups = [...groups].sort(([a], [b]) => a.localeCompare(b))
-      .map(([code, subdivisions]) => ({
-        code,
-        title: names.get(code) || code,
-        subfamilies: [...subdivisions].sort(([a], [b]) => Number(a === '') - Number(b === '') || a.localeCompare(b, 'pt'))
-          .map(([section, products]) => ({
-            section,
-            label: section || 'Sem subfamília documentada',
-            description: [...products].sort((a, b) => a.length - b.length || a.localeCompare(b, 'pt'))[0] || '',
-            names: [...products].map(name => BlinkSearch.normalize(name)),
-          })),
-      }));
-    return catalogueFamilyGroups;
+  function referenceFamilies() {
+    return familyShortcuts ??= new Map(familyGroups().map(({ code, name }) => [code, code + ' · ' + name]));
   }
 
   window.BlinkerCabula.connect({
@@ -1292,13 +1236,13 @@
     openProduct,
     families: referenceFamilies,
     familyGroups,
-    openFamily(code, subfamily) {
+    openFamily(code) {
       finishVoice('', true);
       for (const field of selects) field.selectedIndex = 0;
       catalogueScope = undefined;
       updateScope();
       window.scrollTo(0, 0);
-      lockFamily(code, subfamily);
+      lockFamily(code);
     },
   });
   document.dispatchEvent(new Event('rq-ready'));

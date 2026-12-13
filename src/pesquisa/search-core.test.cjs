@@ -1,6 +1,6 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 require('./strict-engine.js');
-const { createSearch, facets, applyFacets } = require('./search-core.js');
+const { createSearch, facets, applyFacets, buildReferenceFamilies, referenceFamilyCode } = require('./search-core.js');
 
 const P = [
   ['045143','LIMPEZA DE TRAVOES BLINKER 750ML',1],
@@ -35,6 +35,20 @@ test('corrects a single clear typo and ranks by the corrected word', () => {
 });
 test('reference with spaces or dots', () => {
   for (const q of ['045143','045 143','045.143']) assert.deepEqual(refs(search(q)), ['045143']);
+});
+test('one named family contains all products sharing its three-digit prefix', () => {
+  const rows = [
+    ['045 52', 'Silicone acetato'], ['04552301', 'Silicone neutro'], ['045-14', 'Produto de limpeza'],
+    ['00410', 'Freio de retenção'], ['X045', 'Referência alfanumérica'],
+  ];
+  const families = buildReferenceFamilies(rows, { '045': ['Químicos e pintura', 'Colas, silicones e tintas'] });
+  assert.deepEqual(families.map(({code, name}) => [code, name]), [
+    ['004', 'Freio de retenção'], ['045', 'Químicos e pintura'],
+  ]);
+  const selection = rows.filter(([ref]) => referenceFamilyCode(ref) === '045');
+  const search = createSearch(BlinkSearch, rows, { hourtec: [], wahlen: [], wahlenMachines: [] });
+  assert.deepEqual(refs(search('', ([ref]) => referenceFamilyCode(ref) === '045')), selection.map(([ref]) => ref));
+  assert.deepEqual(families[1].refs, ['04552', '04552301', '04514']);
 });
 test('empty, stop words and punctuation', () => {
   for (const q of ['', '  ', 'de', '--']) assert.deepEqual(search(q), {results:[], ignored:[], corrected:[]});
