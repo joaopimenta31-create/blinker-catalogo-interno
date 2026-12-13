@@ -891,6 +891,66 @@
     return item;
   }
 
+  const alphabetical = make('section', 'rq-area rq-alphabetical');
+  alphabetical.id = 'alphabetical-index';
+  alphabetical.hidden = true;
+  const alphabeticalTitle = make('h1', 'sx-title', 'Índice A–Z');
+  alphabeticalTitle.id = 'alphabetical-title';
+  alphabeticalTitle.tabIndex = -1;
+  alphabetical.setAttribute('aria-labelledby', alphabeticalTitle.id);
+  const letters = make('div', 'rq-alphabet');
+  letters.setAttribute('role', 'group');
+  letters.setAttribute('aria-label', 'Inicial do produto');
+  const alphabeticalStatus = make('p', 'rq-status', 'Escolhe a inicial do produto.');
+  alphabeticalStatus.setAttribute('role', 'status');
+  const alphabeticalResults = make('ul', 'rq-results');
+  const alphabeticalMore = control('rq-more', 'Mostrar mais');
+  alphabeticalMore.hidden = true;
+  alphabetical.append(alphabeticalTitle, letters, alphabeticalStatus, alphabeticalResults, alphabeticalMore);
+  area.after(alphabetical);
+
+  alphabetical.addEventListener('rq-index-open', () => {
+    const groups = new Map(Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ#').map(letter => [letter, []]));
+    const seen = new Set();
+    for (const product of PRODUCTS) {
+      const [reference, name] = product;
+      if (seen.has(reference) || !name?.trim()) continue;
+      seen.add(reference);
+      const initial = BlinkSearch.normalize(name).match(/[a-z0-9]/)?.[0].toUpperCase();
+      (groups.get(initial) || groups.get('#')).push(product);
+    }
+
+    const order = new Intl.Collator('pt-PT', { numeric: true, sensitivity: 'base' });
+    let activeButton, activeProducts, offset;
+    function appendProducts() {
+      const items = activeProducts.slice(offset, offset + pageSize).map(row);
+      alphabeticalResults.append(...items);
+      offset += items.length;
+      alphabeticalMore.hidden = offset >= activeProducts.length;
+      return items[0];
+    }
+    for (const [letter, products] of groups) {
+      const button = control('', letter);
+      if (letter === '#') button.setAttribute('aria-label', 'Números e outros');
+      button.setAttribute('aria-pressed', 'false');
+      button.disabled = products.length === 0;
+      button.onclick = () => {
+        if (button === activeButton) return;
+        activeButton?.setAttribute('aria-pressed', 'false');
+        activeButton = button;
+        button.setAttribute('aria-pressed', 'true');
+        activeProducts = products.sort((a, b) => order.compare(a[1], b[1]) || order.compare(a[0], b[0]));
+        alphabeticalStatus.textContent = products.length === 1
+          ? '1 produto' : products.length.toLocaleString('pt-PT') + ' produtos';
+        offset = 0;
+        alphabeticalResults.replaceChildren();
+        appendProducts();
+      };
+      letters.append(button);
+    }
+    alphabeticalMore.onclick = () => appendProducts()?.querySelector('.rq-name').focus();
+  }, { once: true });
+
   function chip(text, pressed, action) {
     const button = control('rq-chip', text);
     button.setAttribute('aria-pressed', String(pressed));

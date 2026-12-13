@@ -12,7 +12,7 @@
   const input = document.getElementById('rq-q');
   const startup = document.getElementById('sx-startup-status');
   const form = bar.querySelector('form');
-  let ready = false, pending, area, promotionBack;
+  let ready = false, pending, area, alphabetical, promotionBack;
   function whenReady(action) {
     if (ready) return action();
     pending = action;
@@ -43,6 +43,7 @@
     search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 20 20',
     families: 'M3 6h7l2 2h9v12H3z',
     recent: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM12 7v5l3 2',
+    alphabetical: 'M3 17l4-10 4 10M4.6 13h4.8M14 7h7l-7 10h7',
     more: 'M4 7h16M4 12h16M4 17h16',
     back: 'M15 5l-7 7 7 7',
   };
@@ -87,6 +88,9 @@
     window.scrollTo(0, 0);
     input.focus();
   });
+  const alphabeticalItem = item('alphabetical', 'A–Z', () => whenReady(openAlphabetical));
+  alphabeticalItem.setAttribute('aria-label', 'Índice A–Z');
+  alphabeticalItem.setAttribute('aria-controls', 'alphabetical-index');
   const moreItem = item('more', 'Mais', () => whenReady(() => menu.showModal()));
   moreItem.setAttribute('aria-haspopup', 'dialog');
   header.append(nav);
@@ -268,9 +272,10 @@
     cats.classList.toggle('sx-reading', reading);
     if (reading) library.style.scrollMarginTop = `${bar.offsetHeight + 12}px`;
     const onCatalogs = !cats.classList.contains('hide');
-    const elsewhere = !onCatalogs && prod.classList.contains('hide');
+    const onAlphabetical = !alphabetical.hidden;
+    const elsewhere = !onCatalogs && !onAlphabetical && prod.classList.contains('hide');
     area.hidden = prod.classList.contains('hide');
-    for (const [button, active] of [[catalogsItem, onCatalogs], [moreItem, elsewhere]]) {
+    for (const [button, active] of [[catalogsItem, onCatalogs], [alphabeticalItem, onAlphabetical], [moreItem, elsewhere]]) {
       if (active) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     }
@@ -279,6 +284,29 @@
   function closeFilters() {
     const button = bar.querySelector('.rq-filters-button');
     if (button?.getAttribute('aria-expanded') === 'true') button.click();
+  }
+  function clearPromotion() {
+    if (!activePromotion) return;
+    activePromotion = undefined;
+    promotionBack.hidden = true;
+    const state = { ...history.state };
+    delete state.blinkerPromotion;
+    history.replaceState(state, '');
+  }
+  function openAlphabetical() {
+    if (alphabetical.hidden) {
+      reading = false;
+      clearPromotion();
+      closeFilters();
+      closeModal();
+      setCatalogueScope();
+      input.value = '';
+      document.getElementById('clear-filters').click();
+      alphabetical.dispatchEvent(new Event('rq-index-open'));
+      show('alphabetical-index');
+    }
+    window.scrollTo(0, 0);
+    alphabetical.querySelector('h1').focus({ preventScroll: true });
   }
   function openPromotion(campaign) {
     const banner = promotionBanners.get(campaign);
@@ -310,6 +338,7 @@
   }
   document.addEventListener('rq-ready', () => {
     area = document.querySelector('.rq-area');
+    alphabetical = document.getElementById('alphabetical-index');
     promotionBack = control('sx-back');
     promotionBack.append(icon('back'), make('span', '', 'Voltar aos catálogos'));
     promotionBack.hidden = true;
@@ -320,18 +349,13 @@
     const originalShow = show;
     show = function (id) {
       originalShow(id);
+      alphabetical.hidden = id !== alphabetical.id;
       sync();
     };
     const originalOpen = window.openCatalogPage;
     window.openCatalogPage = (slug, page, reference) => {
       const activeReference = reference || location.hash.match(/^#ficha\/([A-Za-z0-9_-]+)$/)?.[1];
-      if (activePromotion) {
-        activePromotion = undefined;
-        promotionBack.hidden = true;
-        const state = { ...history.state };
-        delete state.blinkerPromotion;
-        history.replaceState(state, '');
-      }
+      clearPromotion();
       reading = true;
       closeFilters();
       setCatalogueScope(slug);
