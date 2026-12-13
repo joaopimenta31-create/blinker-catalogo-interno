@@ -188,6 +188,7 @@
 
   function paintTable(page) {
     const missingDescription = pageText.hidden ? 'Descrição indisponível' : 'Consultar o texto do catálogo abaixo';
+    const models = page.slug === 'calcado-sparco' ? window.QUICK_DATA.sparcoPrices.pages[page.number] : undefined;
     function formatRows(rows, usePageTitle = false) {
       return (rows || []).map(([ref, description, price, , pack]) => {
         const title = usePageTitle ? verifiedPageTitle(page.title, ref) : '';
@@ -214,7 +215,8 @@
         link.href = '#ficha/' + encodeURIComponent(code);
         link.dataset.catalogueReference = code;
         link.textContent = code;
-        link.setAttribute('aria-label', 'Abrir ficha ' + code + ' · ' + description);
+        const imageLink = models?.some(([modelCode]) => modelCode === code);
+        link.setAttribute('aria-label', imageLink ? 'Abrir imagem Sparco · Ref. ' + code : 'Abrir ficha ' + code + ' · ' + description);
         entries.set(code, [code, description]);
         row.insertCell().append(link);
         row.insertCell().append(amount);
@@ -224,7 +226,6 @@
       }
     }
     const rows = formatRows(page.rows, page.rows?.length === 1);
-    const models = page.slug === 'calcado-sparco' ? window.QUICK_DATA.sparcoPrices.pages[page.number] : undefined;
     for (const [code, , , prices] of models || []) {
       rows.push([code, prices.join(' / '), models.length === 1 && page.title ? page.title : missingDescription]);
     }

@@ -236,11 +236,31 @@
 
   const sparco = window.QUICK_DATA.sparcoPrices;
   const sparcoPriceLabel = 'Preços de tabela sem IVA';
-  function sparcoLabels(path) {
+  function sparcoModels(path) {
     if (!path) return null;
     const match = new URL(path, location.href).pathname.match(/\/catalogs\/calcado-sparco\/page-(\d+)\.webp$/);
-    if (!match) return null;
-    const models = sparco.pages[Number(match[1])];
+    return match ? sparco.pages[Number(match[1])] : null;
+  }
+
+  function sparcoProductImage(image, [, right, center]) {
+    // The Sparco price coordinates anchor the upper-right corner of each model card.
+    const scaleX = image.naturalWidth / sparco.width;
+    const scaleY = image.naturalHeight / sparco.height;
+    const left = Math.floor((right - 490) * scaleX);
+    const top = Math.floor((center - 22) * scaleY);
+    const width = Math.ceil((right + 16) * scaleX) - left;
+    const height = Math.ceil((center + 225) * scaleY) - top;
+    const crop = make('canvas');
+    crop.width = width;
+    crop.height = height;
+    crop.setAttribute('role', 'img');
+    crop.setAttribute('aria-label', image.alt);
+    crop.getContext('2d').drawImage(image, left, top, width, height, 0, 0, width, height);
+    return crop;
+  }
+
+  function sparcoLabels(path) {
+    const models = sparcoModels(path);
     if (!models) return null;
 
     function svg(tag, attributes, text = '') {
@@ -397,7 +417,7 @@
     }
   });
 
-  async function openImage(path, description, promotedRef, promotionPage, catalogueFallback, selectedRef) {
+  async function openImage(path, description, promotedRef, promotionPage, catalogueFallback, selectedRef, sparcoModel) {
     clearViewer();
     viewing = new AbortController();
     const { signal } = viewing;
@@ -409,7 +429,11 @@
       promotionReference.textContent = 'Ref. ' + promotedRef + ' · Em promoção';
       promotionReference.hidden = false;
     }
-    const table = cataloguePrices.tableFor(catalogueFallback || path);
+    if (sparcoModel) {
+      promotionReference.textContent = 'Ref. ' + sparcoModel[0];
+      promotionReference.hidden = false;
+    }
+    const table = sparcoModel ? null : cataloguePrices.tableFor(catalogueFallback || path);
     if (table) {
       pricePanel.append(table);
       pvp.hidden = false;
@@ -434,7 +458,7 @@
           image.src = `catalogos-hd/${slug}/page-${index}.webp`;
         } else {
           const { renderPage } = await import(PDF_IMAGE_URL);
-          const ref = selectedRef || cataloguePrices.referenceFor(path) || promotedRef;
+          const ref = sparcoModel ? undefined : selectedRef || cataloguePrices.referenceFor(path) || promotedRef;
           const blob = await renderPage(slug, source, number, signal, ref);
           if (signal.aborted) return;
           imageUrl = URL.createObjectURL(blob);
@@ -445,6 +469,12 @@
       }
       await image.decode();
       if (signal.aborted) return;
+      if (sparcoModel) {
+        frame.replaceChildren(sparcoProductImage(image, sparcoModel));
+        zoom.disabled = false;
+        message.textContent = '';
+        return;
+      }
       const sparco = sparcoLabels(path);
       const labels = sparco || await cataloguePrices.labels(path, image.naturalWidth, image.naturalHeight);
       if (signal.aborted) return;
@@ -471,6 +501,12 @@
         fallback.src = path;
         await fallback.decode();
         if (signal.aborted) return;
+        if (sparcoModel) {
+          frame.replaceChildren(sparcoProductImage(fallback, sparcoModel));
+          zoom.disabled = false;
+          message.textContent = 'Imagem normal · alta resolução indisponível.';
+          return;
+        }
         const sparco = sparcoLabels(path);
         const labels = sparco || await cataloguePrices.labels(path, fallback.naturalWidth, fallback.naturalHeight).catch(() => null);
         if (signal.aborted) return;
@@ -760,6 +796,12 @@
     if (!entry) return;
     event.preventDefault();
     cataloguePrices.selectReference(ref);
+    const path = catalogueImage.getAttribute('src');
+    const model = sparcoModels(path)?.find(([code]) => code === ref);
+    if (model) {
+      openImage(path, 'Calçado Sparco · Ref. ' + ref, undefined, undefined, undefined, undefined, model);
+      return;
+    }
     if (viewer.open) viewer.close();
     const original = [...document.querySelectorAll('#catalog-prices [data-catalogue-reference]')]
       .find(candidate => candidate.dataset.catalogueReference === ref);
