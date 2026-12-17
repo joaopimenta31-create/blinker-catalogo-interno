@@ -136,7 +136,7 @@
     const actions = make('div', '', 'cabula-product-actions');
     const star = favoriteButton(ref, true);
     if (group !== undefined) star.addEventListener('click', () => close.focus());
-    actions.append(reference, search.copyButton(ref, reference), star);
+    actions.append(reference, search.explanationButton(product, () => dialog.close()), search.copyButton(ref, reference), star);
     meta.append(name, actions);
     item.append(search.thumbnail(product), meta);
     if (group !== undefined) item.append(groupEditor(ref, group));

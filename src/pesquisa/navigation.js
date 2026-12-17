@@ -294,7 +294,7 @@
   }
   detail = function (ref) {
     renderDetail(ref);
-    if (!modalReturn) return;
+    if (!modalReturn || location.hash === '#ficha/' + encodeURIComponent(ref)) return;
     const state = {...history.state, [historyKey]:ref};
     if (history.state?.[historyKey]) history.replaceState(state, '');
     else history.pushState(state, '');

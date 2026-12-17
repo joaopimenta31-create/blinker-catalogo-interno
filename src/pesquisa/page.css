@@ -164,3 +164,12 @@ p.rq-promotion-condition{margin:5px 0 0}
 .rq-catalogue-product-dialog{width:min(92vw,640px);max-height:85dvh;border:1px solid #dfe4e8;border-radius:12px;padding:20px;color:#17212b;background:#fff}
 .rq-catalogue-product-dialog::backdrop{background:#17212b99}
 .rq-catalogue-product-close{min-height:44px}
+
+.product-ai-reference{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;vertical-align:middle}
+.product-ai-button{min-width:44px;min-height:44px;padding:4px 8px;border:1px solid #ffc69f;border-radius:10px;background:#fff0e5;color:#813400;font-weight:700;cursor:pointer}
+.product-ai-button:focus-visible{outline:2px solid #813400;outline-offset:2px}
+.product-ai-button:disabled{cursor:wait}
+.product-ai-panel:not([hidden]){margin:8px 0 16px;padding:12px 16px;border:1px solid #ffc69f;border-radius:12px;background:#fff4ee;color:#17212b;overflow-wrap:anywhere}
+.product-ai-panel h4,.product-ai-panel p{margin:0 0 6px}
+.product-ai-panel p:last-child{margin-bottom:0}
+.product-ai-source{color:#515d67;font-size:.875em}

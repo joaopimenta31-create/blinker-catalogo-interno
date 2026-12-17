@@ -326,6 +326,7 @@
   const toolbar = make('div', 'rq-viewer-toolbar');
   const promotionReference = make('strong', 'rq-promotion-label rq-viewer-reference');
   promotionReference.hidden = true;
+  const viewerExplanation = make('span');
   const promotionPdf = make('a', 'rq-leaflet', 'Abrir página no PDF');
   promotionPdf.hidden = true;
   promotionPdf.target = '_blank';
@@ -347,7 +348,7 @@
     pricePanel.hidden = !pricePanel.hidden;
     pvp.setAttribute('aria-expanded', String(!pricePanel.hidden));
   };
-  toolbar.append(promotionReference, promotionPdf, pvp, close, zoom);
+  toolbar.append(promotionReference, viewerExplanation, promotionPdf, pvp, close, zoom);
   viewer.append(toolbar, message, pricePanel, frame);
   document.body.append(viewer);
 
@@ -360,6 +361,8 @@
     frame.replaceChildren();
     frame.classList.remove('rq-zoomed');
     promotionReference.hidden = true;
+    viewerExplanation.replaceChildren();
+    viewerExplanation.hidden = true;
     promotionPdf.hidden = true;
     promotionPdf.removeAttribute('href');
     pvp.hidden = true;
@@ -431,6 +434,20 @@
     if (sparcoModel) {
       promotionReference.textContent = 'Ref. ' + sparcoModel[0];
       promotionReference.hidden = false;
+    }
+    const visibleRef = sparcoModel?.[0] || promotedRef;
+    if (visibleRef) {
+      const entry = cataloguePrices.entryFor(visibleRef) || PRODUCTS.find(row => String(row[0]) === visibleRef);
+      if (entry) {
+        const ai = window.BlinkerProductExplanation.button(visibleRef);
+        ai.onclick = () => {
+          viewer.close();
+          const source = sparcoModel ? cataloguePrices.currentSource() : undefined;
+          openExplanation(entry, document.activeElement, source);
+        };
+        viewerExplanation.append(ai);
+        viewerExplanation.hidden = false;
+      }
     }
     const table = sparcoModel ? null : cataloguePrices.tableFor(catalogueFallback || path);
     if (table) {
@@ -683,7 +700,16 @@
 
   const productHashPrefix = '#ficha/';
   const closeLegacyProduct = closeModal;
-  let activeProduct, returnToResults, productLinkNotice, closingProduct;
+  let activeProduct, returnToResults, productLinkNotice, closingProduct, preferredExplanationPage;
+  const explanation = window.BlinkerProductExplanation;
+
+  const detailWithDocuments = detail;
+  detail = function (ref) {
+    detailWithDocuments(ref);
+    const heading = document.querySelector('#modal .dialog h3');
+    const product = PRODUCTS.find(row => String(row[0]) === String(ref));
+    if (heading && product) explanation.attach(heading, product, preferredExplanationPage);
+  };
 
   function referenceFromHash(hash) {
     if (!hash.startsWith(productHashPrefix)) return undefined;
@@ -735,7 +761,9 @@
     const close = control('rq-catalogue-product-close', 'Fechar ✕');
     close.onclick = () => window.closeModal();
     const documentPanel = make('section', 'global-document-sheet');
-    catalogueProduct.replaceChildren(close, make('h2', '', description || ref), make('p', '', ref), documentPanel);
+    const heading = make('h2', '', description || ref);
+    catalogueProduct.replaceChildren(close, heading, documentPanel);
+    explanation.attach(heading, [ref, description], preferredExplanationPage);
     if (!catalogueProduct.open) catalogueProduct.showModal();
     if (typeof renderProductDocument === 'function') {
       renderProductDocument(documentPanel, ref, false).catch(() => {
@@ -787,6 +815,30 @@
     followProductLink();
   }
 
+  function openExplanation(product, trigger, source) {
+    preferredExplanationPage = source;
+    try {
+      openProduct(product, trigger);
+    } finally {
+      preferredExplanationPage = undefined;
+    }
+    const sheet = catalogueProduct.open ? catalogueProduct : productModal;
+    sheet.querySelector('.product-ai-button')?.click();
+  }
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-catalogue-explanation]');
+    if (!button) return;
+    const ref = button.dataset.catalogueExplanation;
+    const entry = cataloguePrices.entryFor(ref) || PRODUCTS.find(row => String(row[0]) === ref);
+    if (!entry) return;
+    cataloguePrices.selectReference(ref);
+    if (viewer.open) viewer.close();
+    const original = [...document.querySelectorAll('#catalog-prices [data-catalogue-explanation]')]
+      .find(candidate => candidate.dataset.catalogueExplanation === ref);
+    openExplanation(entry, original || button, cataloguePrices.currentSource());
+  });
+
   document.addEventListener('click', event => {
     const link = event.target.closest('[data-catalogue-reference]');
     if (!link || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -827,11 +879,10 @@
     window.closeModal();
   }, true);
   new MutationObserver(() => {
-    if (productModal.querySelector('.dialog')?.getClientRects().length) return;
-    const ref = referenceFromHash(location.hash);
-    if (activeProduct === undefined && !ref) return;
+    if (activeProduct === undefined || catalogueProduct.open ||
+        productModal.querySelector('.dialog')?.getClientRects().length) return;
     // The original reader may empty the modal without changing its attributes.
-    if (ref) clearProductLocation();
+    if (referenceFromHash(location.hash)) clearProductLocation();
     activeProduct = undefined;
     closingProduct = false;
     restoreProductSearch();
@@ -882,7 +933,11 @@
     const line = make('div', 'rq-refline');
     const actions = make('div', 'rq-ref-actions');
     actions.append(copyButton(ref, reference), window.BlinkerCabula.favoriteButton(ref, true));
-    line.append(reference, actions);
+    const productActions = make('span', 'product-ai-reference');
+    const ai = explanation.button(ref);
+    ai.onclick = () => openExplanation(product, ai);
+    productActions.append(reference, ai);
+    line.append(productActions, actions);
     item.append(thumbnail(product, offer ? ref : undefined), heading, line, price);
     const stated = tableLine(ref);
     if (stated) item.append(make('span', 'rq-table', stated));
@@ -1315,6 +1370,14 @@
     thumbnail,
     copyButton,
     openProduct,
+    explanationButton(product, beforeOpen) {
+      const button = explanation.button(product[0]);
+      button.onclick = () => {
+        beforeOpen();
+        openExplanation(product, button);
+      };
+      return button;
+    },
     families: referenceFamilies,
     familyGroups,
     familyBanner,

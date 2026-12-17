@@ -173,6 +173,49 @@ async function documentPageText(source, ref) {
   return readableCatalogueText(page?.text, page?.references, ref);
 }
 
+async function productExplanationEvidence(ref, preferredPage) {
+  const [record, indexed] = await Promise.all([
+    productDocumentRecord(ref).catch(() => null),
+    indexedDocumentSources(ref).catch(() => []),
+  ]);
+  if (['rejected_misattribution', 'needs_manufacturer_confirmation'].includes(record?.review?.status)) {
+    return { blocked: true };
+  }
+  const sheet = typeof PRODUCT_TECH_SHEETS !== 'undefined' && Object.hasOwn(PRODUCT_TECH_SHEETS, ref)
+    ? PRODUCT_TECH_SHEETS[ref] : null;
+  if (sheet && !sheet.conflicts?.length) {
+    const text = [sheet.characteristics, sheet.applications, sheet.instructions, sheet.limitations]
+      .flatMap(items => (items || []).map(item => item.text)).join('\n');
+    if (text) return { text, source: 'Ficha técnica do artigo' };
+  }
+  if (sheet?.conflicts?.length) return { blocked: true };
+
+  const registry = record?.draft || record?.sources?.length ? await documentRegistry().catch(() => ({})) : {};
+  if (record?.draft && registry[record.draft.sourceId]) {
+    const text = record.draft.sections.map(section => section.text).filter(Boolean).join('\n');
+    if (text.trim()) {
+      const { catalogTitle, page } = registry[record.draft.sourceId];
+      return { text, source: catalogTitle + ' · pág. ' + page };
+    }
+  }
+
+  const sources = [...(record?.sources || []).map(id => registry[id]).filter(Boolean), ...indexed];
+  if (preferredPage) {
+    const title = documentCatalogueTitles.find(([slug]) => slug === preferredPage.slug)?.[1];
+    if (title) sources.unshift({ ...preferredPage, catalogTitle: title });
+  }
+  const seen = new Set();
+  for (const source of sources) {
+    const key = source.slug + ':' + source.page;
+    if (source.hasText === false || seen.has(key)) continue;
+    seen.add(key);
+    const page = await catalogueDocumentPage(source, ref);
+    const text = page?.text?.replace(/^\d+\t(?:-?\d+(?:\.\d+)?\t){9,}[^\r\n]*/gm, '').trim();
+    if (text) return { text, source: source.catalogTitle + ' · pág. ' + source.page };
+  }
+  return { text: '' };
+}
+
 async function renderProductDocument(panel, ref, hasTechnicalSheet) {
   const [record, registry, indexed] = await Promise.all([
     productDocumentRecord(ref).catch(() => null),

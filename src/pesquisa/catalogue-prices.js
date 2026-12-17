@@ -218,7 +218,12 @@
         const imageLink = models?.some(([modelCode]) => modelCode === code);
         link.setAttribute('aria-label', imageLink ? 'Abrir imagem Sparco · Ref. ' + code : 'Abrir ficha ' + code + ' · ' + description);
         entries.set(code, [code, description]);
-        row.insertCell().append(link);
+        const actions = document.createElement('span');
+        actions.className = 'product-ai-reference';
+        const explanation = window.BlinkerProductExplanation.button(code);
+        explanation.dataset.catalogueExplanation = code;
+        actions.append(link, explanation);
+        row.insertCell().append(actions);
         row.insertCell().append(amount);
         row.insertCell().append(description);
         row.cells[1].className = 'rq-catalogue-pvp';
@@ -320,5 +325,6 @@
 
   window.BlinkerCataloguePrices = { labels, tableFor, label, smallMaterialPrices, packagingPrices, packagingAmounts,
     entryFor: ref => entries.get(ref), selectReference, showReferenceBoxes,
+    currentSource: () => currentPage && { slug: currentPage.slug, page: currentPage.number },
     referenceFor: imagePath => currentPage && sameImage(imagePath, currentPage.image) ? selectedRef : undefined };
 })();
