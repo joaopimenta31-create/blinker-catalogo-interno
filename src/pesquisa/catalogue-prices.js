@@ -230,8 +230,15 @@
         if (article) {
           const ficha = document.createElement('a');
           ficha.href = link.href;
-          ficha.textContent = description;
+          ficha.className = 'rq-sparco-description';
           ficha.dataset.sparcoProduct = code;
+          const name = document.createElement('span');
+          name.className = 'rq-catalogue-product-link';
+          name.textContent = description;
+          const summary = document.createElement('span');
+          summary.className = 'rq-sparco-description-summary';
+          summary.textContent = article.summary;
+          ficha.append(name, summary);
           descriptionCell.append(ficha);
         } else descriptionCell.append(description);
         row.cells[1].className = 'rq-catalogue-pvp';

@@ -157,6 +157,9 @@ p.rq-promotion-condition{margin:5px 0 0}
 
 .rq-catalogue-product-link{color:#813400;text-decoration:underline;text-underline-offset:.18em;font-weight:650}
 .rq-catalogue-product-link:focus-visible{outline:2px solid #b64100;outline-offset:3px}
+.rq-sparco-description{display:block;color:inherit;text-decoration:none}
+.rq-sparco-description:focus-visible{outline:2px solid #b64100;outline-offset:3px}
+.rq-sparco-description-summary{display:block;margin-top:4px}
 #catalog-price-table .rq-catalogue-selected>td,.rq-viewer-prices .rq-catalogue-selected>td{background:#ffead8}
 .rq-catalogue-selected>td:first-child{box-shadow:inset 4px 0 #b64100}
 .rq-catalogue-reference-boxes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
