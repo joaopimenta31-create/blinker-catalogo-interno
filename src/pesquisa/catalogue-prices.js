@@ -225,14 +225,24 @@
         actions.append(link, explanation);
         row.insertCell().append(actions);
         row.insertCell().append(amount);
-        row.insertCell().append(description);
+        const descriptionCell = row.insertCell();
+        const article = imageLink && sparcoArticle(code);
+        if (article) {
+          const ficha = document.createElement('a');
+          ficha.href = link.href;
+          ficha.textContent = description;
+          ficha.dataset.sparcoProduct = code;
+          descriptionCell.append(ficha);
+        } else descriptionCell.append(description);
         row.cells[1].className = 'rq-catalogue-pvp';
         rendered.push(row);
       }
     }
     const rows = formatRows(page.rows, page.rows?.length === 1);
     for (const [code, , , prices] of models || []) {
-      rows.push([code, prices.join(' / '), models.length === 1 && page.title ? page.title : missingDescription]);
+      const article = sparcoArticle(code);
+      const description = article?.title || (models.length === 1 && page.title ? page.title : missingDescription);
+      rows.push([code, prices.join(' / '), description]);
     }
     const rendered = [];
     appendGroup(rendered, '', rows);

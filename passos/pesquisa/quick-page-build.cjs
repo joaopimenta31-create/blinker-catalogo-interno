@@ -104,11 +104,33 @@ const catalogues = fs.readdirSync(catalogRoot).flatMap(slug => {
 });
 
 const sparco = catalogues.find(({ slug }) => slug === 'calcado-sparco');
+const sparcoLayout = JSON.parse(read(path.join(references, 'sparco-modelos.json')));
 brands.sparcoPrices = require('../catalogos/sparco-prices.cjs')(
-  JSON.parse(read(path.join(references, 'sparco-modelos.json'))),
+  sparcoLayout,
   sparco.meta,
   JSON.parse(read(path.join(output, 'data', 'prices-2026-11-11.json'))),
 );
+const sparcoSheetsFile = path.join(output, 'sparco-model-sheets.json');
+if (fs.existsSync(sparcoSheetsFile)) {
+  const sheets = JSON.parse(read(sparcoSheetsFile));
+  const models = new Map(sheets.map(model => [model.reference, model]));
+  assert.equal(models.size, sheets.length, 'Ficha Sparco repetida');
+  const expected = Object.entries(sparcoLayout.pages).flatMap(([page, entries]) =>
+    entries.map(([reference]) => [reference, Number(page)]));
+  assert.equal(models.size, expected.length, 'Cobertura das fichas Sparco incompleta');
+  brands.sparcoSheets = Object.fromEntries(expected.map(([reference, page]) => {
+    const model = models.get(reference);
+    assert(model?.pdf_sha256 === sparcoLayout.pdfSha256 && model.page === page,
+      'Ficha Sparco divergente do catálogo: ' + reference);
+    const { title, summary, sections } = model.sheet;
+    assert(title?.trim() && summary?.trim() && Array.isArray(sections) && sections.length
+      && sections.every(row => row.length === 2 && row.every(value => typeof value === 'string' && value.trim())),
+      'Ficha Sparco incompleta: ' + reference);
+    return [reference, { title, summary, sections, page }];
+  }));
+  fs.unlinkSync(sparcoSheetsFile);
+}
+assert(process.env.VERCEL_ENV !== 'production' || brands.sparcoSheets, 'Fichas Sparco indisponíveis');
 
 // Keep the first documented page for each reference in each catalogue.
 const catalogueNames = [];

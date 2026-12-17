@@ -704,6 +704,7 @@
   const explanation = window.BlinkerProductExplanation;
 
   async function fillProductPhoto(frame, ref, description, photo) {
+    const article = sparcoArticle(ref);
     const source = (catalogueSources.refs[ref] || [])[0];
     const image = make('img');
     image.alt = description;
@@ -716,6 +717,21 @@
       frame.append(image);
       image.src = photo;
       return;
+    }
+    if (article) {
+      const path = 'catalogs/calcado-sparco/page-' + String(article.page).padStart(4, '0') + '.webp';
+      const model = sparcoModels(path)?.find(([code]) => code === article.code);
+      if (model) {
+        image.onerror = () => {
+          image.remove();
+          if (frame.isConnected) frame.remove();
+        };
+        image.onload = () => {
+          if (frame.isConnected) frame.replaceChildren(sparcoProductImage(image, model));
+        };
+        image.src = path;
+        return;
+      }
     }
     if (source) {
       const [id, page] = source;
@@ -854,7 +870,9 @@
       showProduct(product);
       return;
     }
-    const entry = cataloguePrices.entryFor(ref) || (Object.hasOwn(catalogueSources.refs, ref) && [ref, ref]);
+    const sparco = sparcoArticle(ref);
+    const entry = cataloguePrices.entryFor(ref) || (sparco && [ref, sparco.title])
+      || (Object.hasOwn(catalogueSources.refs, ref) && [ref, ref]);
     if (entry) {
       activeProduct = ref;
       showCatalogueProduct(entry);
@@ -901,15 +919,15 @@
   });
 
   document.addEventListener('click', event => {
-    const link = event.target.closest('[data-catalogue-reference]');
+    const link = event.target.closest('[data-catalogue-reference], [data-sparco-product]');
     if (!link || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const ref = link.dataset.catalogueReference;
+    const ref = link.dataset.sparcoProduct || link.dataset.catalogueReference;
     const entry = cataloguePrices.entryFor(ref);
     if (!entry) return;
     event.preventDefault();
     cataloguePrices.selectReference(ref);
     const path = catalogueImage.getAttribute('src');
-    const model = sparcoModels(path)?.find(([code]) => code === ref);
+    const model = !link.dataset.sparcoProduct && sparcoModels(path)?.find(([code]) => code === ref);
     if (model) {
       openImage(path, 'Calçado Sparco · Ref. ' + ref, undefined, undefined, undefined, undefined, model);
       return;

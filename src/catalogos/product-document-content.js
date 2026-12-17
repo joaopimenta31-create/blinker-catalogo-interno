@@ -173,7 +173,35 @@ async function documentPageText(source, ref) {
   return readableCatalogueText(page?.text, page?.references, ref);
 }
 
+function sparcoArticle(ref) {
+  const sheets = window.QUICK_DATA?.sparcoSheets;
+  if (!sheets || !/^672\d{5,6}(?:-\d{2})?$/.test(ref)) return;
+  if (Object.hasOwn(sheets, ref)) return { ...sheets[ref], code: ref };
+  const size = Number(ref.slice(-2));
+  for (const [code, sheet] of Object.entries(sheets)) {
+    if (ref.slice(0, -2) !== code.slice(0, -5)) continue;
+    if (size >= Number(code.slice(-5, -3)) && size <= Number(code.slice(-2))) {
+      return { ...sheet, code, size };
+    }
+  }
+}
+
+function sparcoCharacteristics(article) {
+  const rows = article.size ? [['Tamanho desta referência', String(article.size)], ...article.sections] : article.sections;
+  return '<p>' + esc(article.summary) + '</p><dl class="document-specifications">'
+    + rows.map(([name, value]) => '<div><dt>' + esc(name) + '</dt><dd>' + esc(value) + '</dd></div>').join('')
+    + '</dl>';
+}
+
 async function productExplanationEvidence(ref, preferredPage) {
+  const sparco = sparcoArticle(ref);
+  if (sparco) {
+    const size = sparco.size ? 'Tamanho desta referência: ' + sparco.size + '.' : '';
+    return {
+      text: [sparco.title, sparco.summary, size, ...sparco.sections.map(row => row.join(': '))].filter(Boolean).join('\n'),
+      source: 'Calçado Sparco · pág. ' + sparco.page,
+    };
+  }
   const [record, indexed] = await Promise.all([
     productDocumentRecord(ref).catch(() => null),
     indexedDocumentSources(ref).catch(() => []),
@@ -217,6 +245,18 @@ async function productExplanationEvidence(ref, preferredPage) {
 }
 
 async function renderProductDocument(panel, ref, hasTechnicalSheet) {
+  const sparco = sparcoArticle(ref);
+  if (sparco) {
+    const catalogTitle = 'Calçado Sparco';
+    const slug = 'calcado-sparco';
+    panel.innerHTML = '<h3>Características do produto</h3>' + sparcoCharacteristics(sparco)
+      + '<div class="document-links">'
+      + documentSourceButton({ slug, catalogTitle, page: sparco.page })
+      + documentSourceButton({ slug, catalogTitle: 'Guia de normas Sparco', page: 2 })
+      + documentSourceButton({ slug, catalogTitle: 'Legenda de marcações Sparco', page: 3 })
+      + '</div>';
+    return;
+  }
   const [record, registry, indexed] = await Promise.all([
     productDocumentRecord(ref).catch(() => null),
     documentRegistry().catch(() => ({})),

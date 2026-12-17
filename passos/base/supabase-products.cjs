@@ -36,7 +36,19 @@ module.exports = load;
 async function build(output) {
   const fs = require('node:fs/promises');
   const path = require('node:path');
-  const products = await load(process.env.BLINKER_SEARCH_KEY);
+  const key = process.env.BLINKER_SEARCH_KEY;
+  const [products, sparco] = await Promise.all([
+    load(key),
+    fetch(endpoint + '?action=sparco-models', {
+      method: 'POST', headers: {'x-blinker-search-key': key},
+      redirect: 'error', signal: AbortSignal.timeout(15000),
+    }).then(response => {
+      assert(response.ok, 'Fichas Sparco indisponíveis: HTTP ' + response.status);
+      return response.json();
+    }),
+  ]);
+  assert(Array.isArray(sparco.models) && sparco.models.length, 'Fichas Sparco em falta');
+  await fs.writeFile(path.join(output, 'sparco-model-sheets.json'), JSON.stringify(sparco.models));
   const html = await fs.readFile(path.join(output,'index.html'),'utf8');
   const files = [...html.matchAll(/<script src="(data\/products-\d+\.js)(?:\?[^"]*)?"/g)].map(match=>match[1]);
   assert(files.length && new Set(files).size===files.length,'Ficheiros do índice de produtos inválidos');
