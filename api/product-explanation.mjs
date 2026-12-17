@@ -24,8 +24,14 @@ export async function POST(request) {
     return reply({}, 400);
   }
 
-  const token = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
-  if (!token) return reply({}, 503);
+  // Vercel injects a fresh OIDC token into the function request in production.
+  const token = process.env.AI_GATEWAY_API_KEY
+    || request.headers.get('x-vercel-oidc-token')
+    || process.env.VERCEL_OIDC_TOKEN;
+  if (!token) {
+    console.warn('AI Gateway: credencial da função indisponível.');
+    return reply({}, 503);
+  }
 
   try {
     const response = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
