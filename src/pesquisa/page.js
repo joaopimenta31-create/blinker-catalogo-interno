@@ -703,12 +703,70 @@
   let activeProduct, returnToResults, productLinkNotice, closingProduct, preferredExplanationPage;
   const explanation = window.BlinkerProductExplanation;
 
+  async function fillProductPhoto(frame, ref, description, photo) {
+    const source = (catalogueSources.refs[ref] || [])[0];
+    const image = make('img');
+    image.alt = description;
+    image.onerror = () => frame.remove();
+    if (typeof photo === 'string') {
+      image.onerror = () => {
+        image.remove();
+        if (frame.isConnected) fillProductPhoto(frame, ref, description, undefined);
+      };
+      frame.append(image);
+      image.src = photo;
+      return;
+    }
+    if (source) {
+      const [id, page] = source;
+      const [slug, name] = catalogueSources.names[id];
+      const record = await catalogueDocumentPage({ slug, page }, ref).catch(() => null);
+      if (!frame.isConnected) return;
+      if (record) {
+        image.alt = 'Página do catálogo com a referência ' + ref;
+        frame.append(image, make('figcaption', 'muted', name + ' · pág. ' + page));
+        image.src = record.image || 'catalogs/' + slug + '/page-' + String(page).padStart(4, '0') + '.webp';
+        return;
+      }
+    }
+    if (typeof photo === 'number') {
+      const sprite = make('span', 'rq-sprite');
+      sprite.setAttribute('role', 'img');
+      sprite.setAttribute('aria-label', description);
+      sprite.style.backgroundPosition = -48 * (photo % 16) + 'px ' + -48 * Math.floor(photo / 16) + 'px';
+      frame.append(sprite);
+      return;
+    }
+    frame.remove();
+  }
+
+  function placeProductPhoto(heading, [reference, description]) {
+    const ref = String(reference);
+    const sheet = heading.parentElement;
+    const photo = photos[ref];
+    const existing = sheet.querySelector('.tech-photo')
+      || (typeof photo !== 'string' && sheet.querySelector('#product-catalog-text')?.parentElement);
+
+    if (existing) {
+      existing.classList.add('rq-product-photo');
+      existing.querySelector('img').loading = 'eager';
+      heading.after(existing);
+      return;
+    }
+
+    const frame = make('figure', 'rq-product-photo');
+    heading.after(frame);
+    fillProductPhoto(frame, ref, description || ref, photo);
+  }
+
   const detailWithDocuments = detail;
   detail = function (ref) {
     detailWithDocuments(ref);
     const heading = document.querySelector('#modal .dialog h3');
     const product = PRODUCTS.find(row => String(row[0]) === String(ref));
-    if (heading && product) explanation.attach(heading, product, preferredExplanationPage);
+    if (!heading || !product) return;
+    explanation.attach(heading, product, preferredExplanationPage);
+    placeProductPhoto(heading, product);
   };
 
   function referenceFromHash(hash) {
@@ -725,11 +783,13 @@
     detail(product[0]);
     const heading = document.querySelector('#modal .dialog h3');
     if (!heading) return;
+    const photo = heading.nextElementSibling;
+    const anchor = photo?.classList.contains('rq-product-photo') ? photo : heading;
     const offer = promotionPrice(String(product[0]), true);
-    if (offer) heading.after(offer);
+    if (offer) anchor.after(offer);
     else {
       const amount = make('div', 'rq-price', 'PVP por embalagem · a consultar tarifa…');
-      heading.after(amount);
+      anchor.after(amount);
       applyTariff(amount, product[0]);
     }
     document.querySelector('#modal .dialog button')?.focus({ preventScroll: true });
@@ -764,6 +824,7 @@
     const heading = make('h2', '', description || ref);
     catalogueProduct.replaceChildren(close, heading, documentPanel);
     explanation.attach(heading, [ref, description], preferredExplanationPage);
+    placeProductPhoto(heading, [ref, description]);
     if (!catalogueProduct.open) catalogueProduct.showModal();
     if (typeof renderProductDocument === 'function') {
       renderProductDocument(documentPanel, ref, false).catch(() => {
