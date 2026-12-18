@@ -124,6 +124,9 @@
   filters.hidden = true;
   filtersButton.setAttribute('aria-controls', filters.id);
   filters.append(oldFilters);
+  const hideFilters = control('rq-hide-filters', 'Ocultar filtros');
+  hideFilters.hidden = true;
+  hideFilters.setAttribute('aria-controls', filters.id);
   const subfamilyLabel = make('label', '', 'Subfamília');
   const subfamily = make('select');
   subfamily.id = 'subfamily';
@@ -149,7 +152,7 @@
   const scopeLabel = make('span', 'sx-sr');
   scopeLabel.id = 'rq-scope';
   scopeLabel.setAttribute('role', 'status');
-  bar.append(form, scopeLabel, voiceStatus, filters, chips, options);
+  bar.append(form, scopeLabel, voiceStatus, filters, hideFilters, chips, options);
   const area = make('div', 'rq-area');
   const notice = make('p', 'rq-notice');
   notice.setAttribute('aria-live', 'polite');
@@ -1462,9 +1465,15 @@
   };
   function showFilters(open) {
     filters.hidden = !open;
+    hideFilters.hidden = !open;
     filtersButton.setAttribute('aria-expanded', String(open));
   }
   filtersButton.onclick = () => showFilters(filters.hidden);
+  hideFilters.onclick = () => {
+    showFilters(false);
+    filtersButton.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  };
   // These replace the older handlers, which ran the older search.
   for (const field of [family, subfamily, catalog]) field.onchange = openSelectedCatalogueSection;
   sort.onchange = restart;

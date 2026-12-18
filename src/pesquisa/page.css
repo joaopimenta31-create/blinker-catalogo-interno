@@ -24,6 +24,8 @@
 .rq-filters{margin-top:10px;max-height:45dvh;overflow:auto}
 .rq-filters #product-filters{margin:0!important}
 .rq-filters select{min-height:44px;max-width:100%}
+.rq-bar .rq-hide-filters{display:block;width:100%;margin-top:8px;padding:0 12px;border-color:#ffc59e;background:#fff0e5;color:#813400;font-weight:650}
+body:has(#cats.sx-reading:not(.hide)) .rq-filters[hidden]~:is(.rq-chips,.rq-options){display:none}
 .rq-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin}
 .rq-chips:not(:empty){padding-top:10px}
 .rq-bar .rq-chip{flex:none;min-width:44px;padding:0 16px;border-radius:999px;white-space:nowrap}
