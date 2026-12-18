@@ -80,8 +80,18 @@
   const catalogsItem = item('catalogs', 'Catálogos', () => whenReady(home));
   catalogsItem.setAttribute('aria-current', 'page');
   header.querySelector('.brand-home').onclick = () => whenReady(() => goHome());
-  item('families', 'Família', () => whenReady(() => window.BlinkerCabula.open('families')))
-    .setAttribute('aria-haspopup', 'dialog');
+  const familiesItem = item('families', 'Família', () => whenReady(() => {
+    if (!catalogueFiltersAreLocal()) {
+      window.BlinkerCabula.open('families');
+      return;
+    }
+    const filtersButton = bar.querySelector('.rq-filters-button');
+    if (filtersButton.getAttribute('aria-expanded') !== 'true') filtersButton.click();
+    const picker = document.getElementById('family');
+    if (!picker.closest('label').hidden) picker.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }));
+  familiesItem.setAttribute('aria-haspopup', 'dialog');
   item('recent', 'Recentes', () => whenReady(() => window.BlinkerCabula.open('recent')))
     .setAttribute('aria-haspopup', 'dialog');
   item('search', 'Pesquisar', () => {
@@ -372,10 +382,17 @@
 
   let reading = location.hash === '#1hourtec';
 
+  function catalogueFiltersAreLocal() {
+    return Boolean(activePromotion || document.getElementById('catalog').value
+      || (reading && (!cats.classList.contains('hide') || !prod.classList.contains('hide'))));
+  }
+
   function sync() {
     cats.classList.toggle('sx-reading', reading);
     const onCatalogs = !cats.classList.contains('hide');
     if (onCatalogs && reading) library.style.scrollMarginTop = `${bar.offsetHeight + 8}px`;
+    if (catalogueFiltersAreLocal()) familiesItem.removeAttribute('aria-haspopup');
+    else familiesItem.setAttribute('aria-haspopup', 'dialog');
     const onAlphabetical = !alphabetical.hidden;
     const elsewhere = !onCatalogs && !onAlphabetical && prod.classList.contains('hide');
     area.hidden = prod.classList.contains('hide');

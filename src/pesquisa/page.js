@@ -127,12 +127,14 @@
   const hideFilters = control('rq-hide-filters', 'Ocultar filtros');
   hideFilters.hidden = true;
   hideFilters.setAttribute('aria-controls', filters.id);
+  const familyLabel = family.closest('label');
+  const globalFamilyOptions = [...family.options];
   const subfamilyLabel = make('label', '', 'Subfamília');
   const subfamily = make('select');
   subfamily.id = 'subfamily';
   subfamilyLabel.append(subfamily);
   subfamilyLabel.hidden = true;
-  family.closest('label').after(subfamilyLabel);
+  familyLabel.after(subfamilyLabel);
   selects.splice(1, 0, subfamily);
   const chips = make('div', 'rq-chips');
   chips.setAttribute('role', 'group');
@@ -1108,7 +1110,8 @@
   const quoted = words => words.map(word => '"' + word + '"').join(' e ');
   const activeSelects = () => selects.filter(field => field.value !== field.options[0].value);
 
-  let subfamilyParent;
+  let familyCatalogueKey, subfamilyParent;
+  const catalogueFamilyOptions = new Map();
   const subfamilyOptions = new Map();
   const subfamilySources = window.QUICK_DATA.catalogueSubfamilies;
   const familyCatalogues = {
@@ -1135,9 +1138,45 @@
     return label ? normaliseHeading(label.split(' · ').at(-1)) : '';
   }
 
+  function refreshCatalogueFamilies() {
+    const slug = selectedCatalogueSlug();
+    const scoped = Boolean(slug || catalogueScope?.campaign || catalog.value);
+    const key = scoped ? slug || '' : null;
+    if (key === familyCatalogueKey) return;
+    familyCatalogueKey = key;
+
+    const previous = catalogueFamilyOptions.get(family.value);
+    const previousSub = subfamilyOptions.get(subfamily.value);
+    const heading = selectedFamilyHeading();
+    const root = previousSub && previousSub.slug === slug ? previousSub.rootIndex
+      : previous && previous.slug === slug ? previous.tocIndex : undefined;
+    catalogueFamilyOptions.clear();
+    if (!scoped) {
+      family.replaceChildren(...globalFamilyOptions);
+      family.selectedIndex = 0;
+      familyLabel.hidden = false;
+      return;
+    }
+
+    family.replaceChildren(new Option('Todas as famílias', ''));
+    let selected = '';
+    for (const [title, page, tocIndex, refs] of window.QUICK_DATA.catalogueFamilies[slug] || []) {
+      const value = 'indice:' + tocIndex;
+      catalogueFamilyOptions.set(value, { slug, page, tocIndex, refs: new Set(refs) });
+      family.append(new Option(title, value));
+      if (tocIndex === root || (root == null && !selected && normaliseHeading(title) === heading)) {
+        selected = value;
+      }
+    }
+    family.value = selected;
+    familyLabel.hidden = !catalogueFamilyOptions.size;
+  }
+
   function refreshSubfamilies() {
+    refreshCatalogueFamilies();
     const catalogueName = FAMILY_DATA.catalogs[catalog.value];
     const selectedCatalogue = selectedCatalogueSlug();
+    const officialFamily = catalogueFamilyOptions.get(family.value);
     const familyCatalogue = familyCatalogues[family.value.split('-')[0]];
     const parentTitle = selectedFamilyHeading();
     const key = JSON.stringify([family.value, referenceFamily, catalog.value, catalogueScope?.slug, catalogueScope?.campaign]);
@@ -1153,19 +1192,26 @@
     const target = selectedCatalogue || familyCatalogue;
     for (const [slug, name] of catalogueSources.names) {
       if (target && slug !== target) continue;
-      const group = make('optgroup');
-      group.label = name;
-      for (const [index, [heading, title, references, tocIndex, page]] of subfamilySources[slug].entries()) {
-        if ((familyCatalogue || family.value === '04') && normaliseHeading(heading) !== parentTitle) continue;
+      const groups = new Map();
+      for (const [index, [heading, title, references, tocIndex, page, rootIndex]] of subfamilySources[slug].entries()) {
+        if (selectedCatalogue && officialFamily && rootIndex !== officialFamily.tocIndex) continue;
+        if (!selectedCatalogue && (familyCatalogue || family.value === '04')
+          && normaliseHeading(heading) !== parentTitle) continue;
         const refs = references.filter(ref => subfamilyProducts.has(ref)
           && (!referenceFamily || QuickSearch.referenceFamilyCode(ref) === referenceFamily)
-          && QuickSearch.matchesFilters(FAMILY_DATA.products[ref], { family: family.value, catalog: catalog.value }));
-        if (!refs.length) continue;
+          && (selectedCatalogue || QuickSearch.matchesFilters(FAMILY_DATA.products[ref], { family: family.value })));
+        if (!selectedCatalogue && !refs.length) continue;
         const value = slug + ':' + index;
-        subfamilyOptions.set(value, { slug, page, tocIndex, refs: new Set(refs) });
-        group.append(new Option(title + ' (' + refs.length + ')', value));
+        subfamilyOptions.set(value, { slug, page, tocIndex, rootIndex, refs: new Set(refs) });
+        const groupKey = selectedCatalogue ? heading : name;
+        if (!groups.has(groupKey)) {
+          const group = make('optgroup');
+          group.label = groupKey;
+          groups.set(groupKey, group);
+        }
+        groups.get(groupKey).append(new Option(selectedCatalogue ? title : title + ' (' + refs.length + ')', value));
       }
-      if (group.children.length) subfamily.append(group);
+      subfamily.append(...groups.values());
     }
     if (subfamilyOptions.has(previous)) subfamily.value = previous;
     subfamilyLabel.hidden = !subfamilyOptions.size;
@@ -1175,11 +1221,19 @@
     refreshSubfamilies();
     const sub = subfamilyOptions.get(subfamily.value);
     if (sub) {
+      const parent = 'indice:' + sub.rootIndex;
+      if (selectedCatalogueSlug() === sub.slug && catalogueFamilyOptions.has(parent)) family.value = parent;
       window.openCatalogPage(sub.slug, sub.page, undefined, { tocIndex: sub.tocIndex });
       return;
     }
+    const officialFamily = catalogueFamilyOptions.get(family.value);
+    if (officialFamily) {
+      const { slug, page, tocIndex } = officialFamily;
+      window.openCatalogPage(slug, page, undefined, { tocIndex });
+      return;
+    }
     const wanted = selectedFamilyHeading();
-    if (wanted && !catalogueScope?.campaign) {
+    if (wanted && !selectedCatalogueSlug() && !catalogueScope?.campaign) {
       const headings = window.QUICK_DATA.catalogueReadingHeadings;
       const current = selectedCatalogueSlug();
       const source = familyCatalogues[family.value.split('-')[0]];
@@ -1317,16 +1371,17 @@
       if (id == null) return slug === '1hourtec' && hourtec.has(String(product[0]));
       return QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], { catalog: id });
     } : undefined;
-    const filters = { family: family.value, catalog: catalog.value };
+    const familyRefs = catalogueFamilyOptions.get(family.value)?.refs;
     const subfamilyRefs = subfamilyOptions.get(subfamily.value)?.refs;
-    const accept = campaign || (inCatalogue && text) || referenceFamily || filters.family || filters.catalog || subfamilyRefs
-      ? product => (!inCatalogue || inCatalogue(product))
+    const indexRefs = subfamilyRefs || familyRefs;
+    const filters = { family: familyRefs ? '' : family.value, catalog: indexRefs ? '' : catalog.value };
+    const accept = campaign || (inCatalogue && text) || referenceFamily || filters.family || filters.catalog || indexRefs
+      ? product => (indexRefs ? indexRefs.has(product[0]) : !inCatalogue || inCatalogue(product))
         && (!referenceFamily || QuickSearch.referenceFamilyCode(product[0]) === referenceFamily)
-        && (!subfamilyRefs || subfamilyRefs.has(product[0]))
         && QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], filters)
       : undefined;
     if (submitted && search && text !== activeAnswer?.text) {
-      answerQuestion(text, referenceFamily || subfamilyRefs ? accept : inCatalogue, slug);
+      answerQuestion(text, referenceFamily || indexRefs ? accept : inCatalogue, slug);
     }
     const result = submitted && text === activeAnswer?.text ? activeAnswer : undefined;
     answerPanel.hidden = !result;

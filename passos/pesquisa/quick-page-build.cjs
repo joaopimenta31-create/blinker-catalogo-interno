@@ -210,15 +210,19 @@ brands.sections = sections;
 brands.catalogueReadingHeadings = Object.fromEntries(catalogues.map(({ slug, meta }) =>
   [slug, (meta.toc || []).map(({title, page}, index) => [title, page, index])]));
 
-// Preserve catalogue identity, printed titles and the parent heading for the filter.
-brands.catalogueSubfamilies = Object.fromEntries(catalogues.map(({ slug, meta, pages }) => {
+// Keep the hierarchy and page boundaries of each catalogue's own index.
+brands.catalogueFamilies = {};
+brands.catalogueSubfamilies = {};
+for (const { slug, meta, pages } of catalogues) {
   const toc = meta.toc || [];
+  const families = brands.catalogueFamilies[slug] = [];
+  const subfamilies = brands.catalogueSubfamilies[slug] = [];
   const byPage = new Map(pages.filter(page => page.reference_method !== 'rejected_misattribution')
     .map(page => [page.page, page.references || []]));
-  const entries = toc.flatMap((entry, index) => {
-    if (entry.level < 2) return [];
-    const parent = toc.slice(0, index).findLast(other => other.level < entry.level);
-    if (!parent || !entry.title?.trim()) return [];
+  let rootIndex;
+  for (const [index, entry] of toc.entries()) {
+    if (entry.level === 1) rootIndex = index;
+    if (rootIndex == null || !entry.title?.trim()) continue;
     const previous = toc.slice(0, index).findLast(other => other.level <= entry.level);
     const next = toc.slice(index + 1).find(other => other.level <= entry.level);
     // A boundary page shared by sibling headings cannot identify either one's references.
@@ -228,10 +232,13 @@ brands.catalogueSubfamilies = Object.fromEntries(catalogues.map(({ slug, meta, p
     for (let page = start; page < end; page++) {
       for (const ref of byPage.get(page) || []) refs.add(ref);
     }
-    return refs.size ? [[parent.title, entry.title, [...refs], index, entry.page]] : [];
-  });
-  return [slug, entries];
-}));
+    if (entry.level === 1) families.push([entry.title, entry.page, index, [...refs]]);
+    else {
+      const parent = toc.slice(0, index).findLast(other => other.level < entry.level);
+      if (parent) subfamilies.push([parent.title, entry.title, [...refs], index, entry.page, rootIndex]);
+    }
+  }
+}
 
 // Values transcribed from catalogue tables, by reference.
 function catalogueTables() {
