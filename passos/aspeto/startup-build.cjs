@@ -54,6 +54,29 @@ function buildCatalogCards(html, shell, output) {
   } else {
     banners.delete('Veículos Industriais');
   }
+  const workwear = covers.findIndex(([name]) => banners.get(name) === 'roupa-2026-2027');
+  assert(workwear >= 0, 'Cartão Roupa 2026–2027 em falta');
+  const workwearOption = /(<option value="roupa-2026-2027">[^<]*<\/option>)/;
+  const additions = [];
+  const options = [];
+  for (const [name, slug] of banners) {
+    if (!['ofertas-roupa', 'novos-gadgets'].includes(slug)) continue;
+    const directory = path.join(output, 'catalogs', slug);
+    const index = path.join(directory, 'index.json');
+    if (!fs.existsSync(index) && process.env.VERCEL_ENV !== 'production') {
+      banners.delete(name);
+      continue;
+    }
+    const meta = JSON.parse(fs.readFileSync(index, 'utf8'));
+    assert.equal(meta.title, name, 'Título do catálogo divergente: ' + slug);
+    additions.push([name, 'catalogs/' + slug + '/page-0001.webp']);
+    options.push('<option value="' + slug + '">' + escapeHtml(name) + '</option>');
+  }
+  if (options.length) {
+    assert(workwearOption.test(html), 'Opção Roupa 2026–2027 em falta');
+    html = html.replace(workwearOption, (_, option) => option + options.join(''));
+    covers.splice(workwear + 1, 0, ...additions);
+  }
   assert.equal(covers.length, banners.size, 'Número de catálogos e banners diferente');
   const cards = covers.map(([name, cover]) => {
     const slug = banners.get(name);

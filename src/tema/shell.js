@@ -148,6 +148,8 @@
     'Parafusos': 'parafusos',
     'Rebites': 'rebites',
     'Roupa 2026–2027': 'roupa-2026-2027',
+    'Ofertas de Roupa': 'ofertas-roupa',
+    'Novos Gadgets': 'novos-gadgets',
     '1HOURTEC': '1hourtec',
   };
   const catalogueNames = new Map(Object.entries(banners).map(([name, slug]) => [slug, name]));

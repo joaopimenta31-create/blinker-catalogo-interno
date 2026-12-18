@@ -372,7 +372,7 @@ const dataScripts = [...html.matchAll(
   /<script src="((?:products|families|data\/(?:products|families)-[\w-]+|search-engine)\.js)(?:\?[^"]*)?"/g,
 )].map(m => m[1]);
 const memberships = catalogues
-  .filter(({ slug }) => slug === 'veiculos-industriais' || slug === 'industria-alimentar')
+  .filter(({ slug }) => ['veiculos-industriais', 'industria-alimentar', 'ofertas-roupa', 'novos-gadgets'].includes(slug))
   .map(({ meta, pages }) => [meta.title, [...new Set(pages.flatMap(page =>
     page.reference_method === 'rejected_misattribution' ? [] : page.references || []))]]);
 if (memberships.length) {

@@ -28,5 +28,10 @@
     "file": "bundle-05.tgz",
     "bytes": 17831705,
     "sha256": "3999d946d787b382b5e53f8c90ad09c8a58273d5e0e12de39ee6feeaf7429a0a"
+  },
+  {
+    "file": "bundle-06.tgz",
+    "bytes": 4093239,
+    "sha256": "cf066ec76aa965e63cebe9a5858c73323bd4f34cfd057a8d2e4e1f371eedf739"
   }
 ]
