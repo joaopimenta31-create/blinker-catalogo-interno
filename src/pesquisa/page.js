@@ -1125,12 +1125,21 @@
     return (name ? catalogueByName.get(BlinkSearch.normalize(name)) : undefined) || catalogueScope?.slug;
   }
 
+  function normaliseHeading(title) {
+    return BlinkSearch.normalize(title.replace(/^\d+\.\s*/, ''));
+  }
+
+  function selectedFamilyHeading() {
+    // The general filter groups abrasives and brushes under the printed chapter “04. ABRASIVOS”.
+    const label = family.value === '04' ? '04. ABRASIVOS' : FAMILY_DATA.labels[family.value];
+    return label ? normaliseHeading(label.split(' · ').at(-1)) : '';
+  }
+
   function refreshSubfamilies() {
     const catalogueName = FAMILY_DATA.catalogs[catalog.value];
     const selectedCatalogue = selectedCatalogueSlug();
     const familyCatalogue = familyCatalogues[family.value.split('-')[0]];
-    const selectedFamily = FAMILY_DATA.labels[family.value] || '';
-    const parentTitle = BlinkSearch.normalize(selectedFamily.split(' · ').at(-1));
+    const parentTitle = selectedFamilyHeading();
     const key = JSON.stringify([family.value, referenceFamily, catalog.value, catalogueScope?.slug, catalogueScope?.campaign]);
     if (key === subfamilyParent) return;
     subfamilyParent = key;
@@ -1147,7 +1156,7 @@
       const group = make('optgroup');
       group.label = name;
       for (const [index, [heading, title, references, tocIndex, page]] of subfamilySources[slug].entries()) {
-        if (familyCatalogue && BlinkSearch.normalize(heading) !== parentTitle) continue;
+        if ((familyCatalogue || family.value === '04') && normaliseHeading(heading) !== parentTitle) continue;
         const refs = references.filter(ref => subfamilyProducts.has(ref)
           && (!referenceFamily || QuickSearch.referenceFamilyCode(ref) === referenceFamily)
           && QuickSearch.matchesFilters(FAMILY_DATA.products[ref], { family: family.value, catalog: catalog.value }));
@@ -1169,15 +1178,16 @@
       window.openCatalogPage(sub.slug, sub.page, undefined, { tocIndex: sub.tocIndex });
       return;
     }
-    const label = FAMILY_DATA.labels[family.value];
-    if (label && !catalogueScope?.campaign) {
-      const plain = text => BlinkSearch.normalize(text.replace(/^\d+\.\s*/, ''));
-      const wanted = plain(label.split(' · ').at(-1));
-      const target = selectedCatalogueSlug() || familyCatalogues[family.value.split('-')[0]];
-      for (const [slug, entries] of Object.entries(window.QUICK_DATA.catalogueReadingHeadings)) {
-        if (target && slug !== target) continue;
-        const heading = entries.find(([title]) => plain(title) === wanted);
+    const wanted = selectedFamilyHeading();
+    if (wanted && !catalogueScope?.campaign) {
+      const headings = window.QUICK_DATA.catalogueReadingHeadings;
+      const current = selectedCatalogueSlug();
+      const source = familyCatalogues[family.value.split('-')[0]];
+      // Prefer the open catalogue, then the family’s source when the heading is missing there.
+      for (const slug of new Set([current, source, ...Object.keys(headings)])) {
+        const heading = headings[slug]?.find(([title]) => normaliseHeading(title) === wanted);
         if (!heading) continue;
+        if (catalog.value && slug !== current) catalog.selectedIndex = 0;
         const [, page, tocIndex] = heading;
         window.openCatalogPage(slug, page, undefined, { tocIndex });
         return;
