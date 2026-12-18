@@ -1107,44 +1107,49 @@
 
   let subfamilyParent;
   const subfamilyOptions = new Map();
+  const subfamilySources = window.QUICK_DATA.catalogueSubfamilies;
+  const familyCatalogues = {
+    mg: 'manutencao-geral', auto: 'auto-geral', roupa: 'roupa-2026-2027', carwash: 'car-wash',
+  };
+  const catalogueByName = new Map(catalogueSources.names.map(([slug, name]) =>
+    [BlinkSearch.normalize(name), slug]));
+  catalogueByName.set(BlinkSearch.normalize('Manutenção Geral'), 'manutencao-geral');
+  catalogueByName.set(BlinkSearch.normalize('Indústria Alimentar I'), 'industria-alimentar');
+  const subfamilyProducts = new Set(PRODUCTS.map(([ref]) => ref));
 
   function refreshSubfamilies() {
-    const parent = family.value + ':' + (referenceFamily || '');
-    if (parent === subfamilyParent) return;
-    subfamilyParent = parent;
+    const catalogueName = FAMILY_DATA.catalogs[catalog.value];
+    const selectedCatalogue = catalogueScope?.slug || (catalogueName
+      ? catalogueByName.get(BlinkSearch.normalize(catalogueName))
+      : undefined);
+    const familyCatalogue = familyCatalogues[family.value.split('-')[0]];
+    const selectedFamily = FAMILY_DATA.labels[family.value] || '';
+    const parentTitle = BlinkSearch.normalize(selectedFamily.split(' · ').at(-1));
+    const key = JSON.stringify([family.value, referenceFamily, catalog.value, catalogueScope?.slug, catalogueScope?.campaign]);
+    if (key === subfamilyParent) return;
+    subfamilyParent = key;
     subfamilyOptions.clear();
     subfamily.replaceChildren(new Option('Todas as subfamílias', ''));
     subfamilyLabel.hidden = true;
-    if (!family.value && !referenceFamily) return;
+    if (catalogueScope?.campaign || (catalogueName && !selectedCatalogue)) return;
+    if (!family.value && !referenceFamily && !selectedCatalogue) return;
 
-    function add(group, key, label, ref) {
-      const value = group + ':' + key;
-      if (!subfamilyOptions.has(value)) subfamilyOptions.set(value, { label, refs: new Set() });
-      subfamilyOptions.get(value).refs.add(ref);
-    }
-    for (const [ref] of PRODUCTS) {
-      const code = QuickSearch.referenceFamilyCode(ref);
-      if (referenceFamily && code !== referenceFamily) continue;
-      if (!QuickSearch.matchesFilters(FAMILY_DATA.products[ref], { family: family.value })) continue;
-      if (code && !referenceFamily) {
-        const name = window.QUICK_DATA.referenceFamilyNames[code]?.[0];
-        add('code', code, name ? code + ' · ' + name : code, ref);
+    const target = selectedCatalogue || familyCatalogue;
+    for (const [slug, name] of catalogueSources.names) {
+      if (target && slug !== target) continue;
+      const group = make('optgroup');
+      group.label = name;
+      for (const [index, [heading, title, references]] of subfamilySources[slug].entries()) {
+        if (familyCatalogue && BlinkSearch.normalize(heading) !== parentTitle) continue;
+        const refs = references.filter(ref => subfamilyProducts.has(ref)
+          && (!referenceFamily || QuickSearch.referenceFamilyCode(ref) === referenceFamily)
+          && QuickSearch.matchesFilters(FAMILY_DATA.products[ref], { family: family.value, catalog: catalog.value }));
+        if (!refs.length) continue;
+        const value = slug + ':' + index;
+        subfamilyOptions.set(value, new Set(refs));
+        group.append(new Option(title + ' (' + refs.length + ')', value));
       }
-      for (const section of sections(ref)) {
-        add('section', BlinkSearch.normalize(section), section, ref);
-      }
-    }
-
-    for (const [group, label] of [['code', 'Códigos de referência'], ['section', 'Secções dos catálogos']]) {
-      const options = [...subfamilyOptions].filter(([value]) => value.startsWith(group + ':'));
-      if (!options.length) continue;
-      options.sort(([, a], [, b]) => a.label.localeCompare(b.label, 'pt', { numeric: true }));
-      const list = make('optgroup');
-      list.label = label;
-      for (const [value, { label: name, refs }] of options) {
-        list.append(new Option(name + ' (' + refs.size + ')', value));
-      }
-      subfamily.append(list);
+      if (group.children.length) subfamily.append(group);
     }
     subfamilyLabel.hidden = !subfamilyOptions.size;
   }
@@ -1186,7 +1191,7 @@
     const leafletUrl = leafletUrls[activeCampaign()];
     leaflet.hidden = !leafletUrl;
     if (leafletUrl) leaflet.href = leafletUrl;
-    const filtered = Boolean(activeCampaign() || referenceFamily || family.value || catalog.value);
+    const filtered = Boolean(activeCampaign() || referenceFamily || family.value || subfamily.value || catalog.value);
     const results = found
       ? QuickSearch.sortByPrice(QuickSearch.applyFacets(found.results, selected, described), sort.value, displayedPrice) : [];
 
@@ -1265,7 +1270,7 @@
       return QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], { catalog: id });
     } : undefined;
     const filters = { family: family.value, catalog: catalog.value };
-    const subfamilyRefs = subfamilyOptions.get(subfamily.value)?.refs;
+    const subfamilyRefs = subfamilyOptions.get(subfamily.value);
     const accept = campaign || (inCatalogue && text) || referenceFamily || filters.family || filters.catalog || subfamilyRefs
       ? product => (!inCatalogue || inCatalogue(product))
         && (!referenceFamily || QuickSearch.referenceFamilyCode(product[0]) === referenceFamily)
@@ -1323,7 +1328,7 @@
     if (!search) render();
     // The page frame switches between the catalogue covers and the results.
     const active = Boolean(catalogueContext?.campaign || input.value.trim()
-      || referenceFamily || family.value || catalog.value);
+      || referenceFamily || family.value || subfamily.value || catalog.value);
     document.dispatchEvent(new CustomEvent('rq-change', { detail: { active } }));
   }
 

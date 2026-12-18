@@ -208,6 +208,29 @@ assert(washers >= 0 && Object.values(sections.refs).some(ids => ids.includes(was
   'Secções dos catálogos em falta');
 brands.sections = sections;
 
+// Preserve catalogue identity, printed titles and the parent heading for the filter.
+brands.catalogueSubfamilies = Object.fromEntries(catalogues.map(({ slug, meta, pages }) => {
+  const toc = meta.toc || [];
+  const byPage = new Map(pages.filter(page => page.reference_method !== 'rejected_misattribution')
+    .map(page => [page.page, page.references || []]));
+  const entries = toc.flatMap((entry, index) => {
+    if (entry.level < 2) return [];
+    const parent = toc.slice(0, index).findLast(other => other.level < entry.level);
+    if (!parent || !entry.title?.trim()) return [];
+    const previous = toc.slice(0, index).findLast(other => other.level <= entry.level);
+    const next = toc.slice(index + 1).find(other => other.level <= entry.level);
+    // A boundary page shared by sibling headings cannot identify either one's references.
+    const start = entry.page + Number(previous?.level === entry.level && previous.page === entry.page);
+    const end = next?.page ?? meta.page_count + 1;
+    const refs = new Set();
+    for (let page = start; page < end; page++) {
+      for (const ref of byPage.get(page) || []) refs.add(ref);
+    }
+    return refs.size ? [[parent.title, entry.title, [...refs]]] : [];
+  });
+  return [slug, entries];
+}));
+
 // Values transcribed from catalogue tables, by reference.
 function catalogueTables() {
   const file = JSON.parse(read(path.join(references, 'tabelas-anilhas.json')));
