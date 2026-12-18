@@ -70,6 +70,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 #catalogs .panel>:not(img,b,button){display:block;margin:4px 0 0;color:var(--slate);font-size:13px}
 #cats>#catalogs+p.muted,main>.catalog-summary{display:none}
 .sx-back{display:inline-flex;align-items:center;gap:6px;margin-bottom:8px;padding:0 16px 0 8px;border-radius:999px;font-weight:600}
+.rq-bar .sx-catalogue-back{margin-top:8px;border-radius:999px}
 #cats.sx-reading>:is(.sx-title,#catalogs,.muted){display:none}
 #cats:not(.sx-reading)>#catalog-library{display:none}
 #catalog-library.panel{margin:0;padding:0;border:0}

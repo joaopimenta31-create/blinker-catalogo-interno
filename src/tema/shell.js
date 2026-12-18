@@ -199,9 +199,9 @@
   const assortmentPromotion = document.getElementById('sx-sortidos-promotion');
   if (assortmentPromotion) grid.prepend(assortmentPromotion.content);
   grid.before(make('h1', 'sx-title', 'Catálogos'));
-  const back = control('sx-back');
+  const back = control('sx-back sx-catalogue-back');
   back.append(icon('back'), make('span', '', 'Todos os catálogos'));
-  library.prepend(back);
+  back.hidden = true;
   // Keep catalogue controls below the search bar and thumbnails after the page.
   const fields = [...library.querySelectorAll(':scope>.catalog-search-fields,:scope>.catalog-filters')];
   const page = document.getElementById('catalog-reader');
@@ -211,7 +211,7 @@
     folded.append(make('summary', '', 'Secções e pesquisa no catálogo'), ...fields);
     const original = document.getElementById('catalog-original');
     if (original) folded.append(original);
-    back.after(folded);
+    library.prepend(folded);
     thumbs.before(page);
   }
   document.getElementById('catalog-results')?.classList.add('sx-sr');
@@ -374,8 +374,9 @@
 
   function sync() {
     cats.classList.toggle('sx-reading', reading);
-    if (reading) library.style.scrollMarginTop = `${bar.offsetHeight + 12}px`;
     const onCatalogs = !cats.classList.contains('hide');
+    back.hidden = !(onCatalogs && reading);
+    if (!back.hidden) library.style.scrollMarginTop = `${bar.offsetHeight + 12}px`;
     const onAlphabetical = !alphabetical.hidden;
     const elsewhere = !onCatalogs && !onAlphabetical && prod.classList.contains('hide');
     area.hidden = prod.classList.contains('hide');
@@ -476,6 +477,8 @@
       home();
     };
     back.onclick = goHome;
+    // The search runtime has inserted the catalogue scope below the form.
+    form.after(back);
     // A query or a filter shows the results; emptying both returns to the covers.
     document.addEventListener('rq-change', event => {
       if (event.detail.active) show('prod');
