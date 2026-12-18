@@ -1484,6 +1484,7 @@
     else restart();
   };
   function updateScope() {
+    bar.classList.toggle('rq-campaign', Boolean(catalogueContext?.campaign));
     catalog.closest('label').hidden = Boolean(catalogueScope);
     scopeLabel.textContent = catalogueScope ? 'A pesquisar em ' + catalogueScope.name : '';
     if (catalogueScope) input.setAttribute('aria-describedby', scopeLabel.id);
