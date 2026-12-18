@@ -231,6 +231,7 @@
     hint.id = 'catalog-gesture-hint';
     imageLink.setAttribute('aria-describedby', hint.id);
     imageLink.before(hint);
+    enableLandscapeReader(reader, imageLink);
 
     let start;
     imageLink.addEventListener('touchstart', event => {
@@ -266,6 +267,65 @@
       event.preventDefault();
       (event.key === 'ArrowLeft' ? previous : next).click();
     });
+  }
+
+  function enableLandscapeReader(reader, imageLink) {
+    const landscape = window.matchMedia('(orientation: landscape) and (pointer: coarse) and (max-height: 600px)');
+    const dialog = make('dialog', 'sx-landscape-reader');
+    dialog.setAttribute('aria-label', 'Catálogo em ecrã total');
+    const exit = control('sx-landscape-exit', '×');
+    exit.setAttribute('aria-label', 'Sair do ecrã total');
+    dialog.append(exit);
+    document.body.append(dialog);
+
+    const slot = make('div', '');
+    slot.hidden = true;
+    imageLink.before(slot);
+    let dismissed = false;
+    const productModal = document.getElementById('modal');
+
+    function leave() {
+      if (!dialog.open) return;
+      dialog.close();
+      slot.after(imageLink);
+      slot.hidden = true;
+    }
+
+    function syncLandscape() {
+      const readingCatalogue = cats.classList.contains('sx-reading') &&
+        !cats.classList.contains('hide') && !reader.hidden && imageLink.getAttribute('href');
+      if (!landscape.matches || !readingCatalogue) {
+        dismissed = false;
+        leave();
+      } else if (!dialog.open && !dismissed &&
+          !document.querySelector('dialog[open]') && !productModal?.querySelector('.dialog')?.getClientRects().length) {
+        slot.style.height = imageLink.offsetHeight + 'px';
+        slot.hidden = false;
+        dialog.prepend(imageLink);
+        dialog.showModal();
+        imageLink.focus({ preventScroll: true });
+      }
+    }
+
+    function dismiss(event) {
+      event.preventDefault();
+      dismissed = true;
+      leave();
+      imageLink.focus({ preventScroll: true });
+    }
+
+    exit.addEventListener('click', dismiss);
+    dialog.addEventListener('cancel', dismiss);
+    document.addEventListener('close', syncLandscape, true);
+    landscape.addEventListener('change', syncLandscape);
+    const observer = new MutationObserver(syncLandscape);
+    observer.observe(cats, { attributes: true, attributeFilter: ['class'] });
+    observer.observe(reader, { attributes: true, attributeFilter: ['hidden'] });
+    observer.observe(imageLink, { attributes: true, attributeFilter: ['href'] });
+    if (productModal) observer.observe(productModal, {
+      childList: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'],
+    });
+    syncLandscape();
   }
 
   function enablePageTurns(reader, imageLink) {
