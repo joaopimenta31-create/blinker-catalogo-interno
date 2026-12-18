@@ -43,13 +43,14 @@ const logo = `<span class="brand-logo">
   </svg>
   <img src="assets/blinker-header-logo.jpg" width="915" height="346" alt="">
 </span>`;
-let themed = html.replace(wordmark, '$1' + logo + '$2');
+let themed = html.replace(wordmark, '$1' + logo + '$2')
+  .replace(/(<meta name="viewport" content="[^"]+)"/, '$1,viewport-fit=cover"');
 const grid = /<div\b[^>]*\bid="catalogs"[^>]*>/;
 assert(grid.test(themed), 'Grelha de catálogos em falta');
 const promotionDir = path.join(output, 'assets', 'promocoes');
 const privateLeaflets = process.env.BLINKER_PDF_SIGNER_URL && process.env.BLINKER_PDF_SIGNER_KEY;
-function promotionLeaflet(campaign, attribute = 'data-leaflet') {
-  return ` ${attribute}="/api/private-catalogue-pdf?document=${campaign}"`;
+function promotionLeaflet(campaign) {
+  return ` data-leaflet="/api/private-catalogue-pdf?document=${campaign}"`;
 }
 
 if (privateLeaflets && process.env.BLINKER_TOOLS_PROMOTION_2026_12_PRICES) {
@@ -83,14 +84,12 @@ if (privateLeaflets && process.env.BLINKER_VOLUME_PROMOTION_PRICES) {
 </template>${match}`);
 }
 if (privateLeaflets && process.env.BLINKER_SORTIDOS_PROMOTION_PRICES) {
-  const assortmentLeaflet = promotionLeaflet('sortidos', 'href');
   const file = 'sortidos-em-promocao.webp';
   assert(fs.existsSync(path.join(promotionDir, file)), 'Banner dos sortidos em promoção em falta');
   themed = themed.replace(grid, match => `<template id="sx-sortidos-promotion"${promotionLeaflet('sortidos')}>
-  <a class="catalog-card-button"${assortmentLeaflet} target="_blank" rel="noopener noreferrer"
-     aria-label="Sortidos em promoção — abrir PDF">
+  <button class="catalog-card-button" type="button">
     <img src="/assets/promocoes/${file}" width="1200" height="500" alt="Sortidos em promoção">
-  </a>
+  </button>
 </template>${match}`);
 }
 const prepareStartup = require('./startup-build.cjs');

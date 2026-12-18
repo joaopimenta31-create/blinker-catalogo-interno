@@ -192,6 +192,7 @@
   const promotionBanners = new Map();
   let activePromotion;
   for (const [campaign, name] of [
+    ['sortidos', 'Sortidos em promoção'],
     ['volume', 'Promoções de Volume'],
     ['tools', 'Promoções de ferramentas'],
     ['monthly', 'Promoções de dezembro'],
@@ -206,8 +207,6 @@
     });
     grid.prepend(promotion.content);
   }
-  const assortmentPromotion = document.getElementById('sx-sortidos-promotion');
-  if (assortmentPromotion) grid.prepend(assortmentPromotion.content);
   grid.before(make('h1', 'sx-title', 'Catálogos'));
   const back = control('sx-back');
   back.append(icon('back'), make('span', '', 'Todos os catálogos'));
@@ -245,28 +244,7 @@
     imageLink.before(hint);
     enableLandscapeReader(reader, imageLink);
 
-    let start;
-    imageLink.addEventListener('touchstart', event => {
-      start = event.touches.length === 1 && (window.visualViewport?.scale ?? 1) <= 1.05
-        ? event.touches[0] : null;
-    }, { passive: true });
-    imageLink.addEventListener('touchmove', event => {
-      if (event.touches.length !== 1) start = null;
-    }, { passive: true });
-    imageLink.addEventListener('touchcancel', () => { start = null; });
-    imageLink.addEventListener('touchend', event => {
-      const origin = start;
-      start = null;
-      if (!origin || event.touches.length || (window.visualViewport?.scale ?? 1) > 1.05) return;
-      const end = [...event.changedTouches].find(touch => touch.identifier === origin.identifier);
-      if (!end) return;
-      const horizontal = end.clientX - origin.clientX;
-      const vertical = end.clientY - origin.clientY;
-      if (Math.abs(horizontal) < 45 || Math.abs(horizontal) <= Math.abs(vertical) * 1.4) return;
-
-      event.preventDefault();
-      (horizontal < 0 ? next : previous).click();
-    }, { passive: false });
+    addPageSwipe(imageLink, direction => (direction > 0 ? next : previous).click());
     imageLink.addEventListener('click', event => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (!window.openBlinkerImage || !imageLink.getAttribute('href')) return;
@@ -281,8 +259,33 @@
     });
   }
 
+  function addPageSwipe(surface, turnPage) {
+    let start;
+    surface.addEventListener('touchstart', event => {
+      start = event.touches.length === 1 && (window.visualViewport?.scale ?? 1) <= 1.05
+        ? event.touches[0] : null;
+    }, { passive: true });
+    surface.addEventListener('touchmove', event => {
+      if (event.touches.length !== 1) start = null;
+    }, { passive: true });
+    surface.addEventListener('touchcancel', () => { start = null; });
+    surface.addEventListener('touchend', event => {
+      const origin = start;
+      start = null;
+      if (!origin || event.touches.length || (window.visualViewport?.scale ?? 1) > 1.05) return;
+      const end = [...event.changedTouches].find(touch => touch.identifier === origin.identifier);
+      if (!end) return;
+      const horizontal = end.clientX - origin.clientX;
+      const vertical = end.clientY - origin.clientY;
+      if (Math.abs(horizontal) < 45 || Math.abs(horizontal) <= Math.abs(vertical) * 1.4) return;
+      event.preventDefault();
+      turnPage(horizontal < 0 ? 1 : -1);
+    }, { passive: false });
+  }
+
   function enableLandscapeReader(reader, imageLink) {
-    const landscape = window.matchMedia('(orientation: landscape) and (pointer: coarse) and (max-height: 600px)');
+    const landscape = window.matchMedia('(orientation: landscape) and (max-height: 600px)');
+    const touch = window.matchMedia('(any-pointer: coarse)');
     const dialog = make('dialog', 'sx-landscape-reader');
     dialog.setAttribute('aria-label', 'Catálogo em ecrã total');
     const exit = control('sx-landscape-exit', '×');
@@ -290,48 +293,134 @@
     dialog.append(exit);
     document.body.append(dialog);
 
+    const leaflet = make('div', 'sx-landscape-leaflet');
+    leaflet.hidden = true;
+    const picture = make('img');
+    const message = make('p');
+    message.setAttribute('role', 'status');
+    const controls = make('div', 'sx-leaflet-controls');
+    const previous = control('', '‹');
+    previous.setAttribute('aria-label', 'Página anterior');
+    const next = control('', '›');
+    next.setAttribute('aria-label', 'Página seguinte');
+    const pdf = make('a', 'action', 'PDF');
+    pdf.target = '_blank';
+    pdf.rel = 'noopener noreferrer';
+    controls.append(previous, pdf, next);
+    leaflet.append(picture, message, controls);
+    dialog.prepend(leaflet);
+
     const slot = make('div', '');
     slot.hidden = true;
     imageLink.before(slot);
-    let dismissed = false;
+    const select = document.getElementById('catalog-select');
     const productModal = document.getElementById('modal');
+    let active, dismissed, leafletPage = 1, request, imageUrl;
+
+    function clearLeaflet() {
+      request?.abort();
+      picture.removeAttribute('src');
+      if (imageUrl) URL.revokeObjectURL(imageUrl);
+      imageUrl = undefined;
+    }
+
+    async function showLeaflet(number) {
+      const { source, name } = active;
+      if (number < 1 || number > source.pages) return;
+      leafletPage = number;
+      clearLeaflet();
+      request = new AbortController();
+      const { signal } = request;
+      picture.hidden = true;
+      picture.alt = name + ' · página ' + number + ' de ' + source.pages;
+      message.textContent = 'A carregar a página ' + number + '…';
+      previous.disabled = number === 1;
+      next.disabled = number === source.pages;
+      pdf.href = source.url + '&page=' + number;
+      try {
+        const blob = await window.BlinkerRenderLeaflet(source, number, signal);
+        if (signal.aborted) return;
+        imageUrl = URL.createObjectURL(blob);
+        picture.src = imageUrl;
+        await picture.decode();
+        if (signal.aborted) return;
+        picture.hidden = false;
+        message.textContent = '';
+      } catch {
+        if (!signal.aborted) message.textContent = 'Não foi possível carregar a página. Podes abrir o PDF.';
+      }
+    }
+    previous.onclick = () => showLeaflet(leafletPage - 1);
+    next.onclick = () => showLeaflet(leafletPage + 1);
+    dialog.addEventListener('keydown', event => {
+      if (!active?.source || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      showLeaflet(leafletPage + (event.key === 'ArrowLeft' ? -1 : 1));
+    });
+    addPageSwipe(leaflet, direction => showLeaflet(leafletPage + direction));
 
     function leave() {
       if (!dialog.open) return;
       dialog.close();
-      slot.after(imageLink);
-      slot.hidden = true;
+      if (active.source) {
+        clearLeaflet();
+        leaflet.hidden = true;
+      } else {
+        slot.after(imageLink);
+        slot.hidden = true;
+      }
+      active = undefined;
     }
 
     function syncLandscape() {
       const readingCatalogue = cats.classList.contains('sx-reading') &&
         !cats.classList.contains('hide') && !reader.hidden && imageLink.getAttribute('href');
-      if (!landscape.matches || !readingCatalogue) {
-        dismissed = false;
+      const source = !prod.classList.contains('hide') && window.QUICK_DATA?.promotionLeaflets?.[activePromotion];
+      const id = source ? activePromotion : readingCatalogue ? select.value : undefined;
+      if (!landscape.matches || !(touch.matches || navigator.maxTouchPoints > 0) || !id) {
+        if (!landscape.matches || (!id && !cats.classList.contains('sx-reading'))) dismissed = undefined;
         leave();
-      } else if (!dialog.open && !dismissed &&
-          !document.querySelector('dialog[open]') && !productModal?.querySelector('.dialog')?.getClientRects().length) {
+        return;
+      }
+      if (active?.id === id) return;
+      leave();
+      if (dismissed === id) return;
+      dismissed = undefined;
+      if (document.querySelector('dialog[open]') || productModal?.querySelector('.dialog')?.getClientRects().length) return;
+      const name = source ? promotionBanners.get(id).name : undefined;
+      const number = dialog.dataset.leaflet === id ? leafletPage : 1;
+      active = { id, source, name };
+      if (source) {
+        dialog.dataset.leaflet = id;
+        leaflet.hidden = false;
+        showLeaflet(number);
+      } else {
         slot.style.height = imageLink.offsetHeight + 'px';
         slot.hidden = false;
         dialog.prepend(imageLink);
-        dialog.showModal();
-        imageLink.focus({ preventScroll: true });
       }
+      dialog.showModal();
+      (source ? exit : imageLink).focus({ preventScroll: true });
     }
 
     function dismiss(event) {
       event.preventDefault();
-      dismissed = true;
+      const focus = active.source ? promotionBack : imageLink;
+      dismissed = active.id;
       leave();
-      imageLink.focus({ preventScroll: true });
+      focus.focus({ preventScroll: true });
     }
 
     exit.addEventListener('click', dismiss);
     dialog.addEventListener('cancel', dismiss);
     document.addEventListener('close', syncLandscape, true);
     landscape.addEventListener('change', syncLandscape);
+    touch.addEventListener('change', syncLandscape);
+    document.addEventListener('rq-change', syncLandscape);
     const observer = new MutationObserver(syncLandscape);
     observer.observe(cats, { attributes: true, attributeFilter: ['class'] });
+    observer.observe(prod, { attributes: true, attributeFilter: ['class'] });
     observer.observe(reader, { attributes: true, attributeFilter: ['hidden'] });
     observer.observe(imageLink, { attributes: true, attributeFilter: ['href'] });
     if (productModal) observer.observe(productModal, {

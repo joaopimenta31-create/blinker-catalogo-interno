@@ -547,6 +547,10 @@
     }
   }
   window.openBlinkerImage = openImage;
+  window.BlinkerRenderLeaflet = async (source, number, signal) => {
+    const { renderPage } = await import(PDF_IMAGE_URL);
+    return renderPage(null, source, number, signal);
+  };
 
   function pageImage(ref) {
     const media = CATALOG_MEDIA[ref];
