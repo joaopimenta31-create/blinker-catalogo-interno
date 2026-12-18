@@ -13,6 +13,92 @@ window.BlinkerProductExplanation = (() => {
     return control;
   }
 
+  let stopAudio;
+
+  function addAudioControl(panel, explanation) {
+    const listen = element('button', 'product-ai-button', 'Ouvir descrição');
+    listen.type = 'button';
+    const feedback = element('p', '', '');
+    feedback.setAttribute('role', 'status');
+    feedback.hidden = true;
+    panel.append(listen, feedback);
+
+    let stopListening;
+    listen.onclick = () => {
+      const speak = window.speechSynthesis;
+      if (!speak || typeof window.SpeechSynthesisUtterance !== 'function') {
+        feedback.hidden = false;
+        feedback.textContent = 'A leitura em voz alta está indisponível neste navegador.';
+        return;
+      }
+
+      if (stopListening) {
+        stopListening();
+        return;
+      }
+
+      stopAudio?.();
+      feedback.hidden = true;
+      feedback.textContent = '';
+      const voices = speak.getVoices().filter(voice => voice.lang.toLowerCase() === 'pt-pt');
+      const voice = voices.find(voice => voice.localService) || voices[0];
+      // Short utterances avoid playback limits on some speech engines.
+      const chunks = explanation.replace(/\s+/gu, ' ').match(/.{1,160}(?: |$)|\S+/gu);
+      const utterances = chunks.map(chunk => {
+        const utterance = new SpeechSynthesisUtterance(chunk.trim());
+        utterance.lang = 'pt-PT';
+        if (voice) utterance.voice = voice;
+        return utterance;
+      });
+
+      const observer = new MutationObserver(() => {
+        if (!panel.isConnected || !panel.getClientRects().length) stop();
+      });
+      utterances.at(-1).onend = finish;
+      for (const utterance of utterances) utterance.onerror = showError;
+
+      stopListening = stopAudio = stop;
+      listen.textContent = 'Parar leitura';
+      observer.observe(panel.closest('#modal, dialog') || panel.parentElement, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['class', 'style', 'hidden', 'open'],
+      });
+      window.addEventListener('pagehide', stop);
+      try {
+        for (const utterance of utterances) {
+          if (stopAudio !== stop) break;
+          speak.speak(utterance);
+        }
+      } catch {
+        showError();
+      }
+
+      function finish() {
+        if (stopAudio !== stop) return;
+        stopAudio = undefined;
+        stopListening = undefined;
+        observer.disconnect();
+        window.removeEventListener('pagehide', stop);
+        listen.textContent = 'Ouvir descrição';
+      }
+
+      function stop() {
+        if (stopAudio !== stop) return;
+        finish();
+        speak.cancel();
+      }
+
+      function showError() {
+        if (stopAudio !== stop) return;
+        stop();
+        feedback.hidden = false;
+        feedback.textContent = 'Não foi possível reproduzir a descrição. Toca novamente para tentar.';
+      }
+    };
+  }
+
   function attach(heading, [ref, title], preferredPage) {
     const action = button(ref);
     const line = element('div', 'product-ai-reference', '');
@@ -55,9 +141,10 @@ window.BlinkerProductExplanation = (() => {
         });
         if (!response.ok) throw new Error('Explicação indisponível');
         const { explanation } = await response.json();
-        if (!explanation) throw new Error('Explicação vazia');
+        if (typeof explanation !== 'string' || !explanation.trim()) throw new Error('Explicação vazia');
         status.textContent = explanation;
         panel.append(element('p', 'product-ai-source', 'Fonte · ' + (source || 'Designação do artigo')));
+        addAudioControl(panel, explanation.trim());
         complete = true;
       } catch {
         status.textContent = 'A explicação está temporariamente indisponível. Toca novamente em IA para tentar.';
