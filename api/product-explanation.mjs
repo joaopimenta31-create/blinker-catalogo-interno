@@ -14,10 +14,10 @@ async function readExplanation(request, text) {
 
   try {
     const gateway = createGateway({ apiKey: apiKey || oidcToken });
-    const result = await gateway.speechModel('openai/tts-1').doGenerate({
+    const result = await gateway.speechModel('elevenlabs/eleven-flash-v2.5').doGenerate({
       text: text.trim(),
-      voice: 'nova',
-      outputFormat: 'mp3',
+      voice: 'nJ5NFqyKb8kn9JBPmo6i', // Joana, Portuguese (Portugal)
+      language: 'pt',
       headers: apiKey ? undefined : { 'ai-gateway-auth-method': 'oidc' },
       abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(22000)]),
     });
