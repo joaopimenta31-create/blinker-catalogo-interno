@@ -222,6 +222,8 @@
     const imageLink = reader.querySelector('#catalog-zoom');
     if (!previous || !next || !imageLink) return;
 
+    enablePageTurns(reader, imageLink);
+
     // Use the reader's existing controls to keep the page, thumbnails and prices in sync.
     previous.hidden = next.hidden = true;
     reader.querySelector('#catalog-position')?.parentElement.classList.add('sx-sr');
@@ -264,6 +266,46 @@
       event.preventDefault();
       (event.key === 'ArrowLeft' ? previous : next).click();
     });
+  }
+
+  function enablePageTurns(reader, imageLink) {
+    const image = reader.querySelector('#catalog-image');
+    if (!image) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let requested, displayed, turn;
+
+    document.addEventListener('blinker-catalogue-prices', ({ detail }) => {
+      const { slug, number } = detail;
+      if (requested?.slug === slug && requested.number === number && requested.url === image.src) return;
+      turn?.remove();
+      requested = { slug, number, url: image.src };
+      pageLoaded();
+    });
+    image.addEventListener('load', pageLoaded);
+    image.addEventListener('error', () => { displayed = undefined; });
+
+    function pageLoaded() {
+      if (!requested || !image.complete || !image.naturalWidth || image.currentSrc !== requested.url) return;
+      const previous = displayed;
+      displayed = requested;
+      if (!previous || previous.slug !== displayed.slug || previous.number === displayed.number ||
+          previous.url === displayed.url || reducedMotion.matches || !image.getClientRects().length ||
+          (window.visualViewport?.scale ?? 1) > 1.05) return;
+
+      const layer = make('span', 'sx-page-turn');
+      layer.dataset.direction = displayed.number > previous.number ? 'forward' : 'backward';
+      layer.setAttribute('aria-hidden', 'true');
+      const leaf = make('span', 'sx-page-turn-leaf');
+      const paper = make('img');
+      paper.alt = '';
+      paper.src = previous.url;
+      leaf.append(paper);
+      layer.append(leaf);
+      turn = layer;
+      leaf.addEventListener('animationend', () => layer.remove(), { once: true });
+      leaf.addEventListener('animationcancel', () => layer.remove(), { once: true });
+      imageLink.append(layer);
+    }
   }
 
   let reading = location.hash === '#1hourtec';
