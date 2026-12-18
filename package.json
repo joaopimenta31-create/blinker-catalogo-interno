@@ -2,6 +2,7 @@
   "name": "blinker-catalogo-interno",
   "private": true,
   "dependencies": {
+    "@ai-sdk/gateway": "4.0.175",
     "pdfjs-dist": "6.5.438"
   }
 }

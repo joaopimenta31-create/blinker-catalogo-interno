@@ -1,7 +1,33 @@
+import { createGateway } from '@ai-sdk/gateway';
+
 const headers = { 'Cache-Control': 'private, no-store' };
 
 function reply(body, status = 200) {
   return Response.json(body, { status, headers });
+}
+
+async function readExplanation(request, text) {
+  if (typeof text !== 'string' || !text.trim() || text.length > 2400) return reply({}, 400);
+  const apiKey = process.env.AI_GATEWAY_API_KEY;
+  const oidcToken = request.headers.get('x-vercel-oidc-token') || process.env.VERCEL_OIDC_TOKEN;
+  if (!apiKey && !oidcToken) return reply({}, 503);
+
+  try {
+    const gateway = createGateway({ apiKey: apiKey || oidcToken });
+    const result = await gateway.speechModel('openai/tts-1').doGenerate({
+      text: text.trim(),
+      voice: 'nova',
+      outputFormat: 'mp3',
+      headers: apiKey ? undefined : { 'ai-gateway-auth-method': 'oidc' },
+      abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(22000)]),
+    });
+    const audio = typeof result.audio === 'string' ? Buffer.from(result.audio, 'base64') : result.audio;
+    if (!audio?.byteLength) return reply({}, 502);
+    return new Response(audio, { headers: { ...headers, 'Content-Type': 'audio/mpeg' } });
+  } catch (error) {
+    console.warn('Leitura IA indisponível:', error.name, error.statusCode);
+    return reply({}, 502);
+  }
 }
 
 // This endpoint inherits the catalogue's Vercel Authentication protection.
@@ -17,6 +43,8 @@ export async function POST(request) {
   } catch {
     return reply({}, 400);
   }
+  if (product?.mode === 'speech') return readExplanation(request, product.explanation);
+
   const { ref, description, text } = product || {};
   if (typeof ref !== 'string' || !/^[\w.\-/]{1,60}$/.test(ref) ||
       typeof description !== 'string' || description.length > 400 ||

@@ -23,15 +23,10 @@ window.BlinkerProductExplanation = (() => {
     feedback.hidden = true;
     panel.append(listen, feedback);
 
+    let recording;
     let stopListening;
-    listen.onclick = () => {
-      const speak = window.speechSynthesis;
-      if (!speak || typeof window.SpeechSynthesisUtterance !== 'function') {
-        feedback.hidden = false;
-        feedback.textContent = 'A leitura em voz alta está indisponível neste navegador.';
-        return;
-      }
 
+    listen.onclick = async () => {
       if (stopListening) {
         stopListening();
         return;
@@ -39,26 +34,16 @@ window.BlinkerProductExplanation = (() => {
 
       stopAudio?.();
       feedback.hidden = true;
-      feedback.textContent = '';
-      const voices = speak.getVoices().filter(voice => voice.lang.toLowerCase() === 'pt-pt');
-      const voice = voices.find(voice => voice.localService) || voices[0];
-      // Short utterances avoid playback limits on some speech engines.
-      const chunks = explanation.replace(/\s+/gu, ' ').match(/.{1,160}(?: |$)|\S+/gu);
-      const utterances = chunks.map(chunk => {
-        const utterance = new SpeechSynthesisUtterance(chunk.trim());
-        utterance.lang = 'pt-PT';
-        if (voice) utterance.voice = voice;
-        return utterance;
-      });
-
+      const request = new AbortController();
+      let audio;
+      let url;
+      let playbackTimer;
       const observer = new MutationObserver(() => {
         if (!panel.isConnected || !panel.getClientRects().length) stop();
       });
-      utterances.at(-1).onend = finish;
-      for (const utterance of utterances) utterance.onerror = showError;
 
       stopListening = stopAudio = stop;
-      listen.textContent = 'Parar leitura';
+      listen.textContent = recording ? 'A iniciar áudio…' : 'A preparar áudio…';
       observer.observe(panel.closest('#modal, dialog') || panel.parentElement, {
         subtree: true,
         childList: true,
@@ -67,34 +52,65 @@ window.BlinkerProductExplanation = (() => {
       });
       window.addEventListener('pagehide', stop);
       try {
-        for (const utterance of utterances) {
-          if (stopAudio !== stop) break;
-          speak.speak(utterance);
+        if (!recording) {
+          const response = await fetch('/api/product-explanation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode: 'speech', explanation }),
+            signal: AbortSignal.any([request.signal, AbortSignal.timeout(27000)]),
+          });
+          if (!response.ok || !response.headers.get('Content-Type')?.startsWith('audio/')) {
+            throw new Error('Áudio indisponível');
+          }
+          const blob = await response.blob();
+          if (!blob.size) throw new Error('Áudio vazio');
+          if (stopListening !== stop) return;
+          recording = blob;
         }
-      } catch {
-        showError();
-      }
 
-      function finish() {
-        if (stopAudio !== stop) return;
-        stopAudio = undefined;
-        stopListening = undefined;
-        observer.disconnect();
-        window.removeEventListener('pagehide', stop);
-        listen.textContent = 'Ouvir descrição';
+        listen.textContent = 'A iniciar áudio…';
+        url = URL.createObjectURL(recording);
+        audio = new Audio(url);
+        audio.onplaying = () => {
+          clearTimeout(playbackTimer);
+          listen.textContent = 'Parar leitura';
+        };
+        audio.onended = stop;
+        audio.onerror = () => showError();
+        playbackTimer = setTimeout(() => showError(), 8000);
+        await audio.play();
+      } catch (error) {
+        if (error.name === 'NotAllowedError' && recording) {
+          showError('Áudio pronto. Toca em «Ouvir descrição» para reproduzir.');
+        } else {
+          showError();
+        }
       }
 
       function stop() {
-        if (stopAudio !== stop) return;
-        finish();
-        speak.cancel();
+        if (stopListening !== stop) return;
+        stopAudio = undefined;
+        stopListening = undefined;
+        request.abort();
+        clearTimeout(playbackTimer);
+        observer.disconnect();
+        window.removeEventListener('pagehide', stop);
+        if (audio) {
+          audio.onplaying = audio.onended = audio.onerror = null;
+          audio.pause();
+          audio.removeAttribute('src');
+          audio.load();
+        }
+        if (url) URL.revokeObjectURL(url);
+        listen.textContent = 'Ouvir descrição';
       }
 
-      function showError() {
-        if (stopAudio !== stop) return;
+      function showError(message) {
+        if (stopListening !== stop) return;
         stop();
+        if (!message) recording = undefined;
         feedback.hidden = false;
-        feedback.textContent = 'Não foi possível reproduzir a descrição. Toca novamente para tentar.';
+        feedback.textContent = message || 'Não foi possível reproduzir a descrição. Toca novamente para tentar.';
       }
     };
   }
