@@ -124,6 +124,13 @@
   filters.hidden = true;
   filtersButton.setAttribute('aria-controls', filters.id);
   filters.append(oldFilters);
+  const subfamilyLabel = make('label', '', 'Subfamília');
+  const subfamily = make('select');
+  subfamily.id = 'subfamily';
+  subfamilyLabel.append(subfamily);
+  subfamilyLabel.hidden = true;
+  family.closest('label').after(subfamilyLabel);
+  selects.splice(1, 0, subfamily);
   const chips = make('div', 'rq-chips');
   chips.setAttribute('role', 'group');
   chips.setAttribute('aria-label', 'Refinar resultados');
@@ -1098,6 +1105,50 @@
   const quoted = words => words.map(word => '"' + word + '"').join(' e ');
   const activeSelects = () => selects.filter(field => field.value !== field.options[0].value);
 
+  let subfamilyParent;
+  const subfamilyOptions = new Map();
+
+  function refreshSubfamilies() {
+    const parent = family.value + ':' + (referenceFamily || '');
+    if (parent === subfamilyParent) return;
+    subfamilyParent = parent;
+    subfamilyOptions.clear();
+    subfamily.replaceChildren(new Option('Todas as subfamílias', ''));
+    subfamilyLabel.hidden = true;
+    if (!family.value && !referenceFamily) return;
+
+    function add(group, key, label, ref) {
+      const value = group + ':' + key;
+      if (!subfamilyOptions.has(value)) subfamilyOptions.set(value, { label, refs: new Set() });
+      subfamilyOptions.get(value).refs.add(ref);
+    }
+    for (const [ref] of PRODUCTS) {
+      const code = QuickSearch.referenceFamilyCode(ref);
+      if (referenceFamily && code !== referenceFamily) continue;
+      if (!QuickSearch.matchesFilters(FAMILY_DATA.products[ref], { family: family.value })) continue;
+      if (code && !referenceFamily) {
+        const name = window.QUICK_DATA.referenceFamilyNames[code]?.[0];
+        add('code', code, name ? code + ' · ' + name : code, ref);
+      }
+      for (const section of sections(ref)) {
+        add('section', BlinkSearch.normalize(section), section, ref);
+      }
+    }
+
+    for (const [group, label] of [['code', 'Códigos de referência'], ['section', 'Secções dos catálogos']]) {
+      const options = [...subfamilyOptions].filter(([value]) => value.startsWith(group + ':'));
+      if (!options.length) continue;
+      options.sort(([, a], [, b]) => a.label.localeCompare(b.label, 'pt', { numeric: true }));
+      const list = make('optgroup');
+      list.label = label;
+      for (const [value, { label: name, refs }] of options) {
+        list.append(new Option(name + ' (' + refs.size + ')', value));
+      }
+      subfamily.append(list);
+    }
+    subfamilyLabel.hidden = !subfamilyOptions.size;
+  }
+
   function setReferenceFamily(code) {
     referenceFamily = code;
     previous = submittedQuestion = activeAnswer = undefined;
@@ -1203,6 +1254,7 @@
 
   function run() {
     clearTimeout(timer);
+    refreshSubfamilies();
     const text = input.value.trim();
     clear.hidden = !input.value;
     const asking = !QuickSearch.promotionQuery(text) && CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
@@ -1213,13 +1265,15 @@
       return QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], { catalog: id });
     } : undefined;
     const filters = { family: family.value, catalog: catalog.value };
-    const accept = campaign || (inCatalogue && text) || referenceFamily || filters.family || filters.catalog
+    const subfamilyRefs = subfamilyOptions.get(subfamily.value)?.refs;
+    const accept = campaign || (inCatalogue && text) || referenceFamily || filters.family || filters.catalog || subfamilyRefs
       ? product => (!inCatalogue || inCatalogue(product))
         && (!referenceFamily || QuickSearch.referenceFamilyCode(product[0]) === referenceFamily)
+        && (!subfamilyRefs || subfamilyRefs.has(product[0]))
         && QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], filters)
       : undefined;
     if (submitted && search && text !== activeAnswer?.text) {
-      answerQuestion(text, referenceFamily ? accept : inCatalogue, slug);
+      answerQuestion(text, referenceFamily || subfamilyRefs ? accept : inCatalogue, slug);
     }
     const result = submitted && text === activeAnswer?.text ? activeAnswer : undefined;
     answerPanel.hidden = !result;
