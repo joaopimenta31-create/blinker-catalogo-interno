@@ -211,7 +211,7 @@
     folded.append(make('summary', '', 'Secções e pesquisa no catálogo'), ...fields);
     const original = document.getElementById('catalog-original');
     if (original) folded.append(original);
-    library.prepend(folded);
+    back.after(folded);
     thumbs.before(page);
   }
   document.getElementById('catalog-results')?.classList.add('sx-sr');
