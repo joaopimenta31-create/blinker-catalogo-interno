@@ -199,10 +199,9 @@
   const assortmentPromotion = document.getElementById('sx-sortidos-promotion');
   if (assortmentPromotion) grid.prepend(assortmentPromotion.content);
   grid.before(make('h1', 'sx-title', 'Catálogos'));
-  const back = control('sx-back sx-catalogue-back');
+  const back = control('sx-back');
   back.append(icon('back'), make('span', '', 'Todos os catálogos'));
-  back.hidden = true;
-  // Keep catalogue controls below the search bar and thumbnails after the page.
+  // Show the catalogue page first, with navigation available even when no page matches.
   const fields = [...library.querySelectorAll(':scope>.catalog-search-fields,:scope>.catalog-filters')];
   const page = document.getElementById('catalog-reader');
   const thumbs = document.getElementById('catalog-thumbs');
@@ -211,8 +210,9 @@
     folded.append(make('summary', '', 'Secções e pesquisa no catálogo'), ...fields);
     const original = document.getElementById('catalog-original');
     if (original) folded.append(original);
-    library.prepend(folded);
-    thumbs.before(page);
+    const controls = make('div', 'sx-catalogue-controls');
+    controls.append(back, folded);
+    thumbs.before(page, controls);
   }
   document.getElementById('catalog-results')?.classList.add('sx-sr');
   document.getElementById('thumb-position')?.classList.add('sx-sr');
@@ -375,8 +375,7 @@
   function sync() {
     cats.classList.toggle('sx-reading', reading);
     const onCatalogs = !cats.classList.contains('hide');
-    back.hidden = !(onCatalogs && reading);
-    if (!back.hidden) library.style.scrollMarginTop = `${bar.offsetHeight + 12}px`;
+    if (onCatalogs && reading) library.style.scrollMarginTop = `${bar.offsetHeight + 8}px`;
     const onAlphabetical = !alphabetical.hidden;
     const elsewhere = !onCatalogs && !onAlphabetical && prod.classList.contains('hide');
     area.hidden = prod.classList.contains('hide');
@@ -477,8 +476,6 @@
       home();
     };
     back.onclick = goHome;
-    // The search runtime has inserted the catalogue scope below the form.
-    form.after(back);
     // A query or a filter shows the results; emptying both returns to the covers.
     document.addEventListener('rq-change', event => {
       if (event.detail.active) show('prod');

@@ -139,14 +139,10 @@
   options.id = 'rq-options';
   options.setAttribute('role', 'group');
   options.hidden = true;
-  const scope = make('div', 'rq-scope');
-  scope.hidden = true;
-  const scopeLabel = make('span');
+  const scopeLabel = make('span', 'sx-sr');
   scopeLabel.id = 'rq-scope';
   scopeLabel.setAttribute('role', 'status');
-  const scopeButton = control('rq-scope-button');
-  scope.append(scopeLabel, scopeButton);
-  bar.append(form, scope, voiceStatus, filters, chips, options);
+  bar.append(form, scopeLabel, voiceStatus, filters, chips, options);
   const area = make('div', 'rq-area');
   const notice = make('p', 'rq-notice');
   notice.setAttribute('aria-live', 'polite');
@@ -1383,21 +1379,11 @@
     restart();
   };
   function updateScope() {
-    scope.hidden = !catalogueContext;
     catalog.closest('label').hidden = Boolean(catalogueScope);
-    scopeLabel.textContent = catalogueScope ? 'A pesquisar em ' + catalogueScope.name : 'A pesquisar em todos os produtos';
-    scopeButton.textContent = catalogueScope ? 'Pesquisar em todos os produtos' : 'Pesquisar neste catálogo';
-    if (catalogueContext) input.setAttribute('aria-describedby', scopeLabel.id);
+    scopeLabel.textContent = catalogueScope ? 'A pesquisar em ' + catalogueScope.name : '';
+    if (catalogueScope) input.setAttribute('aria-describedby', scopeLabel.id);
     else input.removeAttribute('aria-describedby');
   }
-  scopeButton.onclick = () => {
-    finishVoice('', true);
-    catalogueScope = catalogueScope ? undefined : catalogueContext;
-    catalog.selectedIndex = 0;
-    previous = activeAnswer = undefined;
-    updateScope();
-    restart();
-  };
   document.addEventListener('rq-catalogue', event => {
     if (!catalogueContext && !event.detail) return;
     catalogueContext = catalogueScope = event.detail;
