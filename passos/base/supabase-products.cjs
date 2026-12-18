@@ -67,10 +67,26 @@ async function build(output) {
       references.add(reference);
       return [reference,product.name,...details];
     });
-    updates.push([file,'PRODUCTS.push(...'+JSON.stringify(replacement)+');\n']);
+    updates.push([file, replacement]);
   }
-  await Promise.all(updates.map(([file,value])=>fs.writeFile(file,value)));
-  console.log('Pesquisa Supabase: '+references.size+' referências no índice; '+(products.size-references.size)+' referências adicionais na base.');
+  // Index products documented in Ofertas de Roupa even when the commercial tariff has no row for them.
+  const workwear = path.join(output, 'catalogs', 'ofertas-roupa');
+  const readJson = async file => JSON.parse(await fs.readFile(path.join(workwear, file), 'utf8'));
+  const { page_files } = await readJson('index.json');
+  const pages = (await Promise.all(page_files.map(readJson))).flat();
+  const workwearReferences = new Set(pages.flatMap(page =>
+    page.reference_method === 'rejected_misattribution' ? [] : page.references));
+  const additions = [];
+  for (const reference of workwearReferences) {
+    const product = products.get(reference);
+    if (!product || references.has(reference)) continue;
+    additions.push([reference, product.name, null, '', '']);
+    references.add(reference);
+  }
+  updates.at(-1)[1].push(...additions);
+  await Promise.all(updates.map(([file, entries]) =>
+    fs.writeFile(file, 'PRODUCTS.push(...' + JSON.stringify(entries) + ');\n')));
+  console.log('Pesquisa Supabase: '+references.size+' referências no índice; '+additions.length+' acrescentadas de Ofertas de Roupa.');
 }
 if (require.main === module) build(process.argv[2]).catch(error=>{
   console.error(error.message);
