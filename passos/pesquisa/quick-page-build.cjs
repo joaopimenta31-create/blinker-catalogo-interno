@@ -207,6 +207,8 @@ const washers = sections.titles.indexOf('Porcas e anilhas');
 assert(washers >= 0 && Object.values(sections.refs).some(ids => ids.includes(washers)),
   'Secções dos catálogos em falta');
 brands.sections = sections;
+brands.catalogueReadingHeadings = Object.fromEntries(catalogues.map(({ slug, meta }) =>
+  [slug, (meta.toc || []).map(({title, page}, index) => [title, page, index])]));
 
 // Preserve catalogue identity, printed titles and the parent heading for the filter.
 brands.catalogueSubfamilies = Object.fromEntries(catalogues.map(({ slug, meta, pages }) => {
@@ -226,7 +228,7 @@ brands.catalogueSubfamilies = Object.fromEntries(catalogues.map(({ slug, meta, p
     for (let page = start; page < end; page++) {
       for (const ref of byPage.get(page) || []) refs.add(ref);
     }
-    return refs.size ? [[parent.title, entry.title, [...refs]]] : [];
+    return refs.size ? [[parent.title, entry.title, [...refs], index, entry.page]] : [];
   });
   return [slug, entries];
 }));

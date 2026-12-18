@@ -62,19 +62,17 @@ function filter(){
 `);
   replace('function paint(){', `const thumbnailPageSize = 12;
 function thumbnailPages() {
-  return hasCatalogueQuery ? results : data.pages;
+  return hasCatalogueQuery || $('catalog-section').value || $('catalog-subsection').value
+    ? results : data.pages;
 }
 function selectedThumbnailGroup() {
   const index = thumbnailPages().indexOf(results[position]);
   return Math.floor(Math.max(0, index) / thumbnailPageSize);
 }
 function selectThumbnail(page) {
-  if (!results.includes(page)) {
-    $('catalog-section').value = '';
-    fillSubsections();
-    results = data.pages;
-  }
-  position = results.indexOf(page);
+  const index = results.indexOf(page);
+  if (index < 0) return;
+  position = index;
   paint();
   $('catalog-reader').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
@@ -96,6 +94,20 @@ function paint(){
   replace("(group+1)*12>=total", 'nextThumbnail >= pages.length');
   replace("total?'Miniaturas '+(group*12+1)+'–'+Math.min((group+1)*12,total)+' de '+total",
     "pages.length?'Miniaturas '+(firstThumbnail+1)+'–'+Math.min(nextThumbnail,pages.length)+' de '+pages.length");
+  replace('async function loadCatalog(){', 'async function loadCatalog(tocIndex){');
+  replace("fillSubsections();$('catalog-loading').hidden=true;", `if (Number.isInteger(tocIndex) && data.toc[tocIndex]) {
+  const section = data.toc.slice(0, tocIndex + 1).findLast(entry => entry.level === 1);
+  if (section) $('catalog-section').value = String(section.page);
+}
+fillSubsections();
+if (Number.isInteger(tocIndex) && data.toc[tocIndex]?.level > 1) {
+  $('catalog-subsection').value = String(tocIndex);
+}
+$('catalog-loading').hidden=true;`);
+  replace('filter()}catch(e)', 'filter();return request}catch(e)');
+  replace('window.openCatalogPage=async(slug,page)=>', 'window.openCatalogPage=async(slug,page,tocIndex)=>');
+  replace("await loadCatalog();if(!data||base!==", "const request=await loadCatalog(tocIndex);if(request!==requestId||!data||base!==");
+
   assert.equal(reader.split('Math.floor(position/12)').length, 4);
   return reader.replaceAll('Math.floor(position/12)', 'selectedThumbnailGroup()');
 }
@@ -132,6 +144,7 @@ function patchReader() {
   const brand = '<label>Marca<select aria-label="Marca do catálogo"><option>Blinker</option></select></label>';
   assert.equal(index.split(brand).length, 2, 'Seletor de marca do catálogo em falta');
   fs.writeFileSync(indexFile, index.replace(brand, '').replace(original, columns)
+    .replace('id="catalog-price-table" hidden><table>', 'id="catalog-price-table" hidden><table><caption class="catalog-page-products-title">Produtos desta página</caption>')
     .replace(/catalog\.js\?v=[a-f0-9]+/, 'catalog.js?v=' + digest(reader)));
 }
 

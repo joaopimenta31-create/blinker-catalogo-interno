@@ -8,7 +8,7 @@
   const selects = ['family', 'catalog', 'sort'].map(id => document.getElementById(id));
   const [family, catalog, sort] = selects;
   const hourtec = new Set(window.QUICK_DATA.hourtec);
-  let catalogueContext, catalogueScope, referenceFamily;
+  let catalogueContext, catalogueScope, referenceFamily, readingCatalogueFilter;
   const photos = typeof searchPhotos === 'undefined' ? {} : searchPhotos;
   const pageSize = 30;
   const euros = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
@@ -1117,17 +1117,21 @@
   catalogueByName.set(BlinkSearch.normalize('Indústria Alimentar I'), 'industria-alimentar');
   const subfamilyProducts = new Set(PRODUCTS.map(([ref]) => ref));
 
+  function selectedCatalogueSlug() {
+    const name = FAMILY_DATA.catalogs[catalog.value];
+    return (name ? catalogueByName.get(BlinkSearch.normalize(name)) : undefined) || catalogueScope?.slug;
+  }
+
   function refreshSubfamilies() {
     const catalogueName = FAMILY_DATA.catalogs[catalog.value];
-    const selectedCatalogue = catalogueScope?.slug || (catalogueName
-      ? catalogueByName.get(BlinkSearch.normalize(catalogueName))
-      : undefined);
+    const selectedCatalogue = selectedCatalogueSlug();
     const familyCatalogue = familyCatalogues[family.value.split('-')[0]];
     const selectedFamily = FAMILY_DATA.labels[family.value] || '';
     const parentTitle = BlinkSearch.normalize(selectedFamily.split(' · ').at(-1));
     const key = JSON.stringify([family.value, referenceFamily, catalog.value, catalogueScope?.slug, catalogueScope?.campaign]);
     if (key === subfamilyParent) return;
     subfamilyParent = key;
+    const previous = subfamily.value;
     subfamilyOptions.clear();
     subfamily.replaceChildren(new Option('Todas as subfamílias', ''));
     subfamilyLabel.hidden = true;
@@ -1139,19 +1143,49 @@
       if (target && slug !== target) continue;
       const group = make('optgroup');
       group.label = name;
-      for (const [index, [heading, title, references]] of subfamilySources[slug].entries()) {
+      for (const [index, [heading, title, references, tocIndex, page]] of subfamilySources[slug].entries()) {
         if (familyCatalogue && BlinkSearch.normalize(heading) !== parentTitle) continue;
         const refs = references.filter(ref => subfamilyProducts.has(ref)
           && (!referenceFamily || QuickSearch.referenceFamilyCode(ref) === referenceFamily)
           && QuickSearch.matchesFilters(FAMILY_DATA.products[ref], { family: family.value, catalog: catalog.value }));
         if (!refs.length) continue;
         const value = slug + ':' + index;
-        subfamilyOptions.set(value, new Set(refs));
+        subfamilyOptions.set(value, { slug, page, tocIndex, refs: new Set(refs) });
         group.append(new Option(title + ' (' + refs.length + ')', value));
       }
       if (group.children.length) subfamily.append(group);
     }
+    if (subfamilyOptions.has(previous)) subfamily.value = previous;
     subfamilyLabel.hidden = !subfamilyOptions.size;
+  }
+
+  function openSelectedCatalogueSection() {
+    refreshSubfamilies();
+    const sub = subfamilyOptions.get(subfamily.value);
+    if (sub) {
+      window.openCatalogPage(sub.slug, sub.page, undefined, { tocIndex: sub.tocIndex });
+      return;
+    }
+    const label = FAMILY_DATA.labels[family.value];
+    if (label && !catalogueScope?.campaign) {
+      const plain = text => BlinkSearch.normalize(text.replace(/^\d+\.\s*/, ''));
+      const wanted = plain(label.split(' · ').at(-1));
+      const target = selectedCatalogueSlug() || familyCatalogues[family.value.split('-')[0]];
+      for (const [slug, entries] of Object.entries(window.QUICK_DATA.catalogueReadingHeadings)) {
+        if (target && slug !== target) continue;
+        const heading = entries.find(([title]) => plain(title) === wanted);
+        if (!heading) continue;
+        const [, page, tocIndex] = heading;
+        window.openCatalogPage(slug, page, undefined, { tocIndex });
+        return;
+      }
+    }
+    if (readingCatalogueFilter && catalogueScope?.slug && !family.value && !subfamily.value) {
+      window.openCatalogPage(selectedCatalogueSlug(), 1, undefined, {});
+      return;
+    }
+    readingCatalogueFilter = false;
+    restart();
   }
 
   function setReferenceFamily(code) {
@@ -1221,7 +1255,8 @@
         const label = field.selectedOptions[0].textContent.replace(/ \(\d+\)$/, '');
         return chip(label + ' ✕', true, () => {
           field.selectedIndex = 0;
-          restart();
+          if (field === family || field === subfamily || field === catalog) openSelectedCatalogueSection();
+          else restart();
         });
       }),
       ...selected.map(choice => chip(choice.label + ' ✕', true,
@@ -1270,7 +1305,7 @@
       return QuickSearch.matchesFilters(FAMILY_DATA.products[product[0]], { catalog: id });
     } : undefined;
     const filters = { family: family.value, catalog: catalog.value };
-    const subfamilyRefs = subfamilyOptions.get(subfamily.value);
+    const subfamilyRefs = subfamilyOptions.get(subfamily.value)?.refs;
     const accept = campaign || (inCatalogue && text) || referenceFamily || filters.family || filters.catalog || subfamilyRefs
       ? product => (!inCatalogue || inCatalogue(product))
         && (!referenceFamily || QuickSearch.referenceFamilyCode(product[0]) === referenceFamily)
@@ -1328,7 +1363,7 @@
     if (!search) render();
     // The page frame switches between the catalogue covers and the results.
     const active = Boolean(catalogueContext?.campaign || input.value.trim()
-      || referenceFamily || family.value || subfamily.value || catalog.value);
+      || (!readingCatalogueFilter && (referenceFamily || family.value || subfamily.value || catalog.value)));
     document.dispatchEvent(new CustomEvent('rq-change', { detail: { active } }));
   }
 
@@ -1431,11 +1466,13 @@
   }
   filtersButton.onclick = () => showFilters(filters.hidden);
   // These replace the older handlers, which ran the older search.
-  for (const field of selects) field.onchange = restart;
+  for (const field of [family, subfamily, catalog]) field.onchange = openSelectedCatalogueSection;
+  sort.onchange = restart;
   document.getElementById('clear-filters').onclick = () => {
     if (referenceFamily) setReferenceFamily();
     for (const field of selects) field.selectedIndex = 0;
-    restart();
+    if (readingCatalogueFilter) openSelectedCatalogueSection();
+    else restart();
   };
   function updateScope() {
     catalog.closest('label').hidden = Boolean(catalogueScope);
@@ -1446,10 +1483,14 @@
   document.addEventListener('rq-catalogue', event => {
     if (!catalogueContext && !event.detail) return;
     catalogueContext = catalogueScope = event.detail;
+    readingCatalogueFilter = Boolean(event.detail?.preserveFilters);
     finishVoice('', true);
     input.value = '';
-    setReferenceFamily();
-    for (const field of selects) field.selectedIndex = 0;
+    previous = submittedQuestion = activeAnswer = undefined;
+    if (!readingCatalogueFilter) {
+      setReferenceFamily();
+      for (const field of selects) field.selectedIndex = 0;
+    }
     updateScope();
     restart();
   });
@@ -1509,6 +1550,7 @@
       finishVoice('', true);
       for (const field of selects) field.selectedIndex = 0;
       catalogueScope = undefined;
+      readingCatalogueFilter = false;
       updateScope();
       window.scrollTo(0, 0);
       lockFamily(code);

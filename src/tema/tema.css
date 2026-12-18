@@ -117,6 +117,7 @@ summary{min-height:44px;box-sizing:border-box}
 #family:focus,#catalog:focus{border-color:var(--burnt);box-shadow:none}
 #family:focus-visible,#catalog:focus-visible,#product-filters :is(select,button):focus-visible{border-color:var(--burnt);outline:2px solid var(--burnt);outline-offset:2px;box-shadow:none}
 #catalog-library th{background:var(--tint)}
+.catalog-page-products-title{padding:0 0 8px;text-align:left;font-weight:650}
 .catalog-readable-text{border-color:var(--line);background:var(--soft)}
 
 /* Product sheet. */

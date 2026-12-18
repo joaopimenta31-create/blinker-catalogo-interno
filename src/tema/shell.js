@@ -156,11 +156,11 @@
   const legacyCatalogueNames = {
     'limpa-para-brisas': 'Limpa-para-brisas',
   };
-  function setCatalogueScope(slug) {
+  function setCatalogueScope(slug, preserveFilters = false) {
     const name = catalogueNames.get(slug);
     const index = FAMILY_DATA.catalogs.indexOf(legacyCatalogueNames[slug] || name);
     document.dispatchEvent(new CustomEvent('rq-catalogue', {
-      detail: name ? { slug, name, id: index < 0 ? undefined : String(index) } : undefined,
+      detail: name ? { slug, name, id: index < 0 ? undefined : String(index), preserveFilters } : undefined,
     }));
   }
 
@@ -457,13 +457,13 @@
       sync();
     };
     const originalOpen = window.openCatalogPage;
-    window.openCatalogPage = (slug, page, reference) => {
+    window.openCatalogPage = (slug, page, reference, selection) => {
       const activeReference = reference || location.hash.match(/^#ficha\/([A-Za-z0-9_-]+)$/)?.[1];
       clearPromotion();
       reading = true;
-      closeFilters();
-      setCatalogueScope(slug);
-      const done = originalOpen(slug, page);
+      if (!selection) closeFilters();
+      setCatalogueScope(slug, Boolean(selection));
+      const done = originalOpen(slug, page, selection?.tocIndex);
       sync();
       return Promise.resolve(done).then(() => {
         window.BlinkerCataloguePrices?.selectReference(activeReference, slug, page);
