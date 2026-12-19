@@ -201,3 +201,25 @@ header{padding-block:4px}
 .sx-leaflet-controls :is(button,a){min-width:44px;margin:0;text-align:center}
 .sx-leaflet-controls button{font-size:22px;line-height:1}
 .sx-leaflet-controls button:disabled{opacity:.55}
+
+#catalogs .sx-ranking-banner {
+  position: relative;
+  display: grid;
+  align-items: center;
+  aspect-ratio: 12 / 5;
+  overflow: hidden;
+  color: #fff;
+  background: #141414;
+  text-align: left;
+}
+#catalogs .sx-ranking-banner img { position: absolute; inset: 0; object-fit: cover; }
+#catalogs .sx-ranking-banner img[hidden] { display: none; }
+#catalogs .sx-ranking-banner:hover { outline: 3px solid var(--orange); outline-offset: 2px; }
+.sx-ranking-label {
+  position: relative;
+  padding-left: 6%;
+  font-size: clamp(22px, 3.6vw, 36px);
+  font-weight: 800;
+  line-height: 1;
+}
+.sx-ranking-label strong { display: block; margin-top: .18em; color: #ff6900; }

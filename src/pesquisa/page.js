@@ -11,6 +11,8 @@
   let catalogueContext, catalogueScope, referenceFamily, readingCatalogueFilter;
   const photos = typeof searchPhotos === 'undefined' ? {} : searchPhotos;
   const pageSize = 30;
+  const quantities = new Intl.NumberFormat('pt-PT');
+  let salesRanking, salesSearch, loadingSales, salesLoadError;
   const euros = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
   const promotions = window.QUICK_DATA.promotions || {};
   const monthlyPromotions = window.QUICK_DATA.monthlyPromotions || {};
@@ -171,7 +173,37 @@
   leaflet.hidden = true;
   leaflet.target = '_blank';
   leaflet.rel = 'noopener noreferrer';
-  productResults.append(leaflet, notice, status, list, more);
+  const retrySales = control('rq-more', 'Tentar novamente');
+  retrySales.hidden = true;
+  retrySales.onclick = loadSalesRanking;
+  productResults.append(leaflet, notice, status, retrySales, list, more);
+
+  function loadSalesRanking() {
+    if (salesRanking || loadingSales) return;
+    loadingSales = true;
+    salesLoadError = false;
+    fetch('/api/top-vendas', { credentials: 'same-origin', cache: 'no-store' })
+      .then(async response => {
+        if (!response.ok) throw new Error('Ranking indisponível');
+        const { rows } = await response.json();
+        if (!Array.isArray(rows)) throw new Error('Ranking inválido');
+        const products = new Map(PRODUCTS.map(product => [String(product[0]), product]));
+        const ranking = new Map(rows.map(([position, ref, description, quantity]) => [
+          ref,
+          { position, quantity, description, product: products.get(ref) || [ref, description, null, '', ''] },
+        ]));
+        salesSearch = QuickSearch.createSearch(BlinkSearch, [...ranking.values()].map(entry => entry.product), window.QUICK_DATA);
+        salesRanking = ranking;
+      })
+      .catch(() => { salesLoadError = true; })
+      .finally(() => {
+        loadingSales = false;
+        if (!catalogueScope?.ranking) return;
+        run();
+        followProductLink();
+      });
+    if (catalogueScope?.ranking) run();
+  }
 
   const questionHint = make('p', 'rq-status', 'Carrega na lupa ou em Enter para ver a resposta.');
   questionHint.hidden = true;
@@ -884,7 +916,8 @@
     }
     const sparco = sparcoArticle(ref);
     const entry = cataloguePrices.entryFor(ref) || (sparco && [ref, sparco.title])
-      || (Object.hasOwn(catalogueSources.refs, ref) && [ref, ref]);
+      || (Object.hasOwn(catalogueSources.refs, ref) && [ref, ref])
+      || (catalogueScope?.ranking && salesRanking?.get(ref)?.product);
     if (entry) {
       activeProduct = ref;
       showCatalogueProduct(entry);
@@ -1016,6 +1049,11 @@
     const price = offer || make('div', 'rq-price', 'A consultar PVP por embalagem…');
     if (!offer) applyTariff(price, ref);
     const heading = make('div', 'rq-result-heading');
+    const rankedSale = catalogueScope?.ranking && salesRanking?.get(ref);
+    if (rankedSale) {
+      heading.append(make('span', 'rq-sale-position',
+        'Posição ' + quantities.format(rankedSale.position) + ' · Quantidade ' + quantities.format(rankedSale.quantity)));
+    }
     if (offer) {
       item.classList.add('rq-result-promotion');
       heading.append(make('span', 'rq-promotion-label', 'Em promoção'));
@@ -1222,6 +1260,10 @@
   }
 
   function openSelectedCatalogueSection() {
+    if (catalogueScope?.ranking) {
+      restart();
+      return;
+    }
     refreshSubfamilies();
     const sub = subfamilyOptions.get(subfamily.value);
     if (sub) {
@@ -1273,6 +1315,7 @@
   }
 
   function availableFamilyCode(text) {
+    if (catalogueScope?.ranking && salesRanking?.has(text)) return false;
     return !referenceFamily && /^\d{3}$/.test(text) && referenceFamilies().has(text);
   }
 
@@ -1296,7 +1339,9 @@
     const leafletUrl = leafletUrls[activeCampaign()];
     leaflet.hidden = !leafletUrl;
     if (leafletUrl) leaflet.href = leafletUrl;
-    const filtered = Boolean(activeCampaign() || referenceFamily || family.value || subfamily.value || catalog.value);
+    const inSalesRanking = Boolean(catalogueScope?.ranking);
+    const filtered = Boolean(inSalesRanking || activeCampaign() || referenceFamily || family.value || subfamily.value || catalog.value);
+    retrySales.hidden = !(inSalesRanking && salesLoadError);
     const results = found
       ? QuickSearch.sortByPrice(QuickSearch.applyFacets(found.results, selected, described), sort.value, displayedPrice) : [];
 
@@ -1312,7 +1357,9 @@
     notice.textContent = messages.join(' ');
     notice.hidden = !messages.length;
 
-    if (search) {
+    if (inSalesRanking && !salesRanking) {
+      status.textContent = salesLoadError ? 'Não foi possível carregar o ranking.' : 'A carregar o ranking…';
+    } else if (search || inSalesRanking) {
       status.textContent = !asked && !filtered ? 'Escreve o que procuras.'
         : !results.length ? 'Sem resultados.'
         : results.length === 1 ? '1 resultado' : results.length.toLocaleString('pt-PT') + ' resultados';
@@ -1368,7 +1415,8 @@
     refreshSubfamilies();
     const text = input.value.trim();
     clear.hidden = !input.value;
-    const asking = !QuickSearch.promotionQuery(text) && CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
+    const inSalesRanking = Boolean(catalogueScope?.ranking);
+    const asking = !inSalesRanking && !QuickSearch.promotionQuery(text) && CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
     const submitted = asking && text === submittedQuestion;
     const { slug, id, campaign } = catalogueScope || {};
     const inCatalogue = campaign ? product => Object.hasOwn(campaigns[campaign], product[0]) : slug ? product => {
@@ -1395,7 +1443,24 @@
     if (productResults.hidden) {
       options.hidden = true;
     }
-    if (productResults.hidden || !search) return;
+    if (productResults.hidden) return;
+    if (inSalesRanking) {
+      const blank = { results: [], ignored: [], corrected: [] };
+      const exactReference = text && salesRanking?.get(BlinkSearch.compactReference(text).toUpperCase());
+      if (!salesRanking) found = blank;
+      else if (exactReference) {
+        found = { ...blank, results: [exactReference.product].filter(product => !accept || accept(product)) };
+      } else if (text) {
+        found = salesSearch(text, accept);
+        found.results.sort((a, b) => salesRanking.get(String(a[0])).position - salesRanking.get(String(b[0])).position);
+      } else {
+        const products = [...salesRanking.values()].map(entry => entry.product);
+        found = { ...blank, results: accept ? products.filter(accept) : products };
+      }
+      render();
+      return;
+    }
+    if (!search) return;
     found = result
       ? { results: accept ? result.entries.filter(accept) : result.entries, ignored: [], corrected: [] }
       : searchProducts(text, accept);
@@ -1416,7 +1481,7 @@
   function submitSearch() {
     const text = input.value.trim();
     if (availableFamilyCode(text)) return lockFamily(text);
-    const asking = !QuickSearch.promotionQuery(text) && CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
+    const asking = !catalogueScope?.ranking && !QuickSearch.promotionQuery(text) && CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
     submittedQuestion = asking ? text : undefined;
     activeAnswer = undefined;
     showFilters(false);
@@ -1434,7 +1499,7 @@
     run();
     if (!search) render();
     // The page frame switches between the catalogue covers and the results.
-    const active = Boolean(catalogueContext?.campaign || input.value.trim()
+    const active = Boolean(catalogueContext?.campaign || catalogueContext?.ranking || input.value.trim()
       || (!readingCatalogueFilter && (referenceFamily || family.value || subfamily.value || catalog.value)));
     document.dispatchEvent(new CustomEvent('rq-change', { detail: { active } }));
   }
@@ -1571,6 +1636,7 @@
       for (const field of selects) field.selectedIndex = 0;
     }
     updateScope();
+    if (catalogueScope?.ranking) loadSalesRanking();
     restart();
   });
   more.onclick = () => {

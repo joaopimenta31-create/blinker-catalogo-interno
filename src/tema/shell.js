@@ -12,7 +12,7 @@
   const input = document.getElementById('rq-q');
   const startup = document.getElementById('sx-startup-status');
   const form = bar.querySelector('form');
-  let ready = false, pending, area, alphabetical, promotionBack;
+  let ready = false, pending, area, alphabetical, promotionBack, resultsTitle;
   function whenReady(action) {
     if (ready) return action();
     pending = action;
@@ -207,6 +207,25 @@
     });
     grid.prepend(promotion.content);
   }
+  const rankingName = 'Top Vendas Blinker';
+  const rankingButton = control('catalog-card-button sx-ranking-banner');
+  const rankingImage = make('img');
+  rankingImage.src = 'assets/banners-catalogos/top-vendas.webp';
+  rankingImage.alt = '';
+  rankingImage.loading = 'lazy';
+  rankingImage.onerror = () => { rankingImage.hidden = true; };
+  const rankingLabel = make('span', 'sx-ranking-label', 'Top Vendas');
+  rankingLabel.append(make('strong', '', 'Blinker'));
+  rankingButton.append(rankingImage, rankingLabel);
+  rankingButton.onclick = () => whenReady(() => {
+    history.pushState({ ...history.state, blinkerPromotion: 'top-vendas' }, '');
+    openPromotion('top-vendas');
+  });
+  const rankingCard = make('div', 'panel');
+  rankingCard.append(rankingButton);
+  grid.append(rankingCard);
+  promotionBanners.set('top-vendas', { button: rankingButton, name: rankingName, ranking: true });
+
   grid.before(make('h1', 'sx-title', 'Catálogos'));
   const back = control('sx-back');
   back.append(icon('back'), make('span', '', 'Todos os catálogos'));
@@ -485,6 +504,10 @@
     const onAlphabetical = !alphabetical.hidden;
     const elsewhere = !onCatalogs && !onAlphabetical && prod.classList.contains('hide');
     area.hidden = prod.classList.contains('hide');
+    if (!activePromotion) {
+      resultsTitle.textContent = 'Resultados da pesquisa';
+      resultsTitle.classList.add('sx-sr');
+    }
     for (const [button, active] of [[catalogsItem, onCatalogs], [alphabeticalItem, onAlphabetical], [moreItem, elsewhere]]) {
       if (active) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
@@ -525,8 +548,10 @@
     reading = false;
     closeFilters();
     promotionBack.hidden = false;
+    resultsTitle.textContent = banner.ranking ? banner.name : 'Resultados da pesquisa';
+    resultsTitle.classList.toggle('sx-sr', !banner.ranking);
     document.dispatchEvent(new CustomEvent('rq-catalogue', {
-      detail: { campaign, name: banner.name },
+      detail: banner.ranking ? { ranking: true, name: banner.name } : { campaign, name: banner.name },
     }));
     window.scrollTo(0, 0);
     promotionBack.focus({ preventScroll: true });
@@ -553,7 +578,8 @@
     promotionBack.append(icon('back'), make('span', '', 'Voltar aos catálogos'));
     promotionBack.hidden = true;
     promotionBack.onclick = home;
-    area.prepend(make('h1', 'sx-sr', 'Resultados da pesquisa'), promotionBack);
+    resultsTitle = make('h1', 'sx-title sx-sr', 'Resultados da pesquisa');
+    area.prepend(promotionBack, resultsTitle);
     populateMenu();
     form.removeEventListener('submit', queueSearch);
     const originalShow = show;
