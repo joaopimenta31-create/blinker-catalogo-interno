@@ -334,7 +334,7 @@
     imageLink.before(slot);
     const select = document.getElementById('catalog-select');
     const productModal = document.getElementById('modal');
-    let active, dismissed, leafletPage = 1, request, imageUrl;
+    let active, dismissed, leafletPage = 1, request, imageUrl, manualRanking;
 
     function clearLeaflet() {
       request?.abort();
@@ -385,6 +385,8 @@
       if (active.source) {
         clearLeaflet();
         leaflet.hidden = true;
+      } else if (active.ranking) {
+        active.placeholder.replaceWith(active.ranking);
       } else {
         slot.after(imageLink);
         slot.hidden = true;
@@ -395,9 +397,14 @@
     function syncLandscape() {
       const readingCatalogue = cats.classList.contains('sx-reading') &&
         !cats.classList.contains('hide') && !reader.hidden && imageLink.getAttribute('href');
-      const source = !prod.classList.contains('hide') && window.QUICK_DATA?.promotionLeaflets?.[activePromotion];
-      const id = source ? activePromotion : readingCatalogue ? select.value : undefined;
-      if (!landscape.matches || !(touch.matches || navigator.maxTouchPoints > 0) || !id) {
+      const onResults = !prod.classList.contains('hide');
+      const source = onResults && window.QUICK_DATA?.promotionLeaflets?.[activePromotion];
+      const ranking = onResults && promotionBanners.get(activePromotion)?.ranking
+        && document.querySelector('.rq-sales-reader:not([hidden])');
+      if (!ranking) manualRanking = false;
+      const id = source || ranking ? activePromotion : readingCatalogue ? select.value : undefined;
+      const autoLandscape = landscape.matches && (touch.matches || navigator.maxTouchPoints > 0);
+      if (!id || (!autoLandscape && !(manualRanking && ranking))) {
         if (!landscape.matches || (!id && !cats.classList.contains('sx-reading'))) dismissed = undefined;
         leave();
         return;
@@ -409,24 +416,35 @@
       if (document.querySelector('dialog[open]') || productModal?.querySelector('.dialog')?.getClientRects().length) return;
       const name = source ? promotionBanners.get(id).name : undefined;
       const number = dialog.dataset.leaflet === id ? leafletPage : 1;
-      active = { id, source, name };
+      active = { id, source, name, ranking };
+      if (ranking) {
+        active.placeholder = document.createComment('Catálogo Top Vendas');
+        ranking.before(active.placeholder);
+        dialog.prepend(ranking);
+        dialog.setAttribute('aria-label', 'Top Vendas Blinker em ecrã total');
+      } else {
+        dialog.setAttribute('aria-label', 'Catálogo em ecrã total');
+      }
       if (source) {
         dialog.dataset.leaflet = id;
         leaflet.hidden = false;
         showLeaflet(number);
-      } else {
+      } else if (!ranking) {
         slot.style.height = imageLink.offsetHeight + 'px';
         slot.hidden = false;
         dialog.prepend(imageLink);
       }
       dialog.showModal();
-      (source ? exit : imageLink).focus({ preventScroll: true });
+      (source || ranking ? exit : imageLink).focus({ preventScroll: true });
     }
 
     function dismiss(event) {
       event.preventDefault();
-      const focus = active.source ? promotionBack : imageLink;
+      if (!active) return;
+      const focus = active.ranking ? active.ranking.querySelector('.rq-sales-fullscreen')
+        : active.source ? promotionBack : imageLink;
       dismissed = active.id;
+      manualRanking = false;
       leave();
       focus.focus({ preventScroll: true });
     }
@@ -437,6 +455,15 @@
     landscape.addEventListener('change', syncLandscape);
     touch.addEventListener('change', syncLandscape);
     document.addEventListener('rq-change', syncLandscape);
+    document.addEventListener('rq-sales-page', syncLandscape);
+    document.addEventListener('rq-sales-fullscreen', () => {
+      manualRanking = true;
+      dismissed = undefined;
+      syncLandscape();
+    });
+    document.addEventListener('rq-sales-product-open', event => {
+      if (active?.ranking) dismiss(event);
+    });
     const observer = new MutationObserver(syncLandscape);
     observer.observe(cats, { attributes: true, attributeFilter: ['class'] });
     observer.observe(prod, { attributes: true, attributeFilter: ['class'] });
@@ -573,6 +600,10 @@
   }
   document.addEventListener('rq-ready', () => {
     area = document.querySelector('.rq-area');
+    const salesSheet = area.querySelector('.rq-sales-sheet');
+    if (salesSheet) addPageSwipe(salesSheet, direction => {
+      salesSheet.dispatchEvent(new CustomEvent('rq-sales-swipe', { detail: direction }));
+    });
     alphabetical = document.getElementById('alphabetical-index');
     promotionBack = control('sx-back');
     promotionBack.append(icon('back'), make('span', '', 'Voltar aos catálogos'));

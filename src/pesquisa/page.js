@@ -11,6 +11,8 @@
   let catalogueContext, catalogueScope, referenceFamily, readingCatalogueFilter;
   const photos = typeof searchPhotos === 'undefined' ? {} : searchPhotos;
   const pageSize = 30;
+  const salesPageSize = 8;
+  let salesPage = 1, salesPageCount = 0;
   const quantities = new Intl.NumberFormat('pt-PT');
   let salesRanking, salesSearch, loadingSales, salesLoadError;
   const euros = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
@@ -176,7 +178,66 @@
   const retrySales = control('rq-more', 'Tentar novamente');
   retrySales.hidden = true;
   retrySales.onclick = loadSalesRanking;
-  productResults.append(leaflet, notice, status, retrySales, list, more);
+  const salesReader = make('section', 'rq-sales-reader');
+  salesReader.hidden = true;
+  salesReader.setAttribute('aria-label', 'Catálogo Top Vendas Blinker');
+  const salesSheet = make('div', 'rq-sales-sheet');
+  salesSheet.tabIndex = 0;
+  salesSheet.setAttribute('aria-label', 'Página do catálogo');
+  const salesVisual = make('ul', 'rq-sales-visual');
+  salesSheet.append(salesVisual);
+  const pagination = make('nav', 'rq-sales-pagination');
+  pagination.setAttribute('aria-label', 'Páginas do Top Vendas');
+  const salesPrevious = control('', '‹');
+  const salesNext = control('', '›');
+  salesPrevious.setAttribute('aria-label', 'Página anterior');
+  salesNext.setAttribute('aria-label', 'Página seguinte');
+  const salesPagePicker = make('select');
+  const salesPageLabel = make('label', '', 'Página');
+  salesPageLabel.append(salesPagePicker);
+  const salesFullscreen = control('rq-sales-fullscreen', 'Ecrã total');
+  const salesPageStatus = make('p', 'sx-sr');
+  salesPageStatus.setAttribute('aria-live', 'polite');
+  pagination.append(salesPrevious, salesPageLabel, salesNext, salesFullscreen);
+  salesReader.append(salesSheet, pagination, salesPageStatus);
+  productResults.append(leaflet, notice, status, retrySales, salesReader, list, more);
+
+  salesPrevious.onclick = () => turnSalesPage(salesPage - 1);
+  salesNext.onclick = () => turnSalesPage(salesPage + 1);
+  salesPagePicker.onchange = () => turnSalesPage(Number(salesPagePicker.value));
+  salesFullscreen.onclick = () => document.dispatchEvent(new Event('rq-sales-fullscreen'));
+  salesSheet.addEventListener('rq-sales-swipe', ({ detail }) => turnSalesPage(salesPage + detail));
+  salesReader.addEventListener('keydown', event => {
+    if (event.target === salesPagePicker || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    turnSalesPage(salesPage + (event.key === 'ArrowLeft' ? -1 : 1));
+  });
+
+  function turnSalesPage(page) {
+    if (page === salesPage || page < 1 || page > salesPageCount) return;
+    const direction = page > salesPage ? 'forward' : 'backward';
+    const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const previouslyFocused = document.activeElement;
+    const oldPage = animate ? salesVisual.cloneNode(true) : undefined;
+    salesPage = page;
+    render();
+    if (!previouslyFocused.isConnected || previouslyFocused.disabled) {
+      salesSheet.focus({ preventScroll: true });
+    }
+    if (!oldPage) return;
+    salesSheet.querySelector('.sx-page-turn')?.remove();
+    const layer = make('div', 'sx-page-turn');
+    layer.dataset.direction = direction;
+    layer.inert = true;
+    layer.setAttribute('aria-hidden', 'true');
+    const leaf = make('div', 'sx-page-turn-leaf');
+    leaf.append(oldPage);
+    layer.append(leaf);
+    salesSheet.append(layer);
+    leaf.addEventListener('animationend', () => layer.remove(), { once: true });
+    leaf.addEventListener('animationcancel', () => layer.remove(), { once: true });
+  }
 
   function loadSalesRanking() {
     if (salesRanking || loadingSales) return;
@@ -590,23 +651,27 @@
     return media[2] || 'catalogs/' + media[0] + '/page-' + String(media[1]).padStart(4, '0') + '.webp';
   }
 
-  function thumbnail(product, promotedRef) {
-    const ref = String(product[0]);
-    const photo = photos[ref];
-    const page = pageImage(ref);
-    const button = control('rq-thumb');
+  function appendProductThumbnail(container, photo, page) {
     if (typeof photo === 'number') {
       const sprite = make('span', 'rq-sprite');
       sprite.style.backgroundPosition = -48 * (photo % 16) + 'px ' + -48 * Math.floor(photo / 16) + 'px';
-      button.append(sprite);
+      container.append(sprite);
     } else if (photo || page) {
       const image = make('img');
       image.alt = '';
       image.loading = 'lazy';
       image.onerror = () => image.remove();
       image.src = photo || page;
-      button.append(image);
+      container.append(image);
     }
+  }
+
+  function thumbnail(product, promotedRef) {
+    const ref = String(product[0]);
+    const photo = photos[ref];
+    const page = pageImage(ref);
+    const button = control('rq-thumb');
+    appendProductThumbnail(button, photo, page);
     const individual = typeof photo === 'string' ? photo : null;
     const full = individual || page;
     if (full) {
@@ -1146,6 +1211,7 @@
     selected = choices;
     openStep = undefined;
     shown = pageSize;
+    salesPage = 1;
     render();
   }
 
@@ -1183,7 +1249,8 @@
   function refreshCatalogueFamilies() {
     const slug = selectedCatalogueSlug();
     const scoped = Boolean(slug || catalogueScope?.campaign || catalog.value);
-    const key = scoped ? slug || '' : null;
+    const ranking = catalogueScope?.ranking;
+    const key = ranking ? (salesRanking ? 'ranking-ready' : 'ranking-loading') : scoped ? slug || '' : null;
     if (key === familyCatalogueKey) return;
     familyCatalogueKey = key;
 
@@ -1193,6 +1260,18 @@
     const root = previousSub && previousSub.slug === slug ? previousSub.rootIndex
       : previous && previous.slug === slug ? previous.tocIndex : undefined;
     catalogueFamilyOptions.clear();
+    if (ranking) {
+      const selectedFamily = family.value;
+      const available = new Set();
+      for (const ref of salesRanking?.keys() || []) {
+        const families = FAMILY_DATA.products[ref]?.f || [];
+        for (const code of families.length ? families : ['unclassified']) available.add(code);
+      }
+      family.replaceChildren(...globalFamilyOptions.filter(option => !option.value || available.has(option.value)));
+      family.value = available.has(selectedFamily) ? selectedFamily : '';
+      familyLabel.hidden = !available.size;
+      return;
+    }
     if (!scoped) {
       family.replaceChildren(...globalFamilyOptions);
       family.selectedIndex = 0;
@@ -1221,7 +1300,8 @@
     const officialFamily = catalogueFamilyOptions.get(family.value);
     const familyCatalogue = familyCatalogues[family.value.split('-')[0]];
     const parentTitle = selectedFamilyHeading();
-    const key = JSON.stringify([family.value, referenceFamily, catalog.value, catalogueScope?.slug, catalogueScope?.campaign]);
+    const key = JSON.stringify([family.value, referenceFamily, catalog.value, catalogueScope?.slug,
+      catalogueScope?.campaign, catalogueScope?.ranking && Boolean(salesRanking)]);
     if (key === subfamilyParent) return;
     subfamilyParent = key;
     const previous = subfamily.value;
@@ -1239,7 +1319,7 @@
         if (selectedCatalogue && officialFamily && rootIndex !== officialFamily.tocIndex) continue;
         if (!selectedCatalogue && (familyCatalogue || family.value === '04')
           && normaliseHeading(heading) !== parentTitle) continue;
-        const refs = references.filter(ref => subfamilyProducts.has(ref)
+        const refs = references.filter(ref => (catalogueScope?.ranking ? salesRanking?.has(ref) : subfamilyProducts.has(ref))
           && (!referenceFamily || QuickSearch.referenceFamilyCode(ref) === referenceFamily)
           && (selectedCatalogue || QuickSearch.matchesFilters(FAMILY_DATA.products[ref], { family: family.value })));
         if (!selectedCatalogue && !refs.length) continue;
@@ -1327,6 +1407,46 @@
     input.focus();
   }
 
+  function salesTile(product) {
+    const [reference, name] = product;
+    const ref = String(reference);
+    const { position } = salesRanking.get(ref);
+    const tile = make('li');
+    const link = make('a', 'rq-sales-tile');
+    link.href = productHashPrefix + encodeURIComponent(ref);
+    link.onclick = event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      document.dispatchEvent(new Event('rq-sales-product-open'));
+      openProduct(product, link);
+    };
+    const image = make('span', 'rq-sales-image');
+    appendProductThumbnail(image, photos[ref], pageImage(ref));
+    link.append(make('span', 'rq-sales-rank', 'N.º ' + quantities.format(position)), image,
+      make('span', 'rq-sales-name', name), make('strong', 'rq-sales-reference', ref));
+    tile.append(link);
+    return tile;
+  }
+
+  function renderSalesPage(results) {
+    salesPageCount = Math.ceil(results.length / salesPageSize);
+    salesReader.hidden = !salesPageCount;
+    if (salesPagePicker.options.length !== salesPageCount) {
+      salesPagePicker.replaceChildren(...Array.from({ length: salesPageCount }, (_, index) =>
+        new Option(String(index + 1), String(index + 1))));
+    }
+    salesPage = Math.max(1, Math.min(salesPage, salesPageCount));
+    salesPagePicker.value = String(salesPage);
+    salesPrevious.disabled = salesPage <= 1;
+    salesNext.disabled = salesPage >= salesPageCount;
+    salesPageStatus.textContent = salesPageCount ? 'Página ' + salesPage + ' de ' + salesPageCount : '';
+    const offset = (salesPage - 1) * salesPageSize;
+    const products = results.slice(offset, offset + salesPageSize);
+    salesVisual.replaceChildren(...products.map(salesTile));
+    list.replaceChildren(...products.map(row));
+    document.dispatchEvent(new Event('rq-sales-page'));
+  }
+
   let sortingTariff;
   function render() {
     if (found?.results.length && !loadedTariff && !sortingTariff && ['low', 'high'].includes(sort.value)) {
@@ -1357,6 +1477,7 @@
     notice.textContent = messages.join(' ');
     notice.hidden = !messages.length;
 
+    status.classList.toggle('sx-sr', inSalesRanking && results.length > 0);
     if (inSalesRanking && !salesRanking) {
       status.textContent = salesLoadError ? 'Não foi possível carregar o ranking.' : 'A carregar o ranking…';
     } else if (search || inSalesRanking) {
@@ -1406,8 +1527,14 @@
     options.replaceChildren(...(current?.values || []).map(option => chip(
       option.label + ' (' + option.count + ')', false,
       () => refine([...selected, { group: current.group, value: option.value, label: option.label }]))));
-    list.replaceChildren(...results.slice(0, shown).map(row));
-    more.hidden = results.length <= shown;
+    if (inSalesRanking) {
+      renderSalesPage(results);
+      more.hidden = true;
+    } else {
+      salesReader.hidden = true;
+      list.replaceChildren(...results.slice(0, shown).map(row));
+      more.hidden = results.length <= shown;
+    }
   }
 
   function run() {
@@ -1496,6 +1623,7 @@
     selected = [];
     openStep = undefined;
     shown = pageSize;
+    salesPage = 1;
     run();
     if (!search) render();
     // The page frame switches between the catalogue covers and the results.
