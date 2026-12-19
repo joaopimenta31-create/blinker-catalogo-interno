@@ -26,6 +26,9 @@ for (const name of banners) {
       && !fs.existsSync(path.join(output, 'catalogs', name, 'index.json'))) continue;
   assert(fs.existsSync(path.join(output, 'assets', 'banners-catalogos', name + '.webp')), 'Banner em falta: ' + name);
 }
+// This artwork is shipped with the site theme; production catalogue assets come from Supabase.
+const rankingArtwork = path.join('assets', 'banners-catalogos', 'top-vendas.webp');
+fs.copyFileSync(path.join(root, 'recursos', rankingArtwork), path.join(output, rankingArtwork));
 // The frame rearranges these parts of the page.
 for (const needed of ['<header', 'id="cats"', 'id="catalogs"', 'id="catalog-library"', 'pesquisa/page.js']) {
   assert(html.includes(needed), 'Elemento em falta na página principal: ' + needed);
