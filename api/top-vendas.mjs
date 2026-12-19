@@ -4,21 +4,30 @@ const headers = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-export async function GET() {
+export async function GET(request) {
+  const pdf = new URL(request.url).searchParams.get('format') === 'pdf';
   const key = process.env.BLINKER_SEARCH_KEY;
   if (!key) return new Response(null, { status: 503, headers });
 
   try {
-    const upstream = await fetch(endpoint, {
+    const upstream = await fetch(pdf ? endpoint + '?format=pdf' : endpoint, {
       method: 'POST',
       headers: { 'x-blinker-search-key': key },
       redirect: 'error',
       signal: AbortSignal.timeout(12000),
     });
     if (!upstream.ok) throw new Error('Ranking indisponível: HTTP ' + upstream.status);
-    const { rows } = await upstream.json();
-    if (!Array.isArray(rows)) throw new Error('Ranking inválido');
-    return Response.json({ rows }, { headers });
+    if (pdf) {
+      if (upstream.headers.get('content-type') !== 'application/pdf') throw new Error('PDF inválido');
+      return new Response(upstream.body, { headers: {
+        ...headers,
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': 'inline; filename="Top_Vendas_Blinker.pdf"',
+      } });
+    }
+    const { rows, pages } = await upstream.json();
+    if (!Array.isArray(rows) || !Number.isSafeInteger(pages)) throw new Error('Ranking inválido');
+    return Response.json({ rows, pages }, { headers });
   } catch (error) {
     console.warn('Top Vendas Blinker:', error.message);
     return new Response(null, { status: 502, headers });

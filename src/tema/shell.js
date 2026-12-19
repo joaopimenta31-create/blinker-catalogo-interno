@@ -223,7 +223,7 @@
   });
   const rankingCard = make('div', 'panel');
   rankingCard.append(rankingButton);
-  grid.append(rankingCard);
+  grid.prepend(rankingCard);
   promotionBanners.set('top-vendas', { button: rankingButton, name: rankingName, ranking: true });
 
   grid.before(make('h1', 'sx-title', 'Catálogos'));
@@ -460,9 +460,6 @@
       manualRanking = true;
       dismissed = undefined;
       syncLandscape();
-    });
-    document.addEventListener('rq-sales-product-open', event => {
-      if (active?.ranking) dismiss(event);
     });
     const observer = new MutationObserver(syncLandscape);
     observer.observe(cats, { attributes: true, attributeFilter: ['class'] });

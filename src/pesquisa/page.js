@@ -12,7 +12,9 @@
   const photos = typeof searchPhotos === 'undefined' ? {} : searchPhotos;
   const pageSize = 30;
   const salesPageSize = 8;
-  let salesPage = 1, salesPageCount = 0;
+  const salesPdfUrl = '/api/top-vendas?format=pdf';
+  let salesPage = 1, salesPageCount = 0, salesPdfPages;
+  let salesPdfSource, salesPageRequest, salesImagePage, salesImageUrl;
   const quantities = new Intl.NumberFormat('pt-PT');
   let salesRanking, salesSearch, loadingSales, salesLoadError;
   const euros = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
@@ -184,8 +186,12 @@
   const salesSheet = make('div', 'rq-sales-sheet');
   salesSheet.tabIndex = 0;
   salesSheet.setAttribute('aria-label', 'Página do catálogo');
-  const salesVisual = make('ul', 'rq-sales-visual');
-  salesSheet.append(salesVisual);
+  const salesImage = make('a', 'rq-sales-pdf-page');
+  salesImage.target = '_blank';
+  salesImage.rel = 'noopener noreferrer';
+  const salesImageStatus = make('p', 'rq-sales-pdf-status');
+  salesImageStatus.setAttribute('role', 'status');
+  salesSheet.append(salesImage, salesImageStatus);
   const pagination = make('nav', 'rq-sales-pagination');
   pagination.setAttribute('aria-label', 'Páginas do Top Vendas');
   const salesPrevious = control('', '‹');
@@ -195,10 +201,13 @@
   const salesPagePicker = make('select');
   const salesPageLabel = make('label', '', 'Página');
   salesPageLabel.append(salesPagePicker);
+  const salesPdf = make('a', 'action', 'PDF original');
+  salesPdf.target = '_blank';
+  salesPdf.rel = 'noopener noreferrer';
   const salesFullscreen = control('rq-sales-fullscreen', 'Ecrã total');
   const salesPageStatus = make('p', 'sx-sr');
   salesPageStatus.setAttribute('aria-live', 'polite');
-  pagination.append(salesPrevious, salesPageLabel, salesNext, salesFullscreen);
+  pagination.append(salesPrevious, salesPageLabel, salesNext, salesFullscreen, salesPdf);
   salesReader.append(salesSheet, pagination, salesPageStatus);
   productResults.append(leaflet, notice, status, retrySales, salesReader, list, more);
 
@@ -216,17 +225,32 @@
 
   function turnSalesPage(page) {
     if (page === salesPage || page < 1 || page > salesPageCount) return;
-    const direction = page > salesPage ? 'forward' : 'backward';
-    const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const previouslyFocused = document.activeElement;
-    const oldPage = animate ? salesVisual.cloneNode(true) : undefined;
     salesPage = page;
     render();
     if (!previouslyFocused.isConnected || previouslyFocused.disabled) {
       salesSheet.focus({ preventScroll: true });
     }
-    if (!oldPage) return;
-    salesSheet.querySelector('.sx-page-turn')?.remove();
+  }
+
+  function getSalesPdfSource() {
+    return salesPdfSource ??= fetch(salesPdfUrl, { credentials: 'same-origin' })
+      .then(async response => {
+        if (!response.ok) throw new Error('PDF indisponível');
+        return URL.createObjectURL(await response.blob());
+      })
+      .catch(error => {
+        salesPdfSource = undefined;
+        throw error;
+      });
+  }
+
+  function animateSalesSheet(oldPage, url, direction) {
+    if (!oldPage || !url) return;
+    if (!direction || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      URL.revokeObjectURL(url);
+      return;
+    }
     const layer = make('div', 'sx-page-turn');
     layer.dataset.direction = direction;
     layer.inert = true;
@@ -235,8 +259,50 @@
     leaf.append(oldPage);
     layer.append(leaf);
     salesSheet.append(layer);
-    leaf.addEventListener('animationend', () => layer.remove(), { once: true });
-    leaf.addEventListener('animationcancel', () => layer.remove(), { once: true });
+    const clear = () => {
+      layer.remove();
+      URL.revokeObjectURL(url);
+    };
+    leaf.addEventListener('animationend', clear, { once: true });
+    leaf.addEventListener('animationcancel', clear, { once: true });
+  }
+
+  async function showSalesPdfPage(number) {
+    if (salesPageRequest?.number === number || (!salesPageRequest && salesImagePage === number)) return;
+    salesPageRequest?.controller.abort();
+    const controller = new AbortController();
+    const { signal } = controller;
+    salesPageRequest = { number, controller };
+    salesImageStatus.textContent = 'A carregar a página…';
+    salesImageStatus.hidden = false;
+    let imageUrl;
+    try {
+      const url = await getSalesPdfSource();
+      signal.throwIfAborted();
+      const blob = await window.BlinkerRenderLeaflet({ url, pages: salesPdfPages }, number, signal);
+      signal.throwIfAborted();
+      const image = make('img');
+      image.alt = 'Top Vendas Blinker · página ' + number;
+      imageUrl = URL.createObjectURL(blob);
+      image.src = imageUrl;
+      await image.decode();
+      signal.throwIfAborted();
+      const previous = salesImage.firstElementChild;
+      const direction = salesImagePage == null ? undefined : number > salesImagePage ? 'forward' : 'backward';
+      salesImage.replaceChildren(image);
+      animateSalesSheet(previous, salesImageUrl, direction);
+      salesImagePage = number;
+      salesImageUrl = imageUrl;
+      imageUrl = undefined;
+      salesImageStatus.hidden = true;
+    } catch {
+      if (!signal.aborted) {
+        salesImageStatus.textContent = 'Não foi possível carregar a página. Podes abrir o PDF original.';
+      }
+    } finally {
+      if (imageUrl) URL.revokeObjectURL(imageUrl);
+      if (salesPageRequest?.controller === controller) salesPageRequest = undefined;
+    }
   }
 
   function loadSalesRanking() {
@@ -246,13 +312,17 @@
     fetch('/api/top-vendas', { credentials: 'same-origin', cache: 'no-store' })
       .then(async response => {
         if (!response.ok) throw new Error('Ranking indisponível');
-        const { rows } = await response.json();
-        if (!Array.isArray(rows)) throw new Error('Ranking inválido');
+        const { rows, pages } = await response.json();
+        if (!Array.isArray(rows) || pages !== Math.ceil(rows.length / salesPageSize)) {
+          throw new Error('Edição do catálogo inválida');
+        }
         const products = new Map(PRODUCTS.map(product => [String(product[0]), product]));
-        const ranking = new Map(rows.map(([position, ref, description, quantity]) => [
+        const ranking = new Map(rows.map(([position, ref, description, quantity], index) => [
           ref,
-          { position, quantity, description, product: products.get(ref) || [ref, description, null, '', ''] },
+          { position, quantity, page: Math.floor(index / salesPageSize) + 1,
+            product: products.get(ref) || [ref, description, null, '', ''] },
         ]));
+        salesPdfPages = pages;
         salesSearch = QuickSearch.createSearch(BlinkSearch, [...ranking.values()].map(entry => entry.product), window.QUICK_DATA);
         salesRanking = ranking;
       })
@@ -1407,43 +1477,34 @@
     input.focus();
   }
 
-  function salesTile(product) {
-    const [reference, name] = product;
-    const ref = String(reference);
-    const { position } = salesRanking.get(ref);
-    const tile = make('li');
-    const link = make('a', 'rq-sales-tile');
-    link.href = productHashPrefix + encodeURIComponent(ref);
-    link.onclick = event => {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      event.preventDefault();
-      document.dispatchEvent(new Event('rq-sales-product-open'));
-      openProduct(product, link);
-    };
-    const image = make('span', 'rq-sales-image');
-    appendProductThumbnail(image, photos[ref], pageImage(ref));
-    link.append(make('span', 'rq-sales-rank', 'N.º ' + quantities.format(position)), image,
-      make('span', 'rq-sales-name', name), make('strong', 'rq-sales-reference', ref));
-    tile.append(link);
-    return tile;
-  }
-
   function renderSalesPage(results) {
-    salesPageCount = Math.ceil(results.length / salesPageSize);
+    const groups = new Map();
+    for (const product of results) {
+      const { page } = salesRanking.get(String(product[0]));
+      if (!groups.has(page)) groups.set(page, []);
+      groups.get(page).push(product);
+    }
+    const pages = [...groups.keys()].sort((a, b) => a - b);
+    salesPageCount = pages.length;
     salesReader.hidden = !salesPageCount;
-    if (salesPagePicker.options.length !== salesPageCount) {
-      salesPagePicker.replaceChildren(...Array.from({ length: salesPageCount }, (_, index) =>
-        new Option(String(index + 1), String(index + 1))));
+    if (!salesPageCount) {
+      list.replaceChildren();
+      return;
+    }
+    if (pages.join(',') !== salesPagePicker.dataset.pages) {
+      salesPagePicker.dataset.pages = pages.join(',');
+      salesPagePicker.replaceChildren(...pages.map((number, index) =>
+        new Option(String(number), String(index + 1))));
     }
     salesPage = Math.max(1, Math.min(salesPage, salesPageCount));
     salesPagePicker.value = String(salesPage);
     salesPrevious.disabled = salesPage <= 1;
     salesNext.disabled = salesPage >= salesPageCount;
-    salesPageStatus.textContent = salesPageCount ? 'Página ' + salesPage + ' de ' + salesPageCount : '';
-    const offset = (salesPage - 1) * salesPageSize;
-    const products = results.slice(offset, offset + salesPageSize);
-    salesVisual.replaceChildren(...products.map(salesTile));
-    list.replaceChildren(...products.map(row));
+    const number = pages[salesPage - 1];
+    salesPageStatus.textContent = 'Página ' + number + ' de ' + salesPdfPages;
+    salesPdf.href = salesImage.href = salesPdfUrl + '#page=' + number;
+    list.replaceChildren(...groups.get(number).map(row));
+    showSalesPdfPage(number);
     document.dispatchEvent(new Event('rq-sales-page'));
   }
 
@@ -1532,6 +1593,8 @@
       more.hidden = true;
     } else {
       salesReader.hidden = true;
+      salesPageRequest?.controller.abort();
+      salesPageRequest = undefined;
       list.replaceChildren(...results.slice(0, shown).map(row));
       more.hidden = results.length <= shown;
     }
