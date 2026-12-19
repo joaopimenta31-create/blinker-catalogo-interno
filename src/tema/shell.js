@@ -223,7 +223,7 @@
   });
   const rankingCard = make('div', 'panel');
   rankingCard.append(rankingButton);
-  grid.prepend(rankingCard);
+  grid.append(rankingCard);
   promotionBanners.set('top-vendas', { button: rankingButton, name: rankingName, ranking: true });
 
   grid.before(make('h1', 'sx-title', 'Catálogos'));
