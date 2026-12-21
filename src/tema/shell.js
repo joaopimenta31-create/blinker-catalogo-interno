@@ -334,7 +334,7 @@
     imageLink.before(slot);
     const select = document.getElementById('catalog-select');
     const productModal = document.getElementById('modal');
-    let active, dismissed, leafletPage = 1, request, imageUrl, manualRanking;
+    let active, dismissed, leafletPage = 1, request, imageUrl;
 
     function clearLeaflet() {
       request?.abort();
@@ -380,18 +380,21 @@
     addPageSwipe(leaflet, direction => showLeaflet(leafletPage + direction));
 
     function leave() {
-      if (!dialog.open) return;
-      dialog.close();
+      if (!active) return;
       if (active.source) {
         clearLeaflet();
         leaflet.hidden = true;
       } else if (active.ranking) {
+        const pageButton = active.ranking.querySelector('.rq-sales-pdf-page');
+        if (pageButton) pageButton.tabIndex = 0;
         active.placeholder.replaceWith(active.ranking);
       } else {
         slot.after(imageLink);
         slot.hidden = true;
       }
       active = undefined;
+      dialog.classList.remove('sx-ranking-reader');
+      if (dialog.open) dialog.close();
     }
 
     function syncLandscape() {
@@ -401,10 +404,10 @@
       const source = onResults && window.QUICK_DATA?.promotionLeaflets?.[activePromotion];
       const ranking = onResults && promotionBanners.get(activePromotion)?.ranking
         && document.querySelector('.rq-sales-reader:not([hidden])');
-      if (!ranking) manualRanking = false;
       const id = source || ranking ? activePromotion : readingCatalogue ? select.value : undefined;
       const autoLandscape = landscape.matches && (touch.matches || navigator.maxTouchPoints > 0);
-      if (!id || (!autoLandscape && !(manualRanking && ranking))) {
+      const manualRanking = ranking && history.state?.blinkerPdfReader;
+      if (!id || (!autoLandscape && !manualRanking)) {
         if (!landscape.matches || (!id && !cats.classList.contains('sx-reading'))) dismissed = undefined;
         leave();
         return;
@@ -418,11 +421,18 @@
       const number = dialog.dataset.leaflet === id ? leafletPage : 1;
       active = { id, source, name, ranking };
       if (ranking) {
+        dialog.classList.add('sx-ranking-reader');
+        exit.textContent = 'Fechar PDF';
+        exit.setAttribute('aria-label', 'Fechar PDF');
         active.placeholder = document.createComment('Catálogo Top Vendas');
         ranking.before(active.placeholder);
         dialog.prepend(ranking);
+        const pageButton = ranking.querySelector('.rq-sales-pdf-page');
+        if (pageButton) pageButton.tabIndex = -1;
         dialog.setAttribute('aria-label', 'Top Vendas Blinker em ecrã total');
       } else {
+        exit.textContent = '×';
+        exit.setAttribute('aria-label', 'Sair do ecrã total');
         dialog.setAttribute('aria-label', 'Catálogo em ecrã total');
       }
       if (source) {
@@ -443,10 +453,11 @@
       if (!active) return;
       const focus = active.ranking ? active.ranking.querySelector('.rq-sales-fullscreen')
         : active.source ? promotionBack : imageLink;
-      dismissed = active.id;
-      manualRanking = false;
+      const fromPdfButton = active.ranking && history.state?.blinkerPdfReader;
+      dismissed = active.ranking && !landscape.matches ? undefined : active.id;
       leave();
       focus.focus({ preventScroll: true });
+      if (fromPdfButton) history.back();
     }
 
     exit.addEventListener('click', dismiss);
@@ -457,9 +468,21 @@
     document.addEventListener('rq-change', syncLandscape);
     document.addEventListener('rq-sales-page', syncLandscape);
     document.addEventListener('rq-sales-fullscreen', () => {
-      manualRanking = true;
+      if (active?.ranking || !promotionBanners.get(activePromotion)?.ranking) return;
+      if (!history.state?.blinkerPdfReader) {
+        history.pushState({ ...history.state, blinkerPdfReader: true }, '');
+      }
       dismissed = undefined;
       syncLandscape();
+    });
+    window.addEventListener('popstate', () => {
+      if (active?.ranking && !history.state?.blinkerPdfReader) {
+        dismissed = landscape.matches ? active.id : undefined;
+        leave();
+      } else if (history.state?.blinkerPdfReader) {
+        dismissed = undefined;
+        syncLandscape();
+      }
     });
     const observer = new MutationObserver(syncLandscape);
     observer.observe(cats, { attributes: true, attributeFilter: ['class'] });

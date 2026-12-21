@@ -186,9 +186,8 @@
   const salesSheet = make('div', 'rq-sales-sheet');
   salesSheet.tabIndex = 0;
   salesSheet.setAttribute('aria-label', 'Página do catálogo');
-  const salesImage = make('a', 'rq-sales-pdf-page');
-  salesImage.target = '_blank';
-  salesImage.rel = 'noopener noreferrer';
+  const salesImage = control('rq-sales-pdf-page');
+  salesImage.setAttribute('aria-label', 'Abrir página do PDF');
   const salesImageStatus = make('p', 'rq-sales-pdf-status');
   salesImageStatus.setAttribute('role', 'status');
   salesSheet.append(salesImage, salesImageStatus);
@@ -201,20 +200,17 @@
   const salesPagePicker = make('select');
   const salesPageLabel = make('label', '', 'Página');
   salesPageLabel.append(salesPagePicker);
-  const salesPdf = make('a', 'action', 'PDF original');
-  salesPdf.target = '_blank';
-  salesPdf.rel = 'noopener noreferrer';
-  const salesFullscreen = control('rq-sales-fullscreen', 'Ecrã total');
+  const salesFullscreen = control('rq-sales-fullscreen', 'Abrir PDF');
   const salesPageStatus = make('p', 'sx-sr');
   salesPageStatus.setAttribute('aria-live', 'polite');
-  pagination.append(salesPrevious, salesPageLabel, salesNext, salesFullscreen, salesPdf);
+  pagination.append(salesPrevious, salesPageLabel, salesNext, salesFullscreen);
   salesReader.append(salesSheet, pagination, salesPageStatus);
   productResults.append(leaflet, notice, status, retrySales, salesReader, list, more);
 
   salesPrevious.onclick = () => turnSalesPage(salesPage - 1);
   salesNext.onclick = () => turnSalesPage(salesPage + 1);
   salesPagePicker.onchange = () => turnSalesPage(Number(salesPagePicker.value));
-  salesFullscreen.onclick = () => document.dispatchEvent(new Event('rq-sales-fullscreen'));
+  salesFullscreen.onclick = salesImage.onclick = () => document.dispatchEvent(new Event('rq-sales-fullscreen'));
   salesSheet.addEventListener('rq-sales-swipe', ({ detail }) => turnSalesPage(salesPage + detail));
   salesReader.addEventListener('keydown', event => {
     if (event.target === salesPagePicker || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -297,7 +293,10 @@
       salesImageStatus.hidden = true;
     } catch {
       if (!signal.aborted) {
-        salesImageStatus.textContent = 'Não foi possível carregar a página. Podes abrir o PDF original.';
+        salesImageStatus.replaceChildren('Não foi possível carregar a página. ');
+        const retry = control('', 'Tentar novamente');
+        retry.onclick = () => showSalesPdfPage(number);
+        salesImageStatus.append(retry);
       }
     } finally {
       if (imageUrl) URL.revokeObjectURL(imageUrl);
@@ -1502,7 +1501,7 @@
     salesNext.disabled = salesPage >= salesPageCount;
     const number = pages[salesPage - 1];
     salesPageStatus.textContent = 'Página ' + number + ' de ' + salesPdfPages;
-    salesPdf.href = salesImage.href = salesPdfUrl + '#page=' + number;
+    salesImage.setAttribute('aria-label', 'Abrir página ' + number + ' do PDF');
     list.replaceChildren(...groups.get(number).map(row));
     showSalesPdfPage(number);
     document.dispatchEvent(new Event('rq-sales-page'));
