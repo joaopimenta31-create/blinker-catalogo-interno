@@ -454,7 +454,7 @@
       const focus = active.ranking ? active.ranking.querySelector('.rq-sales-fullscreen')
         : active.source ? promotionBack : imageLink;
       const fromPdfButton = active.ranking && history.state?.blinkerPdfReader;
-      dismissed = active.ranking && !landscape.matches ? undefined : active.id;
+      dismissed = active.id;
       leave();
       focus.focus({ preventScroll: true });
       if (fromPdfButton) history.back();
@@ -463,7 +463,10 @@
     exit.addEventListener('click', dismiss);
     dialog.addEventListener('cancel', dismiss);
     document.addEventListener('close', syncLandscape, true);
-    landscape.addEventListener('change', syncLandscape);
+    landscape.addEventListener('change', () => {
+      if (landscape.matches && !active) dismissed = undefined;
+      syncLandscape();
+    });
     touch.addEventListener('change', syncLandscape);
     document.addEventListener('rq-change', syncLandscape);
     document.addEventListener('rq-sales-page', syncLandscape);
