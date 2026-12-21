@@ -332,8 +332,10 @@ if (campaignPreview || process.env.VERCEL_ENV === 'production') {
     ' · Referências em várias campanhas: ' + [...appearances.values()].filter(count=>count>1).length);
 }
 
+const maintenanceProducts = Object.entries(require('../base/maintenance-references.cjs').lightingArticles())
+  .map(([ref, { title }]) => [ref, title, null, '', '']);
 const dataUrl = emit('data.js', 'window.QUICK_DATA=' + JSON.stringify(brands) + ';\n'
-  + 'for (const row of ' + JSON.stringify(monthlyProducts) + ') {\n'
+  + 'for (const row of ' + JSON.stringify([...monthlyProducts, ...maintenanceProducts]) + ') {\n'
   + '  if (!PRODUCTS.some(p => p[0] === row[0])) PRODUCTS.push(row);\n}\n');
 const coreUrl = emit('search-core.js', read(path.join(source, 'search-core.js')));
 const objectiveUrl = emit('objective-search.js', read(path.join(source, 'objective-search.js')));
@@ -404,7 +406,7 @@ const dataScripts = [...html.matchAll(
   /<script src="((?:products|families|data\/(?:products|families)-[\w-]+|search-engine)\.js)(?:\?[^"]*)?"/g,
 )].map(m => m[1]);
 const memberships = catalogues
-  .filter(({ slug }) => ['veiculos-industriais', 'industria-alimentar', 'ofertas-roupa', 'novos-gadgets'].includes(slug))
+  .filter(({ slug }) => ['veiculos-industriais', 'industria-alimentar', 'ofertas-roupa', 'novos-gadgets', 'manutencao-geral'].includes(slug))
   .map(({ meta, pages }) => [meta.title, [...new Set(pages.flatMap(page =>
     page.reference_method === 'rejected_misattribution' ? [] : page.references || []))]]);
 if (memberships.length) {

@@ -60,6 +60,8 @@ if (process.env.VERCEL_ENV === 'production' || (process.env.VERCEL_ENV === 'prev
   'passos/base/supabase-sheets-preview.cjs', output,
  ], {stdio: 'inherit'});
 }
+const maintenance = require('./maintenance-references.cjs');
+maintenance.restoreReferences(output);
 let totalPages=0;
 const documentPageFiles = {};
 const documentSourceBuckets = new Map();
@@ -120,7 +122,8 @@ let documents = fs.readFileSync(documentsPath, 'utf8');
 const source = fs.readFileSync(path.join('src', 'catalogos', 'product-document-content.js'), 'utf8')
   .replace('DOCUMENT_PAGE_FILES', () => JSON.stringify(documentPageFiles))
   .replace('DOCUMENT_SOURCE_FILES', () => JSON.stringify(documentSourceFiles))
-  .replace('DOCUMENT_CATALOG_TITLES', () => JSON.stringify(catalogTitles));
+  .replace('DOCUMENT_CATALOG_TITLES', () => JSON.stringify(catalogTitles))
+  .replace('MAINTENANCE_LIGHTING_ARTICLES', () => JSON.stringify(maintenance.lightingArticles()));
 const legacyStart = documents.indexOf(' Promise.all([productDocumentRecord(ref),documentRegistry()])');
 const legacyCatch = documents.indexOf(' }).catch(', legacyStart);
 const legacyEnd = documents.indexOf('\n};', legacyCatch);

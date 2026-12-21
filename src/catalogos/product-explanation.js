@@ -126,6 +126,8 @@ window.BlinkerProductExplanation = (() => {
     status.setAttribute('role', 'status');
     panel.append(label, status);
     heading.after(line, panel);
+    const lighting = maintenanceLightingArticle(ref);
+    if (lighting) addAudioControl(line, maintenanceLightingEvidence(lighting));
     action.setAttribute('aria-expanded', 'false');
     let complete = false, retry = false;
 

@@ -1,6 +1,7 @@
 const documentPageFiles = DOCUMENT_PAGE_FILES;
 const documentSourceFiles = DOCUMENT_SOURCE_FILES;
 const documentCatalogueTitles = DOCUMENT_CATALOG_TITLES;
+const maintenanceLightingArticles = MAINTENANCE_LIGHTING_ARTICLES;
 const documentPageCache = new Map();
 const indexedDocumentSourceCache = new Map();
 
@@ -173,6 +174,24 @@ async function documentPageText(source, ref) {
   return readableCatalogueText(page?.text, page?.references, ref);
 }
 
+function maintenanceLightingArticle(ref) {
+  return Object.hasOwn(maintenanceLightingArticles, ref) ? maintenanceLightingArticles[ref] : undefined;
+}
+
+function maintenanceLightingEvidence(article) {
+  return [
+    article.title,
+    article.note,
+    ...article.models.flatMap(({ title, sections }) => [title, ...sections.map(row => row.join(': '))]),
+  ].filter(Boolean).join('.\n');
+}
+
+function productSpecifications(rows) {
+  return '<dl class="document-specifications">'
+    + rows.map(([name, value]) => '<div><dt>' + esc(name) + '</dt><dd>' + esc(value) + '</dd></div>').join('')
+    + '</dl>';
+}
+
 function sparcoArticle(ref) {
   const sheets = window.QUICK_DATA?.sparcoSheets;
   if (!sheets || !/^672\d{5,6}(?:-\d{2})?$/.test(ref)) return;
@@ -188,12 +207,14 @@ function sparcoArticle(ref) {
 
 function sparcoCharacteristics(article) {
   const rows = article.size ? [['Tamanho desta referência', String(article.size)], ...article.sections] : article.sections;
-  return '<p>' + esc(article.summary) + '</p><dl class="document-specifications">'
-    + rows.map(([name, value]) => '<div><dt>' + esc(name) + '</dt><dd>' + esc(value) + '</dd></div>').join('')
-    + '</dl>';
+  return '<p>' + esc(article.summary) + '</p>' + productSpecifications(rows);
 }
 
 async function productExplanationEvidence(ref, preferredPage) {
+  const lighting = maintenanceLightingArticle(ref);
+  if (lighting) {
+    return { text: maintenanceLightingEvidence(lighting), source: 'Manutenção Geral · pág. ' + lighting.page };
+  }
   const sparco = sparcoArticle(ref);
   if (sparco) {
     const size = sparco.size ? 'Tamanho desta referência: ' + sparco.size + '.' : '';
@@ -245,6 +266,16 @@ async function productExplanationEvidence(ref, preferredPage) {
 }
 
 async function renderProductDocument(panel, ref, hasTechnicalSheet) {
+  const lighting = maintenanceLightingArticle(ref);
+  if (lighting) {
+    const { note, models, slug, page } = lighting;
+    panel.innerHTML = '<h3>Características do produto</h3>'
+      + (note ? '<p><strong>' + esc(note) + '</strong></p>' : '')
+      + models.map(model => (models.length > 1 ? '<h4>' + esc(model.title) + '</h4>' : '')
+        + productSpecifications(model.sections)).join('')
+      + '<div class="document-links">' + documentSourceButton({ slug, catalogTitle: 'Manutenção Geral', page }) + '</div>';
+    return;
+  }
   const sparco = sparcoArticle(ref);
   if (sparco) {
     const catalogTitle = 'Calçado Sparco';

@@ -1,0 +1,36 @@
+{
+  "slug": "manutencao-geral",
+  "page": 632,
+  "sheet": "08-07-05A R12",
+  "groups": {
+    "gu10-6": {
+      "base": "GU10",
+      "watts": 6,
+      "angle": "120°",
+      "dimmable": "Não regulável",
+      "installation": "Ligação direta à rede de 220–240 V através de casquilho GU10"
+    },
+    "gu10-7": {
+      "base": "GU10",
+      "watts": 7,
+      "angle": "60°",
+      "dimmable": "Regulável",
+      "installation": "Ligação direta à rede de 220–240 V através de casquilho GU10",
+      "protection": "IP20"
+    },
+    "gu53-6": {
+      "base": "GU5.3",
+      "watts": 6,
+      "angle": "120°",
+      "dimmable": "Não regulável",
+      "installation": "Instalação com driver e casquilho GU5.3. O catálogo indica 220–240 V no bloco, com driver na instalação"
+    }
+  },
+  "articles": {
+    "0350703": [["gu10-6", 3000, 468, 56]],
+    "0350704": [["gu10-6", 4200, 500, 56], ["gu10-7", 4000, 600, 56]],
+    "03507050": [["gu10-7", 6000, 580, 60]],
+    "0350708": [["gu53-6", 3000, 514, 53]],
+    "0350709": [["gu53-6", 4000, 550, 53]]
+  }
+}

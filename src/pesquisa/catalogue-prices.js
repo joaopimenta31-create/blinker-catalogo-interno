@@ -192,7 +192,9 @@
     function formatRows(rows, usePageTitle = false) {
       return (rows || []).map(([ref, description, price, , pack]) => {
         const title = usePageTitle ? verifiedPageTitle(page.title, ref) : '';
-        return [ref, packagingPrices(price, pack), description?.trim() || title || missingDescription];
+        const lighting = maintenanceLightingArticle(String(ref));
+        const name = lighting?.slug === page.slug && lighting.page === page.number ? lighting.title : description;
+        return [ref, packagingPrices(price, pack), name?.trim() || title || missingDescription];
       });
     }
     function appendGroup(rendered, title, rows) {
