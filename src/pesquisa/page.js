@@ -894,11 +894,11 @@
     const button = control('rq-chip', label);
     button.onclick = () => {
       if (screwSection === index - 1) return;
-      screwSection = index - 1;
-      screwFilterValues.clear();
-      screwLimit = screwsPageSize;
-      if (screwSection === -1) renderScrews();
-      else window.openCatalogPage(screwCatalogue.slug, page, undefined, {});
+      setScrewSection(index - 1);
+      const current = cataloguePrices.currentSource();
+      const tocIndex = screwSection < 0 ? undefined : screwSection;
+      const start = tocIndex == null && current?.slug === screwCatalogue.slug ? current.page : page;
+      window.openCatalogPage(screwCatalogue.slug, start, undefined, { tocIndex });
     };
     return button;
   });
@@ -938,6 +938,26 @@
   screwPanel.append(screwTitle, screwSections, screwFilters, screwStatus, screwResults, screwMore, screwRetry);
   document.getElementById('catalog-page-title').after(screwPanel);
 
+  function setScrewSection(index) {
+    if (screwSection === index) return;
+    screwSection = index;
+    screwFilterValues.clear();
+    screwLimit = screwsPageSize;
+    renderScrews();
+  }
+
+  function syncScrewSection(start) {
+    if (catalogueScope?.slug !== screwCatalogue.slug) return;
+    setScrewSection(screwCatalogue.sections.findIndex(([, page]) => page === start));
+  }
+
+  document.getElementById('catalog-section').addEventListener('change', event => {
+    syncScrewSection(Number(event.target.value));
+  });
+  document.addEventListener('blinker-catalogue-prices', ({ detail }) => {
+    if (detail.slug === screwCatalogue.slug) syncScrewSection(detail.screwSectionStart);
+  });
+
   function renderScrewVariant(article) {
     const { ref, name, row, matches } = article;
     const variant = make('li', 'rq-screw-variant');
@@ -966,7 +986,8 @@
     for (const page of matches.filter(item => screwSection < 0 || item.section === screwSection)) {
       const open = control('secondary', 'Ver no catálogo · p. ' + page.number);
       open.onclick = async () => {
-        await window.openCatalogPage(screwCatalogue.slug, page.number, ref, {});
+        const tocIndex = screwSection < 0 ? undefined : screwSection;
+        await window.openCatalogPage(screwCatalogue.slug, page.number, ref, { tocIndex });
         const image = document.getElementById('catalog-zoom');
         if (cataloguePrices.currentSource()?.slug !== screwCatalogue.slug
             || cataloguePrices.currentSource()?.page !== page.number) return;
@@ -1015,8 +1036,10 @@
     }
     screwClear.hidden = !filters.length;
     if (!query && !filters.length) {
-      screwStatus.textContent = screwSection < 0 ? 'Pesquisa na barra por referência, norma, medida ou aplicação.'
-        : 'As variantes da página atual aparecem por baixo da imagem.';
+      const section = screwCatalogue.sections[screwSection];
+      screwStatus.textContent = !section ? 'Pesquisa na barra por referência, norma, medida ou aplicação.'
+        : section[1] === section[2] ? 'Esta secção tem uma página.'
+        : 'Páginas ' + section[1] + '–' + section[2] + ' · Desliza na imagem para folhear esta secção.';
       screwResults.replaceChildren();
       return;
     }

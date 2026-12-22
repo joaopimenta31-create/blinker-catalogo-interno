@@ -62,6 +62,7 @@ if (process.env.VERCEL_ENV === 'production' || (process.env.VERCEL_ENV === 'prev
 }
 const maintenance = require('./maintenance-references.cjs');
 maintenance.restoreReferences(output);
+const screwCatalogue = require('../../src/catalogos/screw-catalogue.js');
 let totalPages=0;
 const documentPageFiles = {};
 const documentSourceBuckets = new Map();
@@ -70,8 +71,13 @@ const documentBucketFor = ref => ref.slice(0, 2).toUpperCase().replace(/[^A-Z0-9
 for(const slug of fs.readdirSync(path.join(output,'catalogs'))){
  const folder=path.join(output,'catalogs',slug);if(!fs.statSync(folder).isDirectory())continue;
  const meta=JSON.parse(fs.readFileSync(path.join(folder,'index.json'),'utf8'));
- if (Object.hasOwn(privatePdfPages, slug) && meta.page_count === privatePdfPages[slug]) {
-  meta.source_url = '/api/private-catalogue-pdf?document=' + encodeURIComponent(slug);
+ const privatePdf = Object.hasOwn(privatePdfPages, slug) && meta.page_count === privatePdfPages[slug];
+ if (privatePdf) meta.source_url = '/api/private-catalogue-pdf?document=' + encodeURIComponent(slug);
+ if (slug === screwCatalogue.slug) {
+  meta.toc = screwCatalogue.sections.map(([title, page, lastPage]) => ({title, page, lastPage, level: 1}));
+  meta.toc_source = 'printed_index';
+ }
+ if (privatePdf || slug === screwCatalogue.slug) {
   fs.writeFileSync(path.join(folder, 'index.json'), JSON.stringify(meta));
  }
  const documentFiles = documentPageFiles[slug] = {};
