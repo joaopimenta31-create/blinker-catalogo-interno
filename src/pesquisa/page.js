@@ -958,6 +958,53 @@
     if (detail.slug === screwCatalogue.slug) syncScrewSection(detail.screwSectionStart);
   });
 
+  const screwSourceSlugs = new Set([
+    'auto-geral', 'auto-pequeno-material', 'manutencao-geral', 'manutencao-pequeno-material',
+  ]);
+  const screwSourceDialog = make('dialog', 'rq-catalogue-product-dialog');
+  screwSourceDialog.setAttribute('aria-labelledby', 'rq-screw-source-title');
+  document.body.append(screwSourceDialog);
+
+  async function openScrewPage(slug, page, ref, selection) {
+    await window.openCatalogPage(slug, page, ref, selection);
+    const current = cataloguePrices.currentSource();
+    if (current?.slug !== slug || current.page !== page) return;
+    const image = document.getElementById('catalog-zoom');
+    image.focus({preventScroll: true});
+    image.scrollIntoView({block: 'start'});
+  }
+
+  function openScrewReference(product, trigger) {
+    const [ref] = product;
+    const destinations = referenceSources(ref).filter(({slug}) => screwSourceSlugs.has(slug));
+    if (!destinations.length) {
+      openProduct(product, trigger);
+      return;
+    }
+    const open = ({slug, page}) => openScrewPage(slug, page, ref);
+    if (destinations.length === 1) {
+      open(destinations[0]);
+      return;
+    }
+
+    const title = make('h2', '', 'Escolher catálogo · Ref. ' + ref);
+    title.id = 'rq-screw-source-title';
+    const close = control('rq-catalogue-product-close', 'Fechar');
+    close.onclick = () => screwSourceDialog.close();
+    const options = make('div', 'rq-product-sources');
+    for (const destination of destinations) {
+      const button = control('rq-chat-source', destination.name + ' · pág. ' + destination.page);
+      button.onclick = () => {
+        screwSourceDialog.close();
+        open(destination);
+      };
+      options.append(button);
+    }
+    screwSourceDialog.replaceChildren(close, title, options);
+    screwSourceDialog.showModal();
+    options.firstElementChild.focus();
+  }
+
   function renderScrewVariant(article) {
     const { ref, name, row, matches } = article;
     const variant = make('li', 'rq-screw-variant');
@@ -969,7 +1016,7 @@
     sheet.addEventListener('click', event => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
-      openProduct(product, sheet);
+      openScrewReference(product, sheet);
     });
     const ai = explanation.button(ref);
     ai.onclick = () => openExplanation(product, ai, { slug: screwCatalogue.slug, page: source.number, screw: article });
@@ -985,14 +1032,9 @@
     const links = make('div', 'rq-screw-links');
     for (const page of matches.filter(item => screwSection < 0 || item.section === screwSection)) {
       const open = control('secondary', 'Ver no catálogo · p. ' + page.number);
-      open.onclick = async () => {
+      open.onclick = () => {
         const tocIndex = screwSection < 0 ? undefined : screwSection;
-        await window.openCatalogPage(screwCatalogue.slug, page.number, ref, { tocIndex });
-        const image = document.getElementById('catalog-zoom');
-        if (cataloguePrices.currentSource()?.slug !== screwCatalogue.slug
-            || cataloguePrices.currentSource()?.page !== page.number) return;
-        image.focus({preventScroll: true});
-        image.scrollIntoView({block: 'start'});
+        return openScrewPage(screwCatalogue.slug, page.number, ref, { tocIndex });
       };
       links.append(open);
     }
@@ -1310,7 +1352,9 @@
     if (viewer.open) viewer.close();
     const original = [...document.querySelectorAll('#catalog-prices [data-catalogue-reference]')]
       .find(candidate => candidate.dataset.catalogueReference === ref);
-    openProduct(entry, original || link);
+    if (cataloguePrices.currentSource()?.slug === screwCatalogue.slug) {
+      openScrewReference(entry, original || link);
+    } else openProduct(entry, original || link);
   });
 
   window.closeModal = (...args) => {
@@ -1355,12 +1399,16 @@
     window.closeModal();
   }, true);
 
+  function referenceSources(ref) {
+    return (catalogueSources.refs[ref] || []).map(([id, page]) => {
+      const [slug, name] = catalogueSources.names[id];
+      return { slug, name, page };
+    });
+  }
+
   function productSources(ref) {
     const sources = make('div', 'rq-product-sources');
-    for (const [id, page] of catalogueSources.refs[ref] || []) {
-      const [slug, name] = catalogueSources.names[id];
-      sources.append(showSource({ slug, name, page }, ref));
-    }
+    sources.append(...referenceSources(ref).map(source => showSource(source, ref)));
     return sources;
   }
 

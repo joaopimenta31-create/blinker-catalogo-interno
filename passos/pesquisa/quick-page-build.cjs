@@ -133,15 +133,21 @@ if (fs.existsSync(sparcoSheetsFile)) {
 assert(process.env.VERCEL_ENV !== 'production' || brands.sparcoSheets, 'Fichas Sparco indisponíveis');
 
 // Keep the first documented page for each reference in each catalogue.
+const { documentedSmallMaterialReferences } = require('../../src/catalogos/screw-catalogue.js');
+const catalogueTariff = new Map(JSON.parse(read(path.join(output, 'data', 'prices-2026-11-11.json')))
+  .rows.map(row => [String(row[0]), row]));
 const catalogueNames = [];
 const cataloguePagesByRef = Object.create(null);
 for (const { slug, meta, pages } of catalogues) {
   const catalogueId = catalogueNames.push([slug, meta.title]) - 1;
-  for (const { page, references = [], reference_method: method } of pages) {
-    if (method === 'rejected_misattribution') continue;
-    for (const ref of new Set(references)) {
+  const smallMaterial = /^(auto|manutencao)-pequeno-material$/.test(slug);
+  for (const page of pages) {
+    if (page.reference_method === 'rejected_misattribution') continue;
+    const references = smallMaterial ? documentedSmallMaterialReferences(page, catalogueTariff).known
+      : new Set(page.references);
+    for (const ref of references) {
       const entries = cataloguePagesByRef[ref] ??= [];
-      if (entries.at(-1)?.[0] !== catalogueId) entries.push([catalogueId, page]);
+      if (entries.at(-1)?.[0] !== catalogueId) entries.push([catalogueId, page.page]);
     }
   }
 }
