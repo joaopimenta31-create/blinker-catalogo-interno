@@ -81,6 +81,12 @@
   catalogsItem.setAttribute('aria-current', 'page');
   header.querySelector('.brand-home').onclick = () => whenReady(() => goHome());
   const familiesItem = item('families', 'Família', () => whenReady(() => {
+    const screws = document.getElementById('rq-screw-panel');
+    if (screws && !screws.hidden && !cats.classList.contains('hide')) {
+      screws.querySelector('button').focus({ preventScroll: true });
+      screws.scrollIntoView({block: 'start'});
+      return;
+    }
     if (!catalogueFiltersAreLocal()) {
       window.BlinkerCabula.open('families');
       return;

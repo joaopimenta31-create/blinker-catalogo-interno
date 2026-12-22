@@ -172,6 +172,19 @@
   pageTextContent.className = 'document-page-text';
   pageText.append(pageTextHeading, pageTextContent);
   table.after(pageText);
+  const screwBatchSize = 25;
+  let screwRowsShown = screwBatchSize;
+  const moreScrewRows = document.createElement('button');
+  moreScrewRows.type = 'button';
+  moreScrewRows.className = 'secondary rq-screw-page-more';
+  moreScrewRows.hidden = true;
+  moreScrewRows.addEventListener('click', () => {
+    screwRowsShown += screwBatchSize;
+    paintTable(currentPage);
+    paintSelection();
+  });
+  table.after(moreScrewRows);
+
 
   function paintPageText(page) {
     const references = (page.rows || []).map(([ref]) => String(ref));
@@ -248,6 +261,11 @@
       }
     }
     const rows = formatRows(page.rows, page.rows?.length === 1);
+    const existing = new Set(rows.map(([ref]) => String(ref)));
+    const derived = (page.screwArticles || []).filter(article => !existing.has(article.ref));
+    const visible = derived.slice(0, screwRowsShown);
+    const selected = derived.find(article => article.ref === selectedRef);
+    if (selected && !visible.includes(selected)) visible.unshift(selected);
     for (const [code, , , prices] of models || []) {
       const article = sparcoArticle(code);
       const description = article?.title || (models.length === 1 && page.title ? page.title : missingDescription);
@@ -255,6 +273,10 @@
     }
     const rendered = [];
     appendGroup(rendered, '', rows);
+    appendGroup(rendered, 'Variantes da tarifa associadas à página', formatRows(visible.map(article => article.row)));
+    moreScrewRows.hidden = derived.length <= screwRowsShown;
+    moreScrewRows.textContent = 'Mostrar mais variantes da página (' + Math.min(screwRowsShown, derived.length) +
+      ' de ' + derived.length + ')';
     appendGroup(rendered, 'Família + sufixo · confirma a variante na página', formatRows(page.candidates));
     if (page.familyRows?.length) {
       appendGroup(rendered, 'PVP da tarifa por família · ' + page.families.join(', ') +
@@ -262,7 +284,7 @@
     }
     body.replaceChildren(...rendered);
     table.hidden = rendered.length === 0;
-    jump.hidden = table.hidden || !page.smallMaterial;
+    jump.hidden = table.hidden || !(page.smallMaterial || page.screwArticles?.length);
     jump.textContent = page.familyRows?.length ? 'Ver PVP por família' : 'Ver PVP desta página';
     note.textContent = rendered.length && page.ocr ? 'Confirma as referências na imagem do catálogo.' : '';
   }
@@ -307,6 +329,7 @@
   function selectReference(ref, slug = currentPage?.slug, number = currentPage?.number) {
     if (!ref || !currentPage || slug !== currentPage.slug || number !== currentPage.number) return;
     selectedRef = ref;
+    if (currentPage.screwArticles?.some(article => article.ref === ref) && !entries.has(ref)) paintTable(currentPage);
     paintSelection();
     selectionOverlay?.remove();
     document.dispatchEvent(new CustomEvent('blinker-catalogue-reference', {detail: {page: currentPage, ref}}));
@@ -327,7 +350,10 @@
   }
   document.addEventListener('blinker-catalogue-prices', event => {
     const next = event.detail;
-    if (next.slug !== currentPage?.slug || next.number !== currentPage?.number) selectedRef = undefined;
+    if (next.slug !== currentPage?.slug || next.number !== currentPage?.number) {
+      selectedRef = undefined;
+      screwRowsShown = screwBatchSize;
+    }
     currentPage = next;
     entries.clear();
     paintPageText(currentPage);
@@ -344,6 +370,7 @@
 
   window.BlinkerCataloguePrices = { labels, tableFor, label, smallMaterialPrices, packagingPrices, packagingAmounts,
     entryFor: ref => entries.get(ref), selectReference, showReferenceBoxes,
-    currentSource: () => currentPage && { slug: currentPage.slug, page: currentPage.number },
+    currentSource: ref => currentPage && { slug: currentPage.slug, page: currentPage.number,
+      screw: ref == null ? undefined : currentPage.screwArticles?.find(article => article.ref === ref) },
     referenceFor: imagePath => currentPage && sameImage(imagePath, currentPage.image) ? selectedRef : undefined };
 })();

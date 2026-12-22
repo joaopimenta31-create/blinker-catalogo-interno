@@ -246,3 +246,33 @@ p.rq-promotion-condition{margin:5px 0 0}
   border-radius: 10px;
   font: 650 .85rem/1.2 system-ui;
 }
+
+.rq-screw-panel {
+  margin: 0 0 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  scroll-margin-top: 130px;
+}
+.rq-screw-panel h2 { margin: 0 0 10px; font-size: 1.15rem; }
+.rq-screw-sections, .rq-screw-links, .rq-screw-variant-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rq-screw-sections button, .rq-screw-filters summary, .rq-screw-variant button { min-height: 44px; }
+.rq-screw-filters { margin-top: 8px; }
+.rq-screw-filters summary { padding: 10px 0; cursor: pointer; color: var(--burnt); font-weight: 650; }
+.rq-screw-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px; }
+.rq-screw-filter-grid label { min-width: 0; }
+.rq-screw-filter-grid select { display: block; width: 100%; min-height: 44px; }
+.rq-screw-results { display: grid; gap: 10px; padding: 0; list-style: none; }
+.rq-screw-results:empty { margin: 0; }
+.rq-screw-variant { padding: 12px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.rq-screw-variant-heading strong { flex-basis: 100%; overflow-wrap: anywhere; }
+.rq-screw-variant .price-hint { margin: 6px 0; }
+.rq-screw-pricing { margin: 8px 0; }
+.rq-screw-pricing .rq-catalogue-pack-prices { max-width: 18rem; }
+.rq-screw-links button, .rq-screw-page-more { text-wrap: wrap; }
+#catalog-reader:has(.rq-screw-panel:not([hidden])) #catalog-zoom { scroll-margin-top: 130px; }

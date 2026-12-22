@@ -576,6 +576,15 @@
     catalogueSelectionRequest?.abort();
     if (!event.detail) return;
     const {page, ref} = event.detail;
+    const article = page.screwArticles?.find(entry => entry.ref === ref);
+    const printed = article?.matches.find(entry => entry.number === page.number)?.mark;
+    if (printed) {
+      const boxes = screwCatalogue.boxes(page.number, printed);
+      if (boxes.length) {
+        cataloguePrices.showReferenceBoxes(page, ref, boxes);
+        return;
+      }
+    }
     const request = new AbortController();
     catalogueSelectionRequest = request;
     try {
@@ -857,6 +866,169 @@
       .then(data => loadedTariff = new Map(data.rows.map(row => [String(row[0]), row])))
       .catch(() => { tariffPromise = undefined; return null; });
   }
+  const screwCatalogue = window.BlinkerScrewCatalogue;
+  const screwPanel = make('section', 'rq-screw-panel');
+  screwPanel.id = 'rq-screw-panel';
+  screwPanel.hidden = true;
+  screwPanel.setAttribute('aria-labelledby', 'rq-screw-title');
+  const screwTitle = make('h2', '', 'Encontrar parafuso');
+  screwTitle.id = 'rq-screw-title';
+  const screwSections = make('div', 'rq-screw-sections');
+  screwSections.setAttribute('role', 'group');
+  screwSections.setAttribute('aria-label', 'Secções de Parafusos');
+  const screwFilters = make('details', 'rq-screw-filters');
+  screwFilters.id = 'rq-screw-filters';
+  const screwFilterGrid = make('div', 'rq-screw-filter-grid');
+  screwFilters.append(make('summary', '', 'Filtros de medida e tipo'), screwFilterGrid);
+  const screwStatus = make('p', 'price-hint');
+  screwStatus.setAttribute('role', 'status');
+  const screwResults = make('ul', 'rq-screw-results');
+  const screwMore = control('secondary', 'Ver mais variantes');
+  const screwRetry = control('secondary', 'Voltar a carregar a tarifa');
+  const screwClear = control('secondary', 'Limpar filtros');
+  const screwsPageSize = 12;
+  const screwFilterValues = new Map();
+  let screwSection = -1, screwLimit = screwsPageSize, screwArticles, screwLoading, screwFailed;
+
+  const screwSectionButtons = [['Todas as secções', 1], ...screwCatalogue.sections].map(([label, page], index) => {
+    const button = control('rq-chip', label);
+    button.onclick = () => {
+      if (screwSection === index - 1) return;
+      screwSection = index - 1;
+      screwFilterValues.clear();
+      screwLimit = screwsPageSize;
+      if (screwSection === -1) renderScrews();
+      else window.openCatalogPage(screwCatalogue.slug, page, undefined, {});
+    };
+    return button;
+  });
+  const screwFields = [
+    ['diameter', 'Diâmetro (mm)'], ['length', 'Comprimento (mm)'], ['pitch', 'Passo (mm)'],
+    ['grade', 'Classe'], ['finish', 'Acabamento'], ['head', 'Cabeça'], ['tip', 'Ponta'], ['drilling', 'Furo prévio'],
+  ];
+  const screwSelects = new Map(screwFields.map(([key, label]) => {
+    const field = make('label', '', label);
+    const select = make('select');
+    select.setAttribute('aria-label', label);
+    select.onchange = () => {
+      if (select.value) screwFilterValues.set(key, select.value);
+      else screwFilterValues.delete(key);
+      screwLimit = screwsPageSize;
+      renderScrews();
+    };
+    field.append(select);
+    screwFilterGrid.append(field);
+    return [key, {field, select}];
+  }));
+  screwFilterGrid.append(screwClear);
+  screwClear.onclick = () => {
+    screwFilterValues.clear();
+    screwLimit = screwsPageSize;
+    renderScrews();
+  };
+  screwMore.onclick = () => {
+    screwLimit += screwsPageSize;
+    renderScrews();
+  };
+  screwRetry.onclick = () => {
+    screwFailed = false;
+    renderScrews();
+  };
+  screwSections.append(...screwSectionButtons);
+  screwPanel.append(screwTitle, screwSections, screwFilters, screwStatus, screwResults, screwMore, screwRetry);
+  document.getElementById('catalog-page-title').after(screwPanel);
+
+  function renderScrewVariant(article) {
+    const { ref, name, row, matches } = article;
+    const variant = make('li', 'rq-screw-variant');
+    const heading = make('div', 'rq-screw-variant-heading');
+    const source = matches.find(page => page.section === screwSection) || matches[0];
+    const product = [ref, name];
+    const sheet = make('a', 'rq-catalogue-product-link', ref);
+    sheet.href = '#ficha/' + encodeURIComponent(ref);
+    sheet.addEventListener('click', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      openProduct(product, sheet);
+    });
+    const ai = explanation.button(ref);
+    ai.onclick = () => openExplanation(product, ai, { slug: screwCatalogue.slug, page: source.number, screw: article });
+    heading.append(sheet, ai, make('strong', '', name));
+    variant.append(heading);
+    const technical = screwCatalogue.specifications(article);
+    if (technical.length) variant.append(make('p', 'price-hint', technical.join(' · ')));
+    const prices = cataloguePrices.packagingPrices(row[2], row[4]);
+    const pricing = make('div', 'rq-screw-pricing');
+    if (typeof prices !== 'string') pricing.append(make('span', '', cataloguePrices.label));
+    pricing.append(prices);
+    variant.append(pricing);
+    const links = make('div', 'rq-screw-links');
+    for (const page of matches.filter(item => screwSection < 0 || item.section === screwSection)) {
+      const open = control('secondary', 'Ver no catálogo · p. ' + page.number);
+      open.onclick = async () => {
+        await window.openCatalogPage(screwCatalogue.slug, page.number, ref, {});
+        const image = document.getElementById('catalog-zoom');
+        if (cataloguePrices.currentSource()?.slug !== screwCatalogue.slug
+            || cataloguePrices.currentSource()?.page !== page.number) return;
+        image.focus({preventScroll: true});
+        image.scrollIntoView({block: 'start'});
+      };
+      links.append(open);
+    }
+    variant.append(links);
+    return variant;
+  }
+
+  function renderScrews() {
+    screwSectionButtons.forEach((button, index) => button.setAttribute('aria-pressed', String(index === screwSection + 1)));
+    screwRetry.hidden = !screwFailed;
+    screwMore.hidden = true;
+    if (!screwArticles) {
+      screwStatus.textContent = screwFailed ? 'Não foi possível carregar a tarifa. Podes consultar as secções no catálogo.'
+        : 'A carregar as referências e as embalagens…';
+      screwFilterGrid.hidden = true;
+      if (!screwLoading && !screwFailed) {
+        screwLoading = tariffRows().then(rows => {
+          screwArticles = rows && screwCatalogue.indexTariff(rows);
+          screwFailed = !screwArticles;
+          screwLoading = undefined;
+          if (!screwPanel.hidden) renderScrews();
+        });
+      }
+      return;
+    }
+    screwFilterGrid.hidden = false;
+    const query = input.value.trim();
+    const inScope = screwArticles.filter(article => (screwSection < 0 || article.matches.some(page => page.section === screwSection))
+      && screwCatalogue.matchQuery(article, query));
+    const filters = [...screwFilterValues];
+    for (const [key, {field, select}] of screwSelects) {
+      const fieldFilters = filters.filter(([name]) => name !== key);
+      const values = new Set(inScope.filter(article => fieldFilters.every(([name, value]) => article[name] === value))
+        .map(article => article[key]).filter(Boolean));
+      const selectedValue = screwFilterValues.get(key) || '';
+      if (selectedValue) values.add(selectedValue);
+      const choices = [...values].sort((a, b) => a.localeCompare(b, 'pt-PT', {numeric: true}));
+      select.replaceChildren(new Option('Todos', ''), ...choices.map(value => new Option(value.replace('.', ','), value)));
+      select.value = selectedValue;
+      field.hidden = !choices.length;
+    }
+    screwClear.hidden = !filters.length;
+    if (!query && !filters.length) {
+      screwStatus.textContent = screwSection < 0 ? 'Pesquisa na barra por referência, norma, medida ou aplicação.'
+        : 'As variantes da página atual aparecem por baixo da imagem.';
+      screwResults.replaceChildren();
+      return;
+    }
+    const matches = inScope.filter(article => filters.every(([key, value]) => article[key] === value));
+    const exact = matches.findIndex(article => article.ref === query);
+    if (exact > 0) matches.unshift(...matches.splice(exact, 1));
+    screwStatus.textContent = matches.length === 0 ? 'Sem variantes para esta pesquisa e estes filtros.'
+      : matches.length === 1 ? '1 variante' : quantities.format(matches.length) + ' variantes';
+    screwResults.replaceChildren(...matches.slice(0, screwLimit).map(renderScrewVariant));
+    screwMore.hidden = matches.length <= screwLimit;
+  }
+
   function regularAmounts(ref) {
     const row = loadedTariff?.get(String(ref));
     return row && cataloguePrices.packagingAmounts(row[2], row[4]);
@@ -1049,7 +1221,8 @@
       return;
     }
     const sparco = sparcoArticle(ref);
-    const entry = cataloguePrices.entryFor(ref) || (sparco && [ref, sparco.title])
+    const screw = screwArticles?.find(article => article.ref === ref);
+    const entry = cataloguePrices.entryFor(ref) || (screw && [screw.ref, screw.name]) || (sparco && [ref, sparco.title])
       || (Object.hasOwn(catalogueSources.refs, ref) && [ref, ref])
       || (catalogueScope?.ranking && salesRanking?.get(ref)?.product);
     if (entry) {
@@ -1094,7 +1267,7 @@
     if (viewer.open) viewer.close();
     const original = [...document.querySelectorAll('#catalog-prices [data-catalogue-explanation]')]
       .find(candidate => candidate.dataset.catalogueExplanation === ref);
-    openExplanation(entry, original || button, cataloguePrices.currentSource());
+    openExplanation(entry, original || button, cataloguePrices.currentSource(ref));
   });
 
   document.addEventListener('click', event => {
@@ -1601,6 +1774,11 @@
 
   function run() {
     clearTimeout(timer);
+    if (catalogueScope?.slug === screwCatalogue.slug) {
+      clear.hidden = !input.value;
+      renderScrews();
+      return;
+    }
     refreshSubfamilies();
     const text = input.value.trim();
     clear.hidden = !input.value;
@@ -1669,6 +1847,11 @@
 
   function submitSearch() {
     const text = input.value.trim();
+    if (catalogueScope?.slug === screwCatalogue.slug) {
+      restart();
+      input.blur();
+      return;
+    }
     if (availableFamilyCode(text)) return lockFamily(text);
     const asking = !catalogueScope?.ranking && !QuickSearch.promotionQuery(text) && CatalogueChat.isQuestion(BlinkSearch.normalize, text, previous);
     submittedQuestion = asking ? text : undefined;
@@ -1689,7 +1872,7 @@
     run();
     if (!search) render();
     // The page frame switches between the catalogue covers and the results.
-    const active = Boolean(catalogueContext?.campaign || catalogueContext?.ranking || input.value.trim()
+    const active = catalogueScope?.slug !== screwCatalogue.slug && Boolean(catalogueContext?.campaign || catalogueContext?.ranking || input.value.trim()
       || (!readingCatalogueFilter && (referenceFamily || family.value || subfamily.value || catalog.value)));
     document.dispatchEvent(new CustomEvent('rq-change', { detail: { active } }));
   }
@@ -1770,12 +1953,15 @@
   window.addEventListener('pagehide', () => finishVoice('', true));
 
   input.addEventListener('input', () => {
+    screwLimit = screwsPageSize;
     finishVoice('', true);
     clear.hidden = !input.value;
     clearTimeout(timer);
     timer = setTimeout(restart, 120);
   });
-  input.addEventListener('focus', () => showFilters(false));
+  input.addEventListener('focus', () => {
+    if (screwPanel.hidden) showFilters(false);
+  });
   form.addEventListener('submit', event => {
     event.preventDefault();
     finishVoice('', true);
@@ -1784,6 +1970,7 @@
   clear.onclick = () => {
     finishVoice('', true);
     input.value = '';
+    screwLimit = screwsPageSize;
     restart();
     input.focus();
   };
@@ -1792,7 +1979,17 @@
     hideFilters.hidden = !open;
     filtersButton.setAttribute('aria-expanded', String(open));
   }
-  filtersButton.onclick = () => showFilters(filters.hidden);
+  filtersButton.onclick = () => {
+    if (screwPanel.hidden) {
+      showFilters(filters.hidden);
+      return;
+    }
+    screwFilters.open = !screwFilters.open;
+    if (screwFilters.open) screwPanel.scrollIntoView({block: 'start'});
+  };
+  screwFilters.addEventListener('toggle', () => {
+    if (!screwPanel.hidden) filtersButton.setAttribute('aria-expanded', String(screwFilters.open));
+  });
   hideFilters.onclick = () => {
     showFilters(false);
     filtersButton.focus({ preventScroll: true });
@@ -1810,13 +2007,39 @@
   function updateScope() {
     bar.classList.toggle('rq-campaign', Boolean(catalogueContext?.campaign));
     catalog.closest('label').hidden = Boolean(catalogueScope);
+    const screws = catalogueScope?.slug === screwCatalogue.slug;
+    screwPanel.hidden = !screws;
+    filtersButton.setAttribute('aria-controls', screws ? screwFilters.id : filters.id);
+    filtersButton.setAttribute('aria-expanded', String(screws ? screwFilters.open : !filters.hidden));
+    if (!screws && !referenceFamily) {
+      input.placeholder = searchPlaceholder;
+      input.setAttribute('aria-label', searchLabel);
+    }
+    if (screws) {
+      input.placeholder = 'Medida, norma ou referência';
+      input.setAttribute('aria-label', 'Pesquisar no catálogo Parafusos');
+    }
     scopeLabel.textContent = catalogueScope ? 'A pesquisar em ' + catalogueScope.name : '';
     if (catalogueScope) input.setAttribute('aria-describedby', scopeLabel.id);
     else input.removeAttribute('aria-describedby');
   }
   document.addEventListener('rq-catalogue', event => {
     if (!catalogueContext && !event.detail) return;
+    const sameScrewReader = catalogueScope?.slug === screwCatalogue.slug
+      && event.detail?.slug === screwCatalogue.slug && event.detail.preserveFilters;
+    const wasScrewReader = !screwPanel.hidden;
     catalogueContext = catalogueScope = event.detail;
+    if (sameScrewReader) {
+      readingCatalogueFilter = true;
+      renderScrews();
+      return;
+    }
+    if (wasScrewReader || catalogueScope?.slug === screwCatalogue.slug) {
+      screwSection = -1;
+      screwFilterValues.clear();
+      screwLimit = screwsPageSize;
+      screwFilters.open = false;
+    }
     readingCatalogueFilter = Boolean(event.detail?.preserveFilters);
     finishVoice('', true);
     input.value = '';

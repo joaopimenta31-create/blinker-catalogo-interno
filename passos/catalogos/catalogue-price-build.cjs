@@ -129,6 +129,10 @@ function patchReader() {
   if (/^(auto|manutencao)-pequeno-material$/.test(detail.slug) && selected.reference_method !== 'rejected_misattribution') {
     Object.assign(detail, window.BlinkerCataloguePrices.smallMaterialPrices(selected, prices));
   }
+  if (detail.slug === 'parafusos' && selected.reference_method !== 'rejected_misattribution') {
+    const screws = window.BlinkerScrewCatalogue.indexTariff(prices);
+    detail.screwArticles = screws.filter(article => article.matches.some(page => page.number === detail.number));
+  }
   document.dispatchEvent(new CustomEvent('blinker-catalogue-prices', {detail}));`;
   reader = reader.slice(0, reader.indexOf(start)) + pagePrices
     + reader.slice(reader.indexOf(end) + end.length);

@@ -388,6 +388,7 @@ if (privatePdfs) {
 const imageSourcesUrl = emit('image-sources.json', JSON.stringify(imageSources));
 const cataloguePrices = require('../catalogos/catalogue-price-build.cjs')();
 const productExplanationUrl = emit('product-explanation.js', read('src/catalogos/product-explanation.js'));
+const screwCatalogueUrl = emit('screw-catalogue.js', read('src/catalogos/screw-catalogue.js'));
 const cataloguePricesUrl = emit('catalogue-prices.js', read(path.join(source, 'catalogue-prices.js'))
   .replace('CATALOGUE_PRICE_ASSETS', JSON.stringify(cataloguePrices)));
 const pageUrl = emit('page.js', read(path.join(source, 'page.js'))
@@ -397,7 +398,7 @@ const pageUrl = emit('page.js', read(path.join(source, 'page.js'))
 const cssUrl = emit('page.css', read(path.join(source, 'page.css')));
 
 const tag = url => '<script src="' + url + '"></script>';
-const addition = '<link rel="stylesheet" href="' + cssUrl + '">' + [dataUrl, coreUrl, objectiveUrl, chatUrl, productExplanationUrl, cataloguePricesUrl, pageUrl].map(tag).join('');
+const addition = '<link rel="stylesheet" href="' + cssUrl + '">' + [dataUrl, coreUrl, objectiveUrl, chatUrl, productExplanationUrl, screwCatalogueUrl, cataloguePricesUrl, pageUrl].map(tag).join('');
 fs.appendFileSync(index, '\n' + addition + '\n');
 
 // Exercise the search against the data the main page loads.

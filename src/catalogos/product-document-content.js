@@ -211,6 +211,15 @@ function sparcoCharacteristics(article) {
 }
 
 async function productExplanationEvidence(ref, preferredPage) {
+  const screwCatalogue = window.BlinkerScrewCatalogue;
+  const screw = preferredPage?.screw;
+  if (screwCatalogue && preferredPage?.slug === screwCatalogue.slug && screw?.ref === ref) {
+    return {
+      text: [screw.name, ...screwCatalogue.specifications(screw)].filter(Boolean).join('\n'),
+      source: 'Parafusos · pág. ' + preferredPage.page + ' e tarifa',
+    };
+  }
+
   const lighting = maintenanceLightingArticle(ref);
   if (lighting) {
     return { text: maintenanceLightingEvidence(lighting), source: 'Manutenção Geral · pág. ' + lighting.page };
