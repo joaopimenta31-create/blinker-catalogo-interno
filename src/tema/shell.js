@@ -133,6 +133,9 @@
       };
       list.append(entry);
     }
+    const audit = make('a', 'action', 'Auditoria dos catálogos');
+    audit.href = '/auditoria.html';
+    list.append(audit);
     const replaced = ['Produtos', 'Catálogos visuais', '1HOURTEC'];
     const proposal = [...document.querySelectorAll('button')]
       .find(button => /^Proposta \(\d+\)$/.test(button.textContent));
