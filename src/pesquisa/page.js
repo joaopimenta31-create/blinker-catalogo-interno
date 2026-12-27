@@ -1223,12 +1223,27 @@
       anchor.after(amount);
       applyTariff(amount, product[0]);
     }
+    const photoNavigation = returnToResults?.photoNavigation;
+    if (photoNavigation) {
+      const close = document.querySelector('#modal .dialog button[onclick="closeModal()"]');
+      if (close) {
+        close.textContent = 'Voltar aos resultados';
+        const home = control('rq-photo-product-home', 'Página principal');
+        home.onclick = () => {
+          returnToResults.photoNavigation = {...photoNavigation,onReturn:photoNavigation.onHome};
+          window.closeModal();
+        };
+        close.after(home);
+      }
+    }
     document.querySelector('#modal .dialog button')?.focus({ preventScroll: true });
   }
 
   function restoreProductSearch() {
     if (!returnToResults) return;
-    const { trigger, x, y } = returnToResults;
+    const { trigger, x, y, photoNavigation } = returnToResults;
+    returnToResults = undefined;
+    if (photoNavigation?.onReturn) { photoNavigation.onReturn(); return; }
     if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     else input.focus({ preventScroll: true });
     window.scrollTo(x, y);
@@ -1303,10 +1318,10 @@
     bar.after(productLinkNotice);
   }
 
-  function openProduct(product, trigger = document.activeElement) {
+  function openProduct(product, trigger = document.activeElement, photoNavigation) {
     const ref = String(product[0]);
     if (ref === activeProduct) return;
-    returnToResults = { trigger, x: window.scrollX, y: window.scrollY };
+    returnToResults = { trigger, x: window.scrollX, y: window.scrollY, photoNavigation };
     history.pushState({ ...history.state, blinkerProduct: true }, '', productHashPrefix + encodeURIComponent(ref));
     followProductLink();
   }
@@ -2226,9 +2241,11 @@
       appendProductThumbnail(container,photo,page);
       return true;
     },
-    open(ref) {
+    open(ref, photoNavigation) {
       const product = PRODUCTS.find(row => String(row[0]) === String(ref));
-      if (product) openProduct(product);
+      if (!product) return false;
+      openProduct(product,document.activeElement,photoNavigation);
+      return true;
     },
     search(term) {
       // The photo search overrides the previous catalogue/family filter, not the toolbar layout.
