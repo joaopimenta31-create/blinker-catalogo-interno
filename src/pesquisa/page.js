@@ -2185,6 +2185,46 @@
       lockFamily(code);
     },
   });
+  // Photo analysis is global, even when the seller was browsing a scoped catalogue.
+  const photoDomains = {
+    pneumatic:/pneumat|racor|tecal|ar comprimido|suspensao/,
+    electrical:/eletric|electric|eletron|electron|cablag|sensor|fusivel|rele/,
+    hydraulic:/hidraul|hydraul|oleohidraul/,
+    mechanical:/mecan|motor|transmissao|rolamento|suspensao/,
+    fastening:/fixac|parafus|rebite|porca|anilha|abracadeira/,
+    lighting:/ilumin|lampad|farol|led/,
+    chemical:/quimic|limpez|lubrific|vedant|adesiv|tinta/,
+    tools:/ferrament|chave|alicate|maquina|diagnost/
+  };
+  function photoDomainMatch(product,domain) {
+    const pattern = photoDomains[domain];
+    if (!pattern) return true;
+    const ref = String(product[0]);
+    const family = window.QUICK_DATA.referenceFamilyNames[QuickSearch.referenceFamilyCode(ref)] || [];
+    return pattern.test(BlinkSearch.normalize([product[1],...family,...sections(ref)].join(' ')));
+  }
+  window.BlinkerPhotoCatalogue = {
+    lookup(queries) {
+      if (!search) return null;
+      return QuickSearch.photoMatches(search,queries,5,photoDomainMatch).map(group => ({...group,
+        entries:group.entries.map(product => ({ref:String(product[0]),name:product[1],sources:referenceSources(String(product[0]))}))
+      }));
+    },
+    open(ref) {
+      const product = PRODUCTS.find(row => String(row[0]) === String(ref));
+      if (product) openProduct(product);
+    },
+    search(term) {
+      // The photo search overrides the previous catalogue/family filter, not the toolbar layout.
+      document.dispatchEvent(new CustomEvent('rq-catalogue',{detail:undefined}));
+      setReferenceFamily();
+      for (const field of selects) field.selectedIndex = 0;
+      subfamily.selectedIndex = 0;
+      readingCatalogueFilter = false;
+      input.value = term;
+      submitSearch();
+    }
+  };
   document.dispatchEvent(new Event('rq-ready'));
 
   // Let the page paint before building the index, which takes a moment on a phone.

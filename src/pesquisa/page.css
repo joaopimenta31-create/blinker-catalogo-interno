@@ -290,3 +290,11 @@ p.rq-promotion-condition{margin:5px 0 0}
 @media(max-width:400px){.rq-bar form{gap:4px}.rq-bar{padding-inline:8px}.rq-bar .rq-filters-button{padding-inline:9px}.rq-bar .rq-clear:not([hidden])~.rq-photo{display:none}}
 .blinker-offline-notice{margin:0;padding:8px 16px;background:#fff0e5;color:#813400;font-size:13px;text-align:center}
 .blinker-offline-notice[hidden]{display:none}
+.blinker-photo-dialog [data-analysis] h3{margin:16px 0 6px;font-size:16px}
+.blinker-photo-dialog [data-analysis] p{font-size:14px;margin:6px 0}
+.blinker-photo-dialog .photo-match-group{border-top:1px solid #e3e6ea;padding:10px 0}
+.blinker-photo-dialog .photo-match-group>strong{display:block;font-size:14px;margin-bottom:4px}
+.blinker-photo-dialog .photo-match-card{display:flex;width:100%;margin:5px 0;flex-direction:column;align-items:flex-start;text-align:left;gap:4px}
+.blinker-photo-dialog .photo-match-card b{color:#813400;font-size:16px}
+.blinker-photo-dialog .photo-match-card small{color:#515d67}
+.blinker-photo-dialog [data-terms] button{font-size:14px}

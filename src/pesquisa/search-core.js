@@ -441,8 +441,29 @@
     return [...products].sort((a, b) => order === 'low' ? price(a) - price(b) : price(b) - price(a));
   }
 
+  // Photo suggestions are separate searches, never silently weakened to an unrelated word.
+  // The model cannot create product rows: only the existing catalogue index can do that.
+  function photoMatches(search, queries, limit = 5, acceptDomain = () => true) {
+    const seen = new Set();
+    return (Array.isArray(queries) ? queries : []).slice(0,8).flatMap(({term,kind,domain} = {}) => {
+      if (typeof term !== 'string' || !term.trim() || !['possible','related'].includes(kind)) return [];
+      const match = search(term.trim(), domain && domain !== 'general' ? p => acceptDomain(p,domain) : undefined);
+      if (match.ignored?.length || match.corrected?.length || match.similar?.length) return [];
+      const code = /^\d{5,}$/.test(term.replace(/[ .-]/g,''));
+      const exact = term.replace(/[ .-]/g,'');
+      const products = match.results.filter(p => !code || String(p[0]) === exact);
+      const unique = products.filter(p => {
+        if (seen.has(String(p[0]))) return false;
+        return true;
+      });
+      const entries = unique.slice(0,limit);
+      for (const product of entries) seen.add(String(product[0]));
+      return entries.length ? [{term,kind,domain,entries,count:products.length}] : [];
+    });
+  }
+
   const api = {
-    createSearch, facets, applyFacets, matchesFilters, sortByPrice, promotionQuery, monthlyPromotionQuery,
+    createSearch, photoMatches, facets, applyFacets, matchesFilters, sortByPrice, promotionQuery, monthlyPromotionQuery,
     toolsPromotionQuery, volumePromotionQuery, referenceFamilyCode, buildReferenceFamilies,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;

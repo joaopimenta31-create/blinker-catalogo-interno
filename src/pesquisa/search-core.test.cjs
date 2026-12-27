@@ -275,3 +275,25 @@ test('Portuguese range connectors are not amperage or standalone dimensions', ()
   assert.deepEqual(applyFacets(rows,[{group:'dimension',value:'20 mm'}]).map(p=>p[0]), ['2']);
   assert.deepEqual(applyFacets(rows,[{group:'range',value:'12–20 mm'}]).map(p=>p[0]), ['1']);
 });
+test('photo analysis returns only catalogue rows and rejects weakened or corrected queries', () => {
+  const {photoMatches} = require('./search-core.js');
+  const items = [['016852403','CONECTOR DE 4 VIAS REGULAR'],['016852401','CONECTOR DE 3 VIAS REGULAR'],['016851301','LIGACAO EM CRUZ REGULAR']];
+  const lookup = createSearch(globalThis.BlinkSearch, items, {hourtec:[],wahlen:[],wahlenMachines:[]});
+  const groups = photoMatches(lookup,[
+    {term:'sensor de pressao',kind:'possible'},
+    {term:'conector 4 vias',kind:'related'},
+    {term:'conector 4 vias',kind:'related'},
+    {term:'conector zxxyzz',kind:'possible'},
+    {term:'0168524',kind:'possible'},
+    {term:'ligacao em cruz',kind:'related'}
+  ]);
+  assert.deepEqual(groups.map(g=>g.entries.map(p=>p[0])),[['016852403'],['016851301']]);
+  assert.equal(groups[0].kind,'related');
+});
+test('photo lookup separates pneumatic and electrical connectors when domain evidence is available', () => {
+  const {photoMatches} = require('./search-core.js');
+  const items = [['016852403','CONECTOR DE 4 VIAS REGULAR'],['0331264','KIT CONECTOR ESTANCO PORTA FEMEAS 4 VIAS']];
+  const lookup = createSearch(globalThis.BlinkSearch, items, {hourtec:[],wahlen:[],wahlenMachines:[]});
+  const groups = photoMatches(lookup,[{term:'conector 4 vias',kind:'related',domain:'pneumatic'}],5,(p,domain)=>domain==='pneumatic'&&p[0].startsWith('016'));
+  assert.deepEqual(groups[0].entries.map(p=>p[0]),['016852403']);
+});
