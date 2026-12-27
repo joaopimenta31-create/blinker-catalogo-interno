@@ -31,7 +31,18 @@
   }
 
   function createSearch(engine, products, brands) {
-    const index = engine.createIndex(products, { products: {} }, brands.catalogueKeywords);
+    const keywords = {...brands.catalogueKeywords};
+    // Catálogo Veículos Industriais, p. 26: the official PDF calls this product
+    // "União em cruz sistema ABC", while the tariff calls it "CRUZ SISTEMA ABC REGULAR".
+    // Additional searchable words retain the actual product row and reference.
+    const documentedKeywords = {
+      '016851301':'uniao em cruz sistema ABC racores pneumáticos composto compósito veículos industriais travões suspensão',
+      '016852403':'bloco quatro vias sistema ABC pneumático',
+      '016852401':'bloco tres vias sistema ABC pneumático',
+      '016852402':'bloco tres vias sistema ABC pneumático'
+    };
+    for (const [ref,text] of Object.entries(documentedKeywords)) keywords[ref] = [keywords[ref],text].filter(Boolean).join(' ');
+    const index = engine.createIndex(products, { products: {} }, keywords);
     const hourtec = new Set(brands.hourtec);
     const wahlen = new Set(brands.wahlen);
     const machines = new Set(brands.wahlenMachines);
@@ -441,11 +452,40 @@
     return [...products].sort((a, b) => order === 'low' ? price(a) - price(b) : price(b) - price(a));
   }
 
+  // Expand visual geometry into separate, documented catalogue hypotheses.
+  // Never identify a generic four-way block and a cross as interchangeable.
+  function expandPhotoQueries(analysis = {}) {
+    const queries = (Array.isArray(analysis.queries) ? analysis.queries : []).filter(q =>
+      typeof q?.term === 'string' && q.term.trim() && ['possible','related'].includes(q.kind)).slice(0,8);
+    const text = plain([analysis.identification,analysis.evidence,analysis.geometry,analysis.context,
+      ...queries.map(q=>q.term)].filter(Boolean).join(' '));
+    const pneumatic = queries.some(q=>q.domain === 'pneumatic') ||
+      /pneumat|ar comprimido|circuito de ar|reservatorio de ar|tubos? de ar|sistema abc|raufoss|racor|raccord|air brake/.test(text);
+    const cross = /\b(?:cruz|cruceta|cross|cruciforme)\b|forma (?:de|em) (?:x|\+)|quatro (?:bocas|portas|saidas|ligacoes) opostas/.test(text);
+    const four = /\b(?:4|quatro|cuatro|four)\s*(?:vias?|portas?|bocas?|saidas?|ligacoes?|conexoes?|entradas?|way|ports?)/.test(text);
+    const multi = /(?:bloco|coletor|colector|distribuidor|manifold).{0,55}(?:pneumat|ar comprimido|racor|conector|uniao|tubos?|vias?)|(?:pneumat|racor|conector|uniao|tubos?).{0,55}(?:bloco|coletor|colector|distribuidor|manifold)|(?:varias|multiplas|diversas) (?:bocas|portas|vias|saidas|ligacoes|conexoes|tubos)/.test(text);
+    const assembly = /sensor|pressostat|electrovalv|eletrovalv|valvula|ficha eletr|conector eletr/.test(text) && /racor|tubo|mangueira|bloco|coletor|colector|distribuidor|uniao/.test(text);
+    const specificOther = /\b(?:3|tres|three)\s*(?:vias?|portas?|bocas?|saidas?|ligacoes?)|(?:uniao|racor|conector) (?:em )?[ty]\b|cotovelo/.test(text);
+    const extra = [];
+    if (pneumatic && (cross || four || ((multi || assembly) && !specificOther))) {
+      // The ABC cross and the separate four-way block are both printed on p. 26.
+      // "possible" here refers to a part to inspect, not a confirmed match.
+      extra.push({term:'cruz sistema abc',kind:cross?'possible':'related',domain:'pneumatic',catalogueHypothesis:true});
+      if (!cross || four) extra.push({term:'conector 4 vias',kind:'related',domain:'pneumatic',catalogueHypothesis:true});
+    }
+    const seen = new Set();
+    return [...extra,...queries].filter(q=>{
+      const key=plain(q.term).trim()+'|'+(q.domain||'general');
+      if(seen.has(key))return false;
+      seen.add(key);return true;
+    }).slice(0,10);
+  }
+
   // Photo suggestions are separate searches, never silently weakened to an unrelated word.
   // The model cannot create product rows: only the existing catalogue index can do that.
   function photoMatches(search, queries, limit = 5, acceptDomain = () => true) {
     const seen = new Set();
-    return (Array.isArray(queries) ? queries : []).slice(0,8).flatMap(({term,kind,domain} = {}) => {
+    return (Array.isArray(queries) ? queries : []).slice(0,10).flatMap(({term,kind,domain,catalogueHypothesis} = {}) => {
       if (typeof term !== 'string' || !term.trim() || !['possible','related'].includes(kind)) return [];
       const match = search(term.trim(), domain && domain !== 'general' ? p => acceptDomain(p,domain) : undefined);
       if (match.ignored?.length || match.corrected?.length || match.similar?.length) return [];
@@ -458,12 +498,12 @@
       });
       const entries = unique.slice(0,limit);
       for (const product of entries) seen.add(String(product[0]));
-      return entries.length ? [{term,kind,domain,entries,count:products.length}] : [];
+      return entries.length ? [{term,kind,domain,catalogueHypothesis,entries,count:products.length}] : [];
     });
   }
 
   const api = {
-    createSearch, photoMatches, facets, applyFacets, matchesFilters, sortByPrice, promotionQuery, monthlyPromotionQuery,
+    createSearch, expandPhotoQueries, photoMatches, facets, applyFacets, matchesFilters, sortByPrice, promotionQuery, monthlyPromotionQuery,
     toolsPromotionQuery, volumePromotionQuery, referenceFamilyCode, buildReferenceFamilies,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;

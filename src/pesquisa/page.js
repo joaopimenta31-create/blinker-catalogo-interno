@@ -1400,10 +1400,19 @@
   }, true);
 
   function referenceSources(ref) {
-    return (catalogueSources.refs[ref] || []).map(([id, page]) => {
+    const entries = (catalogueSources.refs[ref] || []).map(([id, page]) => {
       const [slug, name] = catalogueSources.names[id];
       return { slug, name, page };
     });
+    // These references and the distinct product illustrations are documented in
+    // the project PDF Veículos Industriais p. 26.
+    const abcPage26 = new Set(['016851301','016852403','016852401','016852402','016851201','016851202','016157','016158','016851102','016851001','016851004','01685501','01685502','01685503','01685504']);
+    if (abcPage26.has(String(ref))) {
+      const existing = entries.findIndex(source=>source.slug==='veiculos-industriais'&&Number(source.page)===26);
+      const source = existing >= 0 ? entries.splice(existing,1)[0] : {slug:'veiculos-industriais',name:'Veículos Industriais',page:26};
+      entries.unshift(source);
+    }
+    return entries;
   }
 
   function productSources(ref) {
@@ -2204,11 +2213,18 @@
     return pattern.test(BlinkSearch.normalize([product[1],...family,...sections(ref)].join(' ')));
   }
   window.BlinkerPhotoCatalogue = {
+    queries(analysis) { return QuickSearch.expandPhotoQueries(analysis); },
     lookup(queries) {
       if (!search) return null;
       return QuickSearch.photoMatches(search,queries,5,photoDomainMatch).map(group => ({...group,
         entries:group.entries.map(product => ({ref:String(product[0]),name:product[1],sources:referenceSources(String(product[0]))}))
       }));
+    },
+    illustrate(ref,container) {
+      const photo = photos[ref], page = pageImage(ref);
+      if (photo == null && !page) return false;
+      appendProductThumbnail(container,photo,page);
+      return true;
     },
     open(ref) {
       const product = PRODUCTS.find(row => String(row[0]) === String(ref));

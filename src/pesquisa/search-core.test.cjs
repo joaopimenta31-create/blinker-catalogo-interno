@@ -297,3 +297,35 @@ test('photo lookup separates pneumatic and electrical connectors when domain evi
   const groups = photoMatches(lookup,[{term:'conector 4 vias',kind:'related',domain:'pneumatic'}],5,(p,domain)=>domain==='pneumatic'&&p[0].startsWith('016'));
   assert.deepEqual(groups[0].entries.map(p=>p[0]),['016852403']);
 });
+test('ABC cross and multi-way block remain distinct catalogued hypotheses for a marked pneumatic distribution piece', () => {
+  const {expandPhotoQueries,photoMatches} = require('./search-core.js');
+  const products = [
+    ['016851301','CRUZ SISTEMA ABC REGULAR'],
+    ['016852403','CONECTOR DE 4 VIAS REGULAR'],
+    ['0331264','KIT CONECTOR ESTANCO PORTA FEMEAS 4 VIAS'],
+    ['016701','UNIÃO CRUZ PLASTICO (CANO 4)']
+  ];
+  const lookup = createSearch(globalThis.BlinkSearch,products,{hourtec:[],wahlen:[],wahlenMachines:[]});
+  const result = expandPhotoQueries({identification:'Bloco de distribuição pneumática com sensor',evidence:'Rosca, várias ligações, corpo plástico e ficha elétrica',queries:[{term:'sensor de pressão',kind:'possible',domain:'pneumatic'},{term:'conector 4 vias',kind:'related',domain:'pneumatic'}]});
+  assert.ok(result.some(q=>q.term==='cruz sistema abc'));
+  const groups = photoMatches(lookup,result,5,(product,domain)=>domain==='pneumatic'&&product[0].startsWith('016'));
+  assert.equal(groups[0].entries[0][0],'016851301');
+  assert.equal(groups[1].entries[0][0],'016852403');
+  assert.equal(groups[0].catalogueHypothesis,true);
+  const named = lookup('união em cruz sistema ABC');
+  assert.equal(named.results[0][0],'016851301');
+  assert.deepEqual(named.ignored,[]);
+  assert.equal(expandPhotoQueries({identification:'Conector eléctrico de 4 vias',queries:[{term:'conector 4 vias',kind:'possible',domain:'electrical'}]}).some(q=>q.term==='cruz sistema abc'),false);
+  assert.equal(expandPhotoQueries({identification:'Racor pneumático em T de 3 vias',queries:[{term:'racor T',kind:'possible',domain:'pneumatic'}]}).some(q=>q.term==='cruz sistema abc'),false);
+});
+test('photo analysis recognises cross-shaped bodies without requiring brand or exact catalogue words', () => {
+  const {expandPhotoQueries} = require('./search-core.js');
+  const expanded=expandPhotoQueries({identification:'União pneumática',geometry:'Corpo em cruz com quatro bocas opostas',queries:[]});
+  assert.equal(expanded[0].term,'cruz sistema abc');
+  assert.equal(expanded[0].kind,'possible');
+});
+test('a sensor on a pneumatic assembly prompts separate connector hypotheses', () => {
+  const {expandPhotoQueries} = require('./search-core.js');
+  const suggestions = expandPhotoQueries({identification:'Sensor de pressão',evidence:'Tubos de ar ligados por racores ao reservatório de ar',queries:[{term:'sensor de pressão',kind:'possible',domain:'electrical'}]});
+  assert.ok(suggestions.some(q=>q.term==='cruz sistema abc'&&q.kind==='related'));
+});

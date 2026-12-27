@@ -4,7 +4,7 @@
   if (!button || !input) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'blinker-photo-dialog';
-  dialog.innerHTML = '<h2>Pesquisa por fotografia</h2><p>Fotografa ou assinala a peça, sem rostos, matrículas ou dados de clientes. A imagem só será enviada à IA ao carregar em Analisar.</p><label>Fotografia<input type="file" accept="image/*"></label><img alt="Fotografia selecionada" hidden><label>Contexto (opcional)<input type="text" data-context maxlength="400" placeholder="Ex.: camião, circuito de ar, marca ou modelo"></label><p role="status"></p><section data-analysis hidden><h3>Identificação provável</h3><p data-identification></p><p data-evidence></p><p data-uncertainty></p><p data-question></p><h3>Correspondências no índice Blinker</h3><p>São artigos a verificar, não equivalências confirmadas.</p><div data-candidates></div><h3>Outras pesquisas</h3><div data-terms></div></section><label hidden>Pesquisa manual (confirma ou corrige)<input type="text" data-query maxlength="100"></label><div><button type="button" data-analyze disabled>Analisar</button><button type="button" data-search hidden>Pesquisar</button><button type="button" data-close>Fechar</button></div><small>A fotografia não confirma medidas, referências ou compatibilidade. Confirma sempre no catálogo.</small>';
+  dialog.innerHTML = '<h2>Pesquisa por fotografia</h2><p>Fotografa ou assinala a peça, sem rostos, matrículas ou dados de clientes. A imagem só será enviada à IA ao carregar em Analisar.</p><label>Fotografia<input type="file" accept="image/*"></label><img alt="Fotografia selecionada" hidden><label>Contexto (opcional)<input type="text" data-context maxlength="400" placeholder="Ex.: camião, circuito de ar, marca ou modelo"></label><p role="status"></p><section data-analysis hidden><h3>Identificação provável</h3><p data-identification></p><p data-geometry></p><p data-evidence></p><p data-uncertainty></p><p data-question></p><h3>Correspondências no índice Blinker</h3><p>São artigos a verificar, não equivalências confirmadas.</p><div data-candidates></div><h3>Outras pesquisas</h3><div data-terms></div></section><label hidden>Pesquisa manual (confirma ou corrige)<input type="text" data-query maxlength="100"></label><div><button type="button" data-analyze disabled>Analisar</button><button type="button" data-search hidden>Pesquisar</button><button type="button" data-close>Fechar</button></div><small>A fotografia não confirma medidas, referências ou compatibilidade. Confirma sempre no catálogo.</small>';
   document.body.append(dialog);
   const file = dialog.querySelector('input[type=file]'), preview = dialog.querySelector('img');
   const status = dialog.querySelector('[role=status]'), query = dialog.querySelector('[data-query]');
@@ -30,23 +30,25 @@
     else { input.value = value.trim(); input.dispatchEvent(new Event('input',{bubbles:true})); input.form.requestSubmit(); }
   }
   function renderAnalysis(data) {
-    const fields = {identification:'',evidence:'Observações: ',uncertainty:'Por confirmar: ',question:'Para identificar melhor: '};
+    const fields = {identification:'',geometry:'Forma: ',evidence:'Observações: ',uncertainty:'Por confirmar: ',question:'Para identificar melhor: '};
     for (const [field,prefix] of Object.entries(fields)) {
       const node = dialog.querySelector('[data-'+field+']');
       node.textContent = data[field] ? prefix+data[field] : '';
       node.hidden = !data[field];
     }
-    const queries = (Array.isArray(data.queries) ? data.queries : []).filter(q => typeof q.term === 'string').slice(0,8);
+    const queries = window.BlinkerPhotoCatalogue?.queries({...data,context:context.value}) || (Array.isArray(data.queries) ? data.queries : []).filter(q => typeof q.term === 'string').slice(0,8);
     const groups = window.BlinkerPhotoCatalogue?.lookup(queries);
     if (!groups?.length) candidates.append(element('p',groups === null ? 'O índice ainda está a carregar. Experimenta pesquisar um dos termos abaixo.' : 'Não encontrámos correspondências para estes termos sem retirar palavras. A peça completa pode não estar no catálogo; confirma os componentes ou experimenta outro termo.'));
     for (const group of groups || []) {
       const section = element('div','');
       section.className = 'photo-match-group';
       const domainNames={pneumatic:'pneumática',electrical:'eletricidade',hydraulic:'hidráulica',mechanical:'mecânica',fastening:'fixação',lighting:'iluminação',chemical:'químicos',tools:'ferramentas'};
-      section.append(element('strong',(group.kind === 'related' ? 'Componente ou artigo relacionado: ' : 'Pesquisa possível: ')+group.term+(domainNames[group.domain] ? ' · '+domainNames[group.domain] : '')));
+      section.append(element('strong',(group.catalogueHypothesis ? 'Hipótese do catálogo a comparar: ' : group.kind === 'related' ? 'Componente ou artigo relacionado: ' : 'Pesquisa possível: ')+group.term+(domainNames[group.domain] ? ' · '+domainNames[group.domain] : '')));
       for (const item of group.entries) {
         const card = element('button','');
         card.type = 'button'; card.className = 'photo-match-card';
+        const illustration = element('span',''); illustration.className = 'photo-match-image';
+        if (window.BlinkerPhotoCatalogue?.illustrate(item.ref,illustration)) card.append(illustration);
         card.append(element('b',item.ref),element('span',item.name));
         const source = item.sources.slice(0,2).map(s => s.name+' · pág. '+s.page).join(' / ');
         card.append(element('small',source || 'Índice de referências · página por confirmar'));
