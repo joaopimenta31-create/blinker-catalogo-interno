@@ -251,3 +251,27 @@ test('compound spellings and typos preserve exact references and qualifiers', ()
   assert.deepEqual(refs(productSearch('045-2110')), ['0452110']);
   assert.deepEqual(refs(productSearch('antiferrugem 0459999')), []);
 });
+
+test('technical facets distinguish documented voltage, power, amperage and lamp type', () => {
+  const lamps = [['1','Lâmpada H4 12V 55W'], ['2','Lâmpada H7 24V 70W'], ['3','Lâmpada sem tensão indicada']];
+  const f = facets(lamps);
+  assert.equal(option(f, 'voltage', '12 V').count, 1);
+  assert.equal(option(f, 'power', '70 W').count, 1);
+  assert.equal(option(f, 'lampType', 'H4').count, 1);
+  assert.deepEqual(refs({results:applyFacets(lamps,[{group:'voltage',value:'24 V'}])}), ['2']);
+  const fuses = [['4','Fusível 10 A'], ['5','Fusível 20A'], ['6','Fusível sem indicação']];
+  assert.equal(option(facets(fuses), 'current', '10 A').count, 1);
+});
+test('technical range and capacity are explicit and unknown variants are excluded', () => {
+  const clamps = [['1','Abraçadeira 12–20 mm'], ['2','Abraçadeira 20-30 mm'], ['3','Abraçadeira 30']];
+  assert.equal(option(facets(clamps), 'range', '12–20 mm').count, 1);
+  const rows = [['4','Desengordurante 500 ml'], ['5','Desengordurante 5 L'], ['6','Desengordurante']];
+  assert.equal(option(facets(rows), 'capacity', '500 ml').count, 1);
+});
+test('Portuguese range connectors are not amperage or standalone dimensions', () => {
+  const rows = [['1','Abraçadeira 12 a 20 mm'], ['2','Abraçadeira 20 mm']];
+  const f = facets(rows);
+  assert.equal(group(f, 'current').length, 0);
+  assert.deepEqual(applyFacets(rows,[{group:'dimension',value:'20 mm'}]).map(p=>p[0]), ['2']);
+  assert.deepEqual(applyFacets(rows,[{group:'range',value:'12–20 mm'}]).map(p=>p[0]), ['1']);
+});

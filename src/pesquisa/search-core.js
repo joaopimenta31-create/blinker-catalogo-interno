@@ -223,8 +223,27 @@
     if (found) return found;
     const name = plain(product[1]).replace(/×/g, 'x');
     const d = {};
-    for (const group of ['norm', 'thread', 'size', 'finish', 'class', 'material', 'colour']) d[group] = new Set();
+    for (const group of ['norm', 'thread', 'size', 'finish', 'class', 'material', 'colour', 'voltage', 'power', 'current', 'capacity', 'weight', 'dimension', 'range', 'lampType']) d[group] = new Set();
     let rest = name;
+    // Technical filters only use explicitly stated units or lamp types.
+    const technicalUnits = {mm: 'dimension', cm: 'dimension', ml: 'capacity', l: 'capacity', lt: 'capacity',
+      kg: 'weight', g: 'weight', gr: 'weight', v: 'voltage', w: 'power', a: 'current'};
+    const unitLabels = {v: 'V', w: 'W', a: 'A', lt: 'L', l: 'L', gr: 'g', ml: 'ml'};
+    for (const match of name.matchAll(/(?<![a-z0-9.,])(\d+(?:[.,]\d+)?)\s*(mm|cm|ml|kg|gr|lt|l|g|v|w|a)(?![a-z0-9])/g)) {
+      // Do not mistake the Portuguese range connector "a" for amperes or
+      // the last number of an explicit range for a standalone dimension.
+      if (match[2] === 'a' && /^\s*\d/.test(name.slice(match.index + match[0].length))) continue;
+      if (['mm','cm'].includes(match[2]) && /\d\s*(?:-|–|a)\s*$/.test(name.slice(0, match.index))) continue;
+      d[technicalUnits[match[2]]].add(numbers(match[1]) + ' ' + (unitLabels[match[2]] || match[2]));
+    }
+    for (const match of name.matchAll(/(?<![a-z0-9.,])(\d+(?:[.,]\d+)?)\s*(?:-|–|a)\s*(\d+(?:[.,]\d+)?)\s*(mm|cm)(?![a-z0-9])/g)) {
+      d.range.add(numbers(match[1]) + '–' + numbers(match[2]) + ' ' + match[3]);
+    }
+    if (/\b(?:lampadas?|bombillas?|lamp|halogen[ao]s?)\b/.test(name)) {
+      for (const match of name.matchAll(/(?<![a-z0-9])(?:h[1-9]|h1[0-9]|hb[1-5]|h[rs]?[1-9]|d[1-8][rs]|p21w|p21\/5w|w5w|r5w|r10w|py21w|t4w)(?![a-z0-9])/g)) {
+        d.lampType.add(match[0].toUpperCase());
+      }
+    }
     // Reads every match of a pattern and removes it, so that its digits are not read again.
     function take(pattern, use) {
       rest = rest.replace(pattern, (...match) => {
@@ -281,9 +300,11 @@
 
   const groups = [
     ['kind', 'Produto'], ['type', 'Tipo'], ['section', 'Secção'], ['norm', 'Norma'], ['thread', 'Rosca'],
-    ['size', 'Medida'], ['finish', 'Acabamento'], ['class', 'Classe'], ['material', 'Material'], ['colour', 'Cor'],
+    ['size', 'Medida'], ['dimension', 'Dimensão indicada'], ['range', 'Intervalo indicado'],
+    ['voltage', 'Tensão'], ['power', 'Potência'], ['current', 'Corrente'], ['lampType', 'Tipo de lâmpada'],
+    ['capacity', 'Capacidade'], ['weight', 'Peso indicado'], ['finish', 'Acabamento'], ['class', 'Classe'], ['material', 'Material'], ['colour', 'Cor'],
   ];
-  const measured = new Set(['norm', 'thread', 'size', 'class']);
+  const measured = new Set(['norm', 'thread', 'size', 'class', 'dimension', 'range', 'voltage', 'power', 'current', 'capacity', 'weight', 'lampType']);
   const noSections = () => [];
   // catalog(ref): what a catalogue table says about a reference: { table, norm?, finish?, values }.
   const noCatalog = () => undefined;

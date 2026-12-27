@@ -9,6 +9,7 @@ const searchBar = `<div class="rq-bar">
         aria-label="Pesquisar produtos ou colocar uma pergunta" enterkeyhint="search" autocomplete="off" spellcheck="false">
       <button class="rq-clear" type="button" aria-label="Limpar pesquisa" hidden>✕</button>
       <button class="rq-microphone" type="button" aria-label="Pesquisa por voz" aria-pressed="false" title="Pesquisa por voz"></button>
+      <button class="rq-photo" type="button" aria-label="Pesquisa por fotografia" title="Pesquisa por fotografia"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h4l2-2h4l2 2h4v14H4z"/><circle cx="12" cy="12.5" r="3.5"/></svg></button>
       <button class="rq-submit" type="submit" aria-label="Pesquisar"></button>
     </div>
     <button class="rq-filters-button" type="button" aria-expanded="false">Filtros</button>
