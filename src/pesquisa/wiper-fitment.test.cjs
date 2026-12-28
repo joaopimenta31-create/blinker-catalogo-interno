@@ -19,18 +19,28 @@ test('vehicle geometry is applied only on the matching page fingerprint',()=>{
   assert.equal(build(source+' extra').rows.length,0);
   assert.equal(build(source).options.length,5,'undocumented tariff option excluded');
 });
-test('date bounds and month selection are inclusive; no extrapolation after catalogue',()=>{
+test('closed date bounds and month selection are inclusive',()=>{
   assert.equal(W.covers(example,2005,2),false);
   assert.equal(W.covers(example,2005,3),true);
   assert.equal(W.covers(example,2008,9),true);
   assert.equal(W.covers(example,2008,10),false);
-  assert.equal(W.covers({...example,to:'+'},2011),true);
-  assert.equal(W.covers({...example,to:'+'},2012),false);
+  assert.equal(W.covers(example,2012),false);
+  assert.equal(W.covers(example,2026),false);
   assert.equal(W.covers(example,'all'),true);
 });
-test('blanks are not open-ended intervals',()=>{
-  assert.equal(W.covers({...example,to:''},2005),true);
-  assert.equal(W.covers({...example,to:''},2006),false);
+test('an absent end year or open interval marker stays valid from its start',()=>{
+  for(const to of ['','-','+',undefined,null]){
+    const row={...example,to};
+    assert.equal(W.covers(row,2004),false);
+    assert.equal(W.covers(row,2005,2),false);
+    assert.equal(W.covers(row,2005,3),true);
+    assert.equal(W.covers(row,2006),true);
+    assert.equal(W.covers(row,2012),true);
+    assert.equal(W.covers(row,2026,12),true);
+  }
+  assert.equal(W.covers({...example,to:'malformed'},2026),false);
+});
+test('a missing start is not inferred',()=>{
   assert.equal(W.covers({...example,from:'-'},2007),false);
   assert.equal(W.covers({...example,from:'-'},2008),true);
   assert.equal(W.covers({...example,from:'-',to:'+'},2008),false);
@@ -52,10 +62,12 @@ test('preserves multiple generations and date periods without merging dimensions
   assert.deepEqual(f.models(example.brand),['Modelo A','Modelo B']);
   assert.equal(f.matches(example.brand,example.model,2008).length,2);
   assert.equal(f.matches(example.brand,example.model,2008,10).length,1);
-  assert.equal(f.matches(example.brand,example.model,2026).length,0);
+  assert.equal(f.matches(example.brand,example.model,2026).length,1);
+  assert.equal(f.matches(example.brand,example.model,2026)[0].driver,65);
   assert.equal(f.matches(example.brand,example.model,'all').length,2);
 });
 test('printed dates preserve month and open end explicitly',()=>{
-  assert.equal(W.period({...example,to:'+'}),'03/2005 – sem fim indicado');
+  for(const to of ['','-','+',null]) assert.equal(W.period({...example,to}),'03/2005 – em vigor (sem data de fim)');
+  assert.equal(W.period(example),'03/2005 – 09/2008');
   assert.equal(W.date('45'),null);
 });

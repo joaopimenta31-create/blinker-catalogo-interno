@@ -59,15 +59,17 @@
     }
     return {rows,options,earliest:EARLIEST,latest:LATEST,verifiedPages:verified.size};
   }
-  function covers(row,year,month,latest=LATEST){
+  // A missing final year (including the printed "+" or dash) is an open interval.
+  const openEnd=value=>['','-','+'].includes(String(value??'').trim());
+  function covers(row,year,month){
     if(year==='all')return true;
     const y=Number(year);
-    if(!Number.isInteger(y)||y<EARLIEST||y>latest)return false;
+    if(!Number.isInteger(y)||y<EARLIEST)return false;
     const start=date(row.from),end=date(row.to);
     if(!start&&!end)return false;
-    // A blank is not equivalent to an open-ended interval. Only match the known boundary year.
+    // A missing start does not establish an earlier application.
     if(!start&&y!==end?.year)return false;
-    if(!end&&row.to!=='+'&&y!==start?.year)return false;
+    if(!end&&!openEnd(row.to))return false;
     const m=Number(month)||0;
     if(start&&(y<start.year||y===start.year&&m&&start.month&&m<start.month))return false;
     if(end&&(y>end.year||y===end.year&&m&&end.month&&m>end.month))return false;
@@ -79,7 +81,7 @@
     return d.month?String(d.month).padStart(2,'0')+'/'+d.year:String(d.year);
   }
   function period(row){
-    return (formatDate(row.from)||'Início não indicado')+' – '+(row.to==='+'?'sem fim indicado':formatDate(row.to)||'fim não indicado');
+    return (formatDate(row.from)||'Início não indicado')+' – '+(openEnd(row.to)&&date(row.from)?'em vigor (sem data de fim)':formatDate(row.to)||'fim não indicado');
   }
   function createFinder(data){
     const rows=Array.isArray(data?.rows)?data.rows:[],options=Array.isArray(data?.options)?data.options:[];
@@ -89,7 +91,7 @@
       available:rows.length>0,earliest,latest,
       brands:unique(rows.map(r=>r.brand)),
       models(brand){return unique(rows.filter(r=>r.brand===brand).map(r=>r.model));},
-      matches(brand,model,year,month){return rows.filter(r=>r.brand===brand&&r.model===model&&covers(r,year,month,latest));},
+      matches(brand,model,year,month){return rows.filter(r=>r.brand===brand&&r.model===model&&covers(r,year,month));},
       options(position,length){return POSITIONS.includes(position)&&Number.isInteger(length)?options.filter(o=>o.length===length&&o.position===(position==='rear'?'rear':'front')):[];},
       lengths(position){return [...new Set(options.filter(o=>o.position===(position==='rear'?'rear':'front')).map(o=>o.length))].sort((a,b)=>a-b);},
       period
