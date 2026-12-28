@@ -390,3 +390,40 @@ p.rq-promotion-condition{margin:5px 0 0}
 .rq-guided-evidence p{margin:0 0 4px;color:#17212b;font-size:12px;overflow-wrap:anywhere}
 .rq-guided-evidence .rq-guided-source{min-height:44px;font-size:12px}
 @media(min-width:700px){.rq-guided-fields{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Search by vehicle: same orange accents and touch targets as the catalogue. */
+.rq-bar .rq-wiper-shortcut{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin-top:7px;min-height:44px;background:#fff0e5;border-color:#ffc59e;color:#813400;font-size:14px;font-weight:700}
+.rq-wiper-shortcut::after{content:'›';font-size:23px;line-height:1}
+.rq-wiper-dialog{box-sizing:border-box;width:min(760px,calc(100% - 24px));max-height:90dvh;padding:0;border:1px solid #e3e6ea;border-radius:16px;background:#f5f6f7;color:#17212b;font:400 15px/1.45 system-ui,sans-serif;overflow:hidden}
+.rq-wiper-dialog[open]{display:flex;flex-direction:column}
+.rq-wiper-dialog::backdrop{background:#17212b99}
+.rq-wiper-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:#fff;border-bottom:1px solid #e3e6ea}
+.rq-wiper-header h2{font-size:20px;margin:0;color:#17212b}
+.rq-wiper-dialog button{font:650 14px/1.35 system-ui,sans-serif;min-height:44px;margin:0;border:1px solid #c5ccd3;border-radius:10px;background:#fff;color:#17212b;cursor:pointer;text-align:left}
+.rq-wiper-dialog .rq-wiper-close{padding:9px 16px;color:#813400}
+.rq-wiper-content{min-height:0;overflow:auto;padding:16px 18px max(16px,env(safe-area-inset-bottom));overscroll-behavior:contain}
+.rq-wiper-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rq-wiper-field{display:flex;flex-direction:column;gap:5px;margin:0;font-size:13px;font-weight:650;min-width:0}
+.rq-wiper-field select{box-sizing:border-box;width:100%;min-width:0;height:46px;padding:0 10px;margin:0;border:1px solid #7d8791;border-radius:10px;color:#17212b;background:#fff;font:400 16px system-ui,sans-serif;text-overflow:ellipsis}
+.rq-wiper-field select:disabled{background:#e8ebee;color:#64707a}
+.rq-wiper-coverage,.rq-wiper-muted{margin:8px 0;color:#515d67;font-size:13px}
+.rq-wiper-warning{margin:10px 0;padding:10px 12px;border-left:3px solid #ff6900;background:#fff0e5;color:#813400;border-radius:7px;font-size:14px}
+.rq-wiper-application{margin:12px 0;padding:14px;border:1px solid #e3e6ea;border-radius:14px;background:#fff}
+.rq-wiper-application h3{margin:0;font-size:17px}
+.rq-wiper-dates{margin:3px 0;font-size:14px;font-weight:650;color:#813400}
+.rq-wiper-positions{display:grid;grid-template-columns:1fr;gap:9px}
+.rq-wiper-position{min-width:0;border:1px solid #e3e6ea;border-radius:10px;padding:10px}
+.rq-wiper-position-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.rq-wiper-position-heading h4{margin:0;font-size:15px}
+.rq-wiper-position-heading strong{font-size:17px;color:#813400;white-space:nowrap}
+.rq-wiper-dialog .rq-wiper-option{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;margin:8px 0 0;background:#fffaf6;border-color:#ffc59e}
+.rq-wiper-option-copy{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.rq-wiper-option-copy strong{font-size:15px}
+.rq-wiper-ref{font-family:ui-monospace,Consolas,monospace;font-size:15px;font-weight:750;color:#813400}
+.rq-wiper-price{font-size:12px;color:#515d67;font-weight:400}
+.rq-wiper-chevron{font-size:25px;color:#813400;line-height:1}
+.rq-wiper-dialog .rq-wiper-source{margin-top:9px;width:100%;padding:8px 10px;text-align:center;color:#813400}
+.rq-wiper-manual{padding:12px;margin-top:12px;border:1px solid #e3e6ea;border-radius:12px;background:#fff}
+.rq-wiper-manual summary{cursor:pointer;min-height:44px;display:list-item;padding:12px 0;box-sizing:border-box;font-weight:700;color:#813400}
+@media(min-width:650px){.rq-wiper-positions{grid-template-columns:repeat(2,minmax(0,1fr))}.rq-wiper-position:last-child{grid-column:1/-1}}
+@media(max-width:600px){.rq-wiper-dialog{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0}.rq-wiper-header{padding:calc(10px + env(safe-area-inset-top)) 12px 10px}.rq-wiper-content{padding:12px 12px max(12px,env(safe-area-inset-bottom))}.rq-wiper-application{padding:10px}}

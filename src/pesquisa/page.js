@@ -166,6 +166,17 @@
   scopeLabel.id = 'rq-scope';
   scopeLabel.setAttribute('role', 'status');
   bar.append(form, scopeLabel, voiceStatus, filters, hideFilters, chips, options);
+  const wiperFinder = window.BlinkerWiperUI?.mount(window.QUICK_DATA.wiperFitments,{
+    openProduct(ref,trigger,navigation){openProduct([ref],trigger,navigation);},
+    price:applyTariff,
+    openSource(page){window.openCatalogPage('limpa-para-brisas',page,undefined,{});},
+    home(){
+      document.dispatchEvent(new CustomEvent('rq-catalogue',{detail:undefined}));
+      setReferenceFamily();for(const field of selects)field.selectedIndex=0;
+      input.value='';restart();input.focus({preventScroll:true});
+    }
+  });
+  if(wiperFinder)bar.append(wiperFinder.shortcut);
   const area = make('div', 'rq-area');
   const notice = make('p', 'rq-notice');
   notice.setAttribute('aria-live', 'polite');
@@ -1946,6 +1957,7 @@
 
   function run() {
     clearTimeout(timer);
+    wiperFinder?.update(catalogueScope?.campaign||catalogueScope?.ranking?'outro':selectedCatalogueSlug(),input.value,referenceFamily);
     if (catalogueScope?.slug === screwCatalogue.slug) {
       clear.hidden = !input.value;
       renderScrews();
