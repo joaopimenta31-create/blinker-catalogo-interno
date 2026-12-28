@@ -74,7 +74,16 @@ export async function renderPage(slug, source, number, signal, ref, {positionsOn
         expectedPages = source.partEnds[part] - preceding;
         url += '&page=' + (preceding + 1);
       }
-      transport = { url };
+      // In an explicitly downloaded offline copy, campaign PDFs are addressed by a
+      // private local key. The signed Supabase URL is never cached or persisted.
+      const documentId = new URL(url, location.origin).searchParams.get('document');
+      if (!navigator.onLine && ['monthly','tools','volume','sortidos'].includes(documentId)) {
+        const local = await fetch('/__blinker_offline_pdf__/' + documentId + '.pdf', {signal: loading.signal});
+        if (!local.ok) throw new Error('Folheto não guardado offline.');
+        transport = { data: new Uint8Array(await local.arrayBuffer()) };
+      } else {
+        transport = { url };
+      }
     } else {
       const initialData = await pdfRange(slug, source.bytes, 0, Math.min(rangeSize, source.bytes), loading.signal);
       const range = new PDFDataRangeTransport(source.bytes, initialData);
@@ -140,3 +149,4 @@ export async function renderPage(slug, source, number, signal, ref, {positionsOn
     await task?.destroy();
   }
 }
+

@@ -1,0 +1,21 @@
+.blinker-offline-dialog{width:min(94vw,560px);max-height:92dvh;overflow:auto;padding:18px;border:0;border-radius:17px;background:#fff;color:#222;box-shadow:0 12px 45px #0005;font:inherit;}
+.blinker-offline-dialog::backdrop{background:#0008}
+.blinker-offline-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0;background:#fff;position:static;color:#222}
+.blinker-offline-dialog h2{margin:0;font-size:1.35rem}
+.blinker-offline-dialog [data-close]{border:0;background:#f1f1f1;color:#222;border-radius:50%;min-width:42px;height:42px;font-size:26px}
+.blinker-offline-dialog fieldset{margin:12px 0;padding:10px;border:1px solid #ddd;border-radius:12px;min-width:0}
+.blinker-offline-dialog legend{font-weight:700}
+.blinker-offline-dialog [data-groups] label{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:44px;border-bottom:1px solid #eee;font-size:.95rem}
+.blinker-offline-dialog [data-groups] label:last-child{border-bottom:0}
+.blinker-offline-dialog input[type=checkbox]{width:20px;height:20px;accent-color:#ff6900}
+.blinker-offline-dialog small{font-size:.75rem;color:#666;text-align:right}
+.blinker-offline-wifi{display:flex;align-items:center;gap:8px;font-weight:600;min-height:44px}
+.blinker-offline-muted{font-size:.84rem;color:#555}
+.blinker-offline-security{padding:10px;background:#fff3e7;border-radius:10px;font-size:.85rem}
+.blinker-offline-dialog progress{width:100%;height:13px;accent-color:#ff6900}
+.blinker-offline-actions{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.blinker-offline-actions button{min-height:44px;border:1px solid #ddd;border-radius:9px;background:#fff;color:#333;font-weight:600}
+.blinker-offline-actions [data-save]{background:#ff6900;color:#141414;border-color:#ff6900}
+.blinker-offline-actions button:disabled{opacity:.5}
+.blinker-offline-dialog [hidden],.blinker-offline-notice[hidden]{display:none!important}
+.blinker-offline-notice{margin:6px 12px;padding:8px 12px;background:#fff3e7;color:#583500;border-radius:8px;font-size:.85rem}
