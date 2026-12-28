@@ -1223,6 +1223,9 @@
       anchor.after(amount);
       applyTariff(amount, product[0]);
     }
+    const gio = make('a', 'rq-gio-link', 'Adicionar ao GIO');
+    gio.href = '/gio.html?ref=' + encodeURIComponent(product[0]);
+    anchor.after(gio);
     const photoNavigation = returnToResults?.photoNavigation;
     if (photoNavigation) {
       const close = document.querySelector('#modal .dialog button[onclick="closeModal()"]');

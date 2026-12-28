@@ -133,6 +133,9 @@
       };
       list.append(entry);
     }
+    const gio = make('a', 'action', 'Criador de campanhas GIO');
+    gio.href = '/gio.html';
+    list.append(gio);
     const audit = make('a', 'action', 'Auditoria dos catálogos');
     audit.href = '/auditoria.html';
     list.append(audit);

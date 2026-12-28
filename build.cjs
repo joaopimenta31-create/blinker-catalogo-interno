@@ -9,3 +9,4 @@ require('./passos/aspeto/theme-build.cjs');
 require('./passos/aspeto/offline-build.cjs');
 
 require('./passos/catalogos/audit-build.cjs');
+require('./passos/funcionalidades/gio-build.cjs');

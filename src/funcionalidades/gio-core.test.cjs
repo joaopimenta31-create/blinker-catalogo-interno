@@ -1,0 +1,13 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const G=require('./gio-core.js');
+const products=new Map([['001',['001','Artigo A','14,25','Q','1/6']],['002',['002','Artigo B','5,1250','R','25/50']],['003',['003','Oferta','58,43','S','1']]]);
+const limits={Q:50,R:40,S:30};
+const line=(ref,qty,discount,gift=false,locked=false)=>({ref,qty:String(qty),discount:String(discount),gift,locked});
+test('PVP com quatro casas, arredondamento por linha, descontos inteiros',()=>{assert.equal(G.ticks('5,1250'),51250);assert.equal(G.amount(51250,25,40),7688);assert.equal(G.evaluate(line('002',25,'40.5'),products.get('002'),limits).valid,false);assert.equal(G.evaluate(line('002',25,40),products.get('002'),limits).net,7688)});
+test('embalagens e quantidades',()=>{assert.deepEqual(G.packs('25/50'),[25,50]);assert.equal(G.evaluate(line('002',26,10),products.get('002'),limits).valid,false);assert.equal(G.evaluate(line('002',50,10),products.get('002'),limits).valid,true)});
+test('oferta a 100% não custa zero ao PVP',()=>{const r=G.calculate([line('001',6,35),line('003',1,0,true)],products,limits);assert.equal(r.net,5558);assert.equal(r.gifts,5843);assert.equal(r.gross,14393);assert.equal(r.exceptions,1)});
+test('limite e exceção sem alegar rentabilidade',()=>{assert.equal(G.evaluate(line('001',6,51),products.get('001'),limits).exception,true);assert.equal(G.evaluate(line('001',6,50),products.get('001'),limits).exception,false);assert.equal(G.evaluate(line('001',6,0),products.get('001'),{}).exception,true)});
+test('objetivo exato com oferta e desconto fixo',()=>{const l=[line('001',6,0),line('003',1,0,true),line('002',25,40,false,true)];const target=G.calculate([line('001',6,20),l[1],l[2]],products,limits).net;const r=G.suggest(l,products,limits,target);assert.equal(r.exact,true);assert.deepEqual(r.discounts,[20,100,40])});
+test('objetivo impossível aproxima sem ultrapassar limite',()=>{const r=G.suggest([line('001',6,0)],products,limits,100);assert.equal(r.exact,false);assert.equal(r.discounts[0],50);assert.equal(r.net,4275)});
+test('referência mantém zeros, pesquisa por termos e PVP inválido',()=>{assert.equal(G.findProducts([...products.values()],'001')[0][0],'001');assert.equal(G.findProducts([...products.values()],'artigo b')[0][0],'002');assert.equal(G.ticks('0'),null);assert.equal(G.targetCents('199,00'),19900)});

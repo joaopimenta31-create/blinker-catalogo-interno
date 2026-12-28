@@ -369,3 +369,5 @@ p.rq-promotion-condition{margin:5px 0 0}
   .blinker-photo-search .photo-footer{padding:10px 12px max(12px,env(safe-area-inset-bottom))}
   .blinker-photo-search .photo-input-card,.blinker-photo-search .photo-identification,.blinker-photo-search .photo-results,.blinker-photo-search .photo-manual,.blinker-photo-search .photo-alternatives{padding:12px}
 }
+
+.rq-gio-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border:1px solid #c5ccd3;border-radius:10px;color:#813400;text-decoration:none;font-weight:650;margin:8px 0;background:#fff0e5}
