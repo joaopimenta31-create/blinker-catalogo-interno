@@ -12,6 +12,11 @@
     luminousFlux:'Fluxo luminoso', base:'Casquilho', lamp:'Tipo de lâmpada', capacity:'Capacidade',
     weight:'Peso', torque:'Binário', angle:'Ângulo', size:'Tamanho', application:'Aplicação indicada',
     protection:'Proteção', regulation:'Regulação', bobine:'Comprimento da bobine', hose:'Comprimento da mangueira',
+    grain:'Grão', holeDiameter:'Diâmetro do orifício', maxLoad:'Carga máxima', keySize:'Medida da chave',
+    crossSection:'Secção', poles:'Número de polos', teeth:'Número de dentes', speed:'Velocidade',
+    appearance:'Aspeto', odour:'Odor', composition:'Composição', workingTemperature:'Temperatura de utilização',
+    storageTemperature:'Temperatura de conservação', temperatureResistance:'Resistência à temperatura', grammage:'Gramagem', maxGap:'Folga máxima', density:'Densidade', viscosity:'Viscosidade',
+    dryingTime:'Tempo de secagem', curingTime:'Tempo de cura', workingTime:'Tempo de trabalho', ph:'pH',
   };
   const order=Object.keys(labels);
   const text=s=>String(s??'').normalize('NFC').replace(/\u00a0/g,' ').trim();
@@ -199,6 +204,7 @@
   }
   function buildIndex(catalogues, brands={}, lighting={}, tariff=new Map()){
     const out=Object.create(null),pagesBySlug=new Map();
+    const extension=typeof module==='object'&&module.exports?require('./guided-table-extraction.js'):null;
     function add(ref,facts,slug,page){
       if(!isCode(ref)||!Number.isSafeInteger(page)||page<1||excluded.test(slug))return;
       const bucket=out[ref]??=[];
@@ -221,8 +227,9 @@
           const ref=referenceLine(line)?.[0];
           if(ref&&tariff.has(ref))known.add(ref);
         }
-        if(!known.size)continue;
         const emit=(ref,facts)=>add(ref,facts,slug,page.page);
+        if(!/ocr/i.test(String(page.text_source||'')))extension?.scanPage(page,new Set(known),tariff,emit,slug);
+        if(!known.size)continue;
         for(const line of lines){
           const row=referenceLine(line);
           if(!row||!known.has(row[0])||!row[1])continue;
