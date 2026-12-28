@@ -267,6 +267,15 @@ function catalogueTables() {
   return { tables, refs };
 }
 brands.catalogue = catalogueTables();
+const Guided = require('../../src/pesquisa/guided-characteristics.js');
+brands.guidedCharacteristics = Guided.buildIndex(catalogues, brands,
+  require('../base/maintenance-references.cjs').lightingArticles(), catalogueTariff);
+const guideRows = Object.values(brands.guidedCharacteristics).reduce((sum, rows)=>sum+rows.length,0);
+assert(guideRows > 0, 'Características documentadas em falta');
+const guidedClampCount=Object.values(brands.guidedCharacteristics).filter(rows=>rows.some(row=>row[0]==='clampType')).length;
+console.log('Pesquisa guiada: '+Object.keys(brands.guidedCharacteristics).length+
+  ' referências com '+guideRows+' características e fontes documentadas; '+guidedClampCount+' abraçadeiras de tabelas confirmadas.');
+
 
 const target = path.join(output, 'pesquisa');
 fs.mkdirSync(target, { recursive: true });
@@ -344,6 +353,7 @@ const dataUrl = emit('data.js', 'window.QUICK_DATA=' + JSON.stringify(brands) + 
   + 'for (const row of ' + JSON.stringify([...monthlyProducts, ...maintenanceProducts]) + ') {\n'
   + '  if (!PRODUCTS.some(p => p[0] === row[0])) PRODUCTS.push(row);\n}\n');
 const coreUrl = emit('search-core.js', read(path.join(source, 'search-core.js')));
+const guidedUrl = emit('guided-characteristics.js', read(path.join(source, 'guided-characteristics.js')));
 const objectiveUrl = emit('objective-search.js', read(path.join(source, 'objective-search.js')));
 const chatUrl = emit('catalogue-chat.js', read(path.join(source, 'catalogue-chat.js')));
 const { terms, catalogueMatches } = require('../../src/pesquisa/objective-search.js');
@@ -404,7 +414,7 @@ const pageUrl = emit('page.js', read(path.join(source, 'page.js'))
 const cssUrl = emit('page.css', read(path.join(source, 'page.css')));
 
 const tag = url => '<script src="' + url + '"></script>';
-const addition = '<link rel="stylesheet" href="' + cssUrl + '">' + [dataUrl, coreUrl, objectiveUrl, chatUrl, productExplanationUrl, screwCatalogueUrl, cataloguePricesUrl, pageUrl].map(tag).join('');
+const addition = '<link rel="stylesheet" href="' + cssUrl + '">' + [dataUrl, coreUrl, guidedUrl, objectiveUrl, chatUrl, productExplanationUrl, screwCatalogueUrl, cataloguePricesUrl, pageUrl].map(tag).join('');
 fs.appendFileSync(index, '\n' + addition + '\n');
 
 // Exercise the search against the data the main page loads.
@@ -595,3 +605,4 @@ assert(isQuestion(normalize, 'E a diluição?', floorFollowUp));
 assert(!isQuestion(normalize, 'manual', floorFollowUp));
 assert(isQuestion(normalize, 'E para lavagem automática?', chatManual));
 console.log('Nova pesquisa e assistente integrados e verificados.');
+

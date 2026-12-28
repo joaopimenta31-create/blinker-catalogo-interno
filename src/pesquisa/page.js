@@ -94,6 +94,11 @@
     return { table, norm, finish, values: columns.map((name, i) => [name, values[i]]) };
   }
   const described = { sections, catalog: catalogEntry };
+  const guided = window.BlinkerGuidedCharacteristics?.createGuide(window.QUICK_DATA.guidedCharacteristics);
+  const guidedSelected = new Map();
+  let guidedExpanded = false;
+  const guidedScope = () => selectedCatalogueSlug();
+
   // "Selagem de cobre · A 10,2 · B 15,9": what the catalogue table says, under the name.
   function tableLine(ref) {
     const entry = catalogEntry(ref);
@@ -171,6 +176,22 @@
   const more = control('rq-more', 'Mostrar mais');
   more.hidden = true;
   const productResults = make('div');
+  const guidedPanel = make('section','rq-guided');
+  guidedPanel.hidden = true;
+  guidedPanel.setAttribute('aria-label','Pesquisa guiada por características documentadas');
+  const guidedHeader = make('div','rq-guided-header');
+  const guidedHeading = make('h2','', 'Pesquisa guiada');
+  const guidedClear = control('rq-guided-clear','Limpar características');
+  guidedClear.hidden = true;
+  guidedClear.onclick = () => { guidedSelected.clear(); shown=pageSize; salesPage=1; render(); };
+  guidedHeader.append(guidedHeading,guidedClear);
+  const guidedNote = make('p','rq-guided-note');
+  const guidedFields = make('div','rq-guided-fields');
+  const guidedMore = control('rq-guided-more','Mais características');
+  guidedMore.hidden=true;
+  guidedMore.onclick=()=>{guidedExpanded=!guidedExpanded;render();};
+  guidedPanel.append(guidedHeader,guidedNote,guidedFields,guidedMore);
+
   const leafletUrls = Object.fromEntries(Object.keys(campaigns).map(campaign =>
     [campaign, document.getElementById('sx-' + campaign + '-promotion')?.dataset.leaflet]));
   const leaflet = make('a', 'rq-leaflet', 'Abrir folheto original (PDF)');
@@ -205,7 +226,7 @@
   salesPageStatus.setAttribute('aria-live', 'polite');
   pagination.append(salesPrevious, salesPageLabel, salesNext, salesFullscreen);
   salesReader.append(salesSheet, pagination, salesPageStatus);
-  productResults.append(leaflet, notice, status, retrySales, salesReader, list, more);
+  productResults.append(leaflet, notice, status, guidedPanel, retrySales, salesReader, list, more);
 
   salesPrevious.onclick = () => turnSalesPage(salesPage - 1);
   salesNext.onclick = () => turnSalesPage(salesPage + 1);
@@ -1475,6 +1496,19 @@
     item.append(thumbnail(product, offer ? ref : undefined), heading, line, price);
     const stated = tableLine(ref);
     if (stated) item.append(make('span', 'rq-table', stated));
+    const guidedEvidence = guided?.evidence(ref,guidedSelected,guidedScope()) || [];
+    if(guidedEvidence.length){
+      const evidence = make('div','rq-guided-evidence');
+      evidence.append(make('p','',guidedEvidence.map(({label,value})=>label+': '+value).join(' · ')));
+      const sources = new Map(guidedEvidence.flatMap(({sources})=>sources.map(source=>[source.slug+':'+source.page,source])));
+      for(const source of sources.values()){
+        const name = catalogueSources.names.find(([slug])=>slug===source.slug)?.[1] || source.slug;
+        const link = showSource({...source,name},ref);
+        link.classList.add('rq-guided-source');
+        evidence.append(link);
+      }
+      item.append(evidence);
+    }
     const sources = productSources(ref);
     if (sources.hasChildNodes()) item.append(sources);
     return item;
@@ -1778,6 +1812,43 @@
     document.dispatchEvent(new Event('rq-sales-page'));
   }
 
+  function renderGuided(base) {
+    if(!guided){guidedPanel.hidden=true;return;}
+    const summary=guided.facets(base,guidedSelected,guidedScope());
+    guidedPanel.hidden=!summary.groups.length&&!guidedSelected.size;
+    guidedClear.hidden=!guidedSelected.size;
+    if(guidedPanel.hidden)return;
+    guidedNote.textContent=summary.covered.toLocaleString('pt-PT')+' de '+summary.total.toLocaleString('pt-PT')
+      +' resultado(s) com características documentadas. Os filtros só incluem valores confirmados.';
+    const count=Math.max(4,guidedSelected.size);
+    const shownGroups=guidedExpanded?summary.groups:summary.groups.slice(0,count);
+    guidedMore.hidden=summary.groups.length<=count;
+    guidedMore.textContent=guidedExpanded?'Mostrar menos':'Mais características ('+(summary.groups.length-count)+')';
+    guidedMore.setAttribute('aria-expanded',String(guidedExpanded));
+    guidedFields.replaceChildren(...shownGroups.map(group=>{
+      const label=make('label','rq-guided-field');
+      label.append(make('span','',group.label));
+      const select=make('select');
+      select.dataset.field=group.field;
+      select.append(new Option('Todas', ''));
+      for(const option of group.values){
+        select.append(new Option(option.label+' ('+option.count+')',option.value));
+      }
+      const selectedValue=guidedSelected.get(group.field);
+      if(selectedValue&&!group.values.some(option=>option.value===selectedValue))
+        select.append(new Option(selectedValue+' (0)',selectedValue));
+      select.value=selectedValue||'';
+      label.classList.toggle('rq-guided-selected',Boolean(selectedValue));
+      select.onchange=()=>{
+        if(select.value)guidedSelected.set(group.field,select.value);
+        else guidedSelected.delete(group.field);
+        shown=pageSize;salesPage=1;render();
+        [...guidedFields.querySelectorAll('select')].find(field=>field.dataset.field===group.field)?.focus({preventScroll:true});
+      };
+      label.append(select);return label;
+    }));
+  }
+
   let sortingTariff;
   function render() {
     if (found?.results.length && !loadedTariff && !sortingTariff && ['low', 'high'].includes(sort.value)) {
@@ -1793,8 +1864,10 @@
     const inSalesRanking = Boolean(catalogueScope?.ranking);
     const filtered = Boolean(inSalesRanking || activeCampaign() || referenceFamily || family.value || subfamily.value || catalog.value);
     retrySales.hidden = !(inSalesRanking && salesLoadError);
-    const results = found
-      ? QuickSearch.sortByPrice(QuickSearch.applyFacets(found.results, selected, described), sort.value, displayedPrice) : [];
+    const base=found?QuickSearch.applyFacets(found.results,selected,described):[];
+    const matched=guided?guided.apply(base,guidedSelected,guidedScope()):base;
+    const results=QuickSearch.sortByPrice(matched,sort.value,displayedPrice);
+    renderGuided(base);
 
     const messages = [];
     if (found?.ignored.length) messages.push('Sem resultados para tudo. A mostrar sem ' + quoted(found.ignored) + '.');
@@ -1818,7 +1891,7 @@
     }
 
     const active = activeSelects();
-    const filterCount = active.length + Number(Boolean(referenceFamily));
+    const filterCount = active.length + Number(Boolean(referenceFamily)) + guidedSelected.size;
     filtersButton.textContent = filterCount ? 'Filtros (' + filterCount + ')' : 'Filtros';
     chips.replaceChildren(
       ...active.map(field => {
@@ -1841,7 +1914,8 @@
     const steps = QuickSearch.facets(results, described);
     for (const step of steps) {
       const open = step.group === openStep;
-      const button = control('rq-step', step.label + ' (' + step.values.length + ') ' + (open ? '▴' : '▾'));
+      const fromName = !['kind','type','section','table'].includes(step.group) && !step.group.startsWith('column:');
+      const button = control('rq-step', (fromName?'Nome: ':'') + step.label + ' (' + step.values.length + ') ' + (open ? '▴' : '▾'));
       button.dataset.step = step.group;
       button.setAttribute('aria-expanded', String(open));
       button.setAttribute('aria-controls', options.id);
@@ -1964,6 +2038,8 @@
   // A new search starts from the first page, without the previous refinements.
   function restart() {
     selected = [];
+    guidedSelected.clear();
+    guidedExpanded=false;
     openStep = undefined;
     shown = pageSize;
     salesPage = 1;
@@ -2095,7 +2171,10 @@
   };
   // These replace the older handlers, which ran the older search.
   for (const field of [family, subfamily, catalog]) field.onchange = openSelectedCatalogueSection;
-  sort.onchange = restart;
+  sort.onchange = () => {
+    if(catalogueScope?.slug===screwCatalogue.slug)return restart();
+    shown=pageSize;salesPage=1;render();
+  };
   document.getElementById('clear-filters').onclick = () => {
     if (referenceFamily) setReferenceFamily();
     for (const field of selects) field.selectedIndex = 0;
@@ -2270,3 +2349,4 @@
     followProductLink();
   }, 0));
 })();
+
