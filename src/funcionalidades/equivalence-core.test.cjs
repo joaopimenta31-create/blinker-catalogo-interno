@@ -1,0 +1,11 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+require('../pesquisa/strict-engine.js');
+const E=require('./equivalence-core.js');
+const records=[{brand:'Berner',code:'147707',blinkerCode:'04519',classification:'alternative',fullEquivalence:false},{brand:'Würth',code:'0893 800',blinkerCode:'04519',classification:'pending',fullEquivalence:false}];
+const items=[['04519','SPRAY MASSA DE COBRE BLINKER 300ML'],['045143','LIMPEZA DE TRAVOES BLINKER 750ML'],['04514','LIMPEZA DE TRAVOES BLINKER 500ML'],['147707','ARTIGO NÃO EQUIVALENTE'],['9999123','SPRAY SILICONE']];
+const s=E.createSearch(globalThis.BlinkSearch,items);
+test('identifica referências da concorrência com marca e formatação',()=>{assert.equal(E.reviewed(records,'Berner 147707')[0].blinkerCode,'04519');assert.equal(E.reviewed(records,'0893800','Würth')[0].brand,'Würth');assert.equal(E.reviewed(records,'147707','Förch').length,0)});
+test('não confunde referência do concorrente com referência Blinker',()=>{assert.deepEqual(s('147707'),[]);assert.deepEqual(s('147707',{allowCode:true}),[items[3]]);assert.deepEqual(E.reviewed(records,'9999123'),[])});
+test('pesquisa descrição portuguesa e espanhola conserva dimensão e termos',()=>{assert.deepEqual(s('limpiador frenos 750ml').map(p=>p[0]),['045143']);assert.deepEqual(s('limpa travões 850ml'),[]);assert.deepEqual(s('spray cobre').map(p=>p[0]),['04519']);assert.deepEqual(s('spray 9999'),[])});
+test('classificação conservadora e sentido inverso',()=>{assert.equal(E.classify(records[0]),'Alternativa documentada');assert.equal(E.classify(records[1]),'Correspondência por verificar');assert.equal(E.reviewed(records,'04519','','forward').length,2);assert.equal(E.classify({classification:'confirmed',fullEquivalence:true}),'Correspondência por verificar')});
+test('links oficiais são codificados e rejeitam esquemas inseguros',()=>{const l=E.officialLinks('Berner','12&x')[0];assert.match(l.url,/12%26x/);assert.equal(E.officialLinks('Würth','123').length,1);assert.equal(E.safeOfficialUrl('javascript:alert(1)'),null)});
