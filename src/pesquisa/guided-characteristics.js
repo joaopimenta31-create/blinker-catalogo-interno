@@ -3,7 +3,7 @@
 (function(root){
   'use strict';
   const labels = {
-    clampType:'Tipo de abraçadeira', clampClass:'Classe de material (W)', range:'Intervalo de medida',
+    ral:'Código RAL', paintFormat:'Formato da tinta', fittingType:'Tipo de racor', diameter1:'Diâmetro D1', diameter2:'Diâmetro D2', fuseType:'Tipo de fusível', acPressure:'Tipo de pressão A/C', refrigerant:'Gás refrigerante', innerInch:'Diâmetro interior (polegadas)', thicknessInch:'Espessura (polegadas)', trStandard:'Norma TR', etrto:'Norma ETRTO', rimHole:'Diâmetro da jante', usefulLength:'Comprimento útil', teethPerInch:'Dentes por polegada', flow:'Caudal', precut:'Pré-corte', driveType:'Encaixe', format:'Formato', clampType:'Tipo de abraçadeira', clampClass:'Classe de material (W)', range:'Intervalo de medida',
     diameter:'Diâmetro', inner:'Diâmetro interior', outer:'Diâmetro exterior', width:'Largura',
     length:'Comprimento', height:'Altura', thickness:'Espessura', pitch:'Passo', measure:'Medida',
     thread:'Rosca', material:'Material', ringMaterial:'Material do anel', upperMaterial:'Material da parte superior', finish:'Acabamento',
@@ -205,6 +205,8 @@
   function buildIndex(catalogues, brands={}, lighting={}, tariff=new Map()){
     const out=Object.create(null),pagesBySlug=new Map();
     const extension=typeof module==='object'&&module.exports?require('./guided-table-extraction.js'):null;
+    const layouts=typeof module==='object'&&module.exports?require('./guided-layout-extraction.js'):null;
+    let matchedLayouts=0; const positionRefs=new Set();
     function add(ref,facts,slug,page){
       if(!isCode(ref)||!Number.isSafeInteger(page)||page<1||excluded.test(slug))return;
       const bucket=out[ref]??=[];
@@ -229,6 +231,9 @@
         }
         const emit=(ref,facts)=>add(ref,facts,slug,page.page);
         if(!/ocr/i.test(String(page.text_source||'')))extension?.scanPage(page,new Set(known),tariff,emit,slug);
+        const verified=layouts?.scanLayout(page,slug,known,tariff);
+        // Accept an existing tariff code only when it is printed in the exact verified cell.
+        if(verified)for(const ref of verified.keys())known.add(ref);
         if(!known.size)continue;
         for(const line of lines){
           const row=referenceLine(line);
@@ -246,6 +251,17 @@
         }
         parseTables(lines,known,emit);
         clampTable(lines,known,emit);
+        // Where exact position-verified evidence exists it takes precedence over
+        // text-order parsers for the same field, catalogue and page only.
+        if(verified?.size){
+          matchedLayouts++;
+          for(const [ref,facts] of verified){
+            positionRefs.add(ref);
+            const fields=new Set(facts.map(([field])=>field));
+            if(out[ref])out[ref]=out[ref].filter(row=>row[2]!==slug||row[3]!==page.page||!fields.has(row[0]));
+            emit(ref,facts);
+          }
+        }
       }
     }
     // Existing reviewed washer tables: exact reference and printed column, no inferred dimensions.
@@ -287,6 +303,7 @@
       }
     }
     for(const ref of Object.keys(out))if(!out[ref].length)delete out[ref];
+    if(typeof process==='object'&&process.env.VERCEL_ENV&&matchedLayouts)console.log('Pesquisa guiada por posição: '+matchedLayouts+' páginas confirmadas, '+positionRefs.size+' referências documentadas.');
     return out;
   }
   function createGuide(index={}){
