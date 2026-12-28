@@ -10,9 +10,10 @@ const {products,quick}=vm.runInContext('({products:PRODUCTS,quick:QUICK_DATA})',
 const legacy=read('equivalences.js');
 const match=legacy.match(/const EQUIVALENCES = (\[.*\]);/);
 assert(match,'Registos de equivalência em falta');
-const records=JSON.parse(match[1]),refs=new Set(products.map(r=>String(r[0])));
-assert(products.length>=20000&&records.length>=19,'Índice de comparação incompleto');
+const records=[...JSON.parse(match[1]),...require('../../dados/referencias/equivalencias-adicionais.cjs')],refs=new Set(products.map(r=>String(r[0])));
+assert(products.length>=20000&&records.length>=57,'Índice de comparação incompleto');
 assert(records.every(r=>refs.has(r.blinkerCode)&&r.code&&r.brand&&Array.isArray(r.sources)&&Array.isArray(r.evidence)),'Registo de comparação inválido');
+assert(new Set(records.map(r=>r.brand+'|'+r.code.toLowerCase().replace(/[^a-z0-9]/g,'')+'|'+r.blinkerCode)).size===records.length,'Comparação duplicada');
 const data={products:products.map(r=>[String(r[0]),r[1]]),records,sources:quick.catalogueSources};
 fs.writeFileSync('public/equivalencias-data.json',JSON.stringify(data));
 for(const file of ['equivalencias.html','equivalence-core.js','equivalencias.js','equivalencias.css'])fs.copyFileSync('src/funcionalidades/'+file,'public/'+file);
